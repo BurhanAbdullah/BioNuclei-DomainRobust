@@ -79,8 +79,8 @@
 <article class="biomcp-card"><h3>GFF3/GTF and VCF</h3><p>Coordinate, column, strand, phase, header, sample, and variant-record checks.</p></article>
 <article class="biomcp-card"><h3>BLAST+ discovery</h3><p>Reports whether blastn is installed and its version. BLAST search execution is not yet implemented.</p></article>
 </div>
-<p class="note">PR #123 passed exact-head CI: 304 tests on Python 3.10, 3.11, and 3.12, Ruff, Mypy, live MCP validation, and wheel/source-distribution consumer tests including an installed Sequence MCP call. The server remains experimental and does not perform biological interpretation.</p>
-<div class="biomcp-actions"><a class="btn primary" href="https://github.com/BurhanAbdullah/BioMCP/pull/123">Review Sequence Milestone 3</a><a class="btn" href="https://github.com/BurhanAbdullah/BioMCP/actions/runs/46401270737">Milestone 3 CI evidence</a></div>
+<p class="note">PR #123 passed exact-head CI: 304 tests on Python 3.10, 3.11, 3.12, and 3.13; Ruff and Mypy; the dependency vulnerability audit; live MCP validation; and wheel/source-distribution consumer tests including an installed Sequence MCP call. The server remains experimental and does not perform biological interpretation.</p>
+<div class="biomcp-actions"><a class="btn primary" href="https://github.com/BurhanAbdullah/BioMCP/pull/123">Review Sequence Milestone 3</a><a class="btn" href="https://github.com/BurhanAbdullah/BioMCP/actions/runs/46402231660">Milestone 3 CI evidence</a></div>
 </div></section>
 
 <section class="biomcp-section"><div class="wrap">
@@ -103,7 +103,9 @@ python -m venv .venv
 python -m pip install --upgrade pip
 python -m pip install -e '.[bioimage]'
 
-# Optional sequence and annotation tools
+# Sequence support is in PR #123 until that branch is merged
+git fetch origin feat/milestone-3-sequence-biology
+git switch feat/milestone-3-sequence-biology
 python -m pip install -e '.[sequence]'
 
 # Discover servers and run diagnostics
