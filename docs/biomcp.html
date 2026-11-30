@@ -43,7 +43,7 @@
 <tr><td><strong>BioNuclei</strong></td><td>External scientific MCP server for nuclear image inspection, prediction, evaluation, instance metrics, provenance, and result summaries.</td><td>Validated · external dependency</td></tr>
 <tr><td><strong>BioIO artifact contracts</strong></td><td>Scientific artifact identity, streamed SHA-256, metadata, and execution provenance.</td><td>Milestone 1 · PR ready for review</td></tr>
 <tr><td><strong>OME microscopy metadata</strong></td><td>Image axes, dimensions, channel labels, physical calibration, OME-TIFF and declared OME-Zarr v2 metadata layout.</td><td>Milestone 2 · PR under review</td></tr>
-<tr><td><strong>Sequence biology</strong></td><td>FASTA, FASTQ, GFF/GTF and VCF validation and summaries.</td><td>Planned · not yet implemented</td></tr>
+<tr><td><strong>Sequence and annotation</strong></td><td>FASTA/FASTQ parsing with Biopython; GFF3/GTF feature summaries; VCF header and variant summaries; SHA-256 source identity; BLAST+ executable discovery only.</td><td>Milestone 3 · PR under review</td></tr>
 <tr><td><strong>PyMOL, CellProfiler, BLAST+</strong></td><td>Structural biology, image-analysis pipeline, and sequence-search adapters.</td><td>Planned · not yet implemented</td></tr>
 </tbody></table>
 <p class="note">A server marked external is not bundled into the BioMCP distribution. Optional scientific software and external executables must be installed and configured separately. Planned integrations are not callable tools.</p>
@@ -68,8 +68,8 @@
 <article class="biomcp-card"><h3>Physical calibration</h3><p>Read physical pixel or voxel sizes and their units when the source metadata declares them.</p></article>
 <article class="biomcp-card"><h3>OME-Zarr scope</h3><p>Support is limited to the declared Zarr v2/OME-NGFF metadata layout; this is not a claim of universal NGFF compatibility.</p></article>
 </div>
-<p class="note">Milestone 2 is tracked separately in PR #122. Its latest hardening changes require exact-head CI after the Milestone 1 branch is integrated. Do not treat this work as merged into the default branch yet.</p>
-<div class="biomcp-actions"><a class="btn primary" href="https://github.com/BurhanAbdullah/BioMCP/pull/122">Review Bioimaging Milestone 2</a></div>
+<p class="note">Milestone 2 PR #122 passed exact-head CI on Python 3.10–3.12, including Ruff, Mypy, live BioImage MCP validation, and wheel/source-distribution consumer checks. It remains a review-stage change and is not merged into the default branch.</p>
+<div class="biomcp-actions"><a class="btn primary" href="https://github.com/BurhanAbdullah/BioMCP/pull/122">Review Bioimaging Milestone 2</a><a class="btn" href="https://github.com/BurhanAbdullah/BioMCP/actions/runs/46399754238">Milestone 2 CI evidence</a></div>
 </div></section>
 
 <section class="biomcp-section"><div class="wrap">
@@ -91,6 +91,9 @@ python -m venv .venv
 # Activate the environment, then install the BioImage extra
 python -m pip install --upgrade pip
 python -m pip install -e '.[bioimage]'
+
+# Optional sequence and annotation tools
+python -m pip install -e '.[sequence]'
 
 # Discover servers and run diagnostics
 biomcp list
@@ -121,7 +124,7 @@ biomcp run bioimage</pre>
 <div class="biomcp-flow">
 <div class="biomcp-step"><strong>Milestone 1 · BioIO</strong><p>Shared scientific artifacts, provenance, streamed identity, and validation. PR ready for review.</p></div>
 <div class="biomcp-step"><strong>Milestone 2 · Bioimaging</strong><p>OME metadata, axes, channels, and physical calibration. PR under review.</p></div>
-<div class="biomcp-step"><strong>Milestone 3 · Sequence and molecules</strong><p>FASTA/FASTQ/GFF/GTF/VCF and molecular structure interfaces. Planned.</p></div>
+<div class="biomcp-step"><strong>Milestone 3 · Sequence and molecules</strong><p>FASTA/FASTQ, GFF/GTF, VCF inspection, and BLAST+ capability discovery. PR #123 under review; molecular structure interfaces remain planned.</p><a href="https://github.com/BurhanAbdullah/BioMCP/pull/123">Review Sequence Milestone 3</a></div>
 <div class="biomcp-step"><strong>Milestone 4 · Workflows</strong><p>Typed workflow graphs, resource limits, cancellation, and computational biology adapters. Planned.</p></div>
 <div class="biomcp-step"><strong>Milestone 5 · Ecosystem</strong><p>Adapter SDK, compatibility/security matrix, benchmark protocols, documentation, and release automation. Planned.</p></div>
 </div>
