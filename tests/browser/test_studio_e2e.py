@@ -95,12 +95,17 @@ def test_studio_full_workflow(server, browser, tmp_path):
     page.set_input_files("#studioFile", str(img))
     page.wait_for_function("document.getElementById('channelList').children.length === 2")
     assert "260" in page.inner_text("#metaList")
+    # Fit must fill the viewer: the image is drawn at least 60% of the viewer width or 60% of the height cap.
+    shown = page.evaluate("(() => { const c = document.getElementById('studioCanvas').getBoundingClientRect(), w = document.getElementById('canvasWrap').clientWidth; return [c.width, w, innerHeight]; })()")
+    assert shown[0] >= 0.6 * shown[1] or shown[0] * 200 / 260 >= 0.6 * 0.7 * shown[2], f"image shown too small: {shown}"
+
 
     # Foci on channel 2 with simple threshold nuclei from channel 1.
     page.wait_for_selector("#fociBody:not([hidden])")
     assert page.input_value("#fociChannel") == "1"
     assert page.input_value("#nucChannel") == "0"
     page.select_option("#nucSource", "threshold")
+    assert not page.is_visible("#fociChannelWarn"), "warned although spots and nuclei use different channels"
     page.click("#nucMake")
     page.wait_for_function("document.getElementById('nucStatus').textContent.startsWith('5 nuclei')")
     page.fill("#fociDiam", "3.5")
@@ -172,9 +177,14 @@ def test_studio_sample_and_mobile_layout(server, browser):
     page.goto(f"{server}/bionuclei-studio.html")
     page.click("#studioSample")
     page.wait_for_function("document.getElementById('channelList').children.length >= 1", timeout=30000)
+    width = page.evaluate("document.getElementById('studioCanvas').getBoundingClientRect().width")
+    assert width >= 300, f"sample shown {width}px wide on a phone"
+
     overflow = page.evaluate("document.documentElement.scrollWidth - document.documentElement.clientWidth")
     assert overflow <= 1, f"page scrolls sideways by {overflow}px on a phone"
+    assert page.is_visible("#fociChannelWarn"), "no warning for a one-channel nuclear image"
     page.click("#fociRun")
     page.wait_for_selector("#fociResults:not([hidden])")
+    assert "chromatin texture" in page.inner_text("#studioMsg")
     assert not errors, errors
     page.close()

@@ -80,8 +80,8 @@ async function openSample() {
 function setOriginal(stack) {
   state.original = stack;
   state.versions = [];
+  $('studioWork').hidden = false; // show first so the viewer has a width to fit to
   setCurrent(stack, true);
-  $('studioWork').hidden = false;
   setStep('inspect');
   message(`Opened ${stack.source.name}: ${stack.width} x ${stack.height}, ${stack.sizeC} channel(s), ${stack.sizeZ} Z plane(s), ${stack.sizeT} time point(s).`);
 }
@@ -163,6 +163,14 @@ function fitScale() {
   return Math.min(availW / s.width, availH / s.height);
 }
 function currentScale() { return state.zoom ?? fitScale(); }
+
+// Refit when the viewer's width changes (first layout, window resize, sidebar
+// collapse). Only in Fit mode, and only on width, so the canvas height cannot loop.
+let lastWrapWidth = 0;
+new ResizeObserver(entries => {
+  const width = Math.round(entries[0].contentRect.width);
+  if (width && width !== lastWrapWidth) { lastWrapWidth = width; if (state.current && state.zoom == null) applyZoom(); }
+}).observe($('canvasWrap'));
 function applyZoom() {
   if (!state.current) return;
   const scale = currentScale(), canvas = $('studioCanvas');
@@ -439,7 +447,7 @@ function wire() {
 wire();
 setStep('open');
 document.documentElement.dataset.studio = SOFTWARE;
-import('./foci-ui.js?v=7a42bb7e45').then(m => m.mount(studio, $('fociMount'))).catch(e => {
+import('./foci-ui.js?v=de32fd2368').then(m => m.mount(studio, $('fociMount'))).catch(e => {
   $('fociMount').innerHTML = '<p class="st-note">The foci module could not be loaded. Reload the page to try again.</p>';
   console.error(e);
 });

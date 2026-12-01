@@ -28,6 +28,7 @@ export function mount(studio, root) {
             <label>Method <select id="fociMethod">${Object.entries(FOCI_METHODS).map(([k, v]) => `<option value="${k}">${v.label}</option>`).join('')}</select></label>
           </div>
           <p class="ws-muted" id="fociHelp"></p>
+          <p class="st-note" id="fociChannelWarn" hidden></p>
           <div class="st-row">
             <label title="Typical spot diameter in pixels. Sets the filter scale.">Spot diameter (px) <input id="fociDiam" type="number" min="1" max="40" step="0.5" value="3.5"></label>
             <label title="Threshold in robust noise units of the filter response. Lower finds more and dimmer spots.">Sensitivity <input id="fociSens" type="number" min="1" max="30" step="0.5" value="5"></label>
@@ -110,6 +111,16 @@ export function mount(studio, root) {
     }
   }
 
+  // Detection on a nuclear stain finds chromatin texture, not foci. Say so before and after a run.
+  function channelWarning() {
+    const s = studio.stack; if (!s) return '';
+    const c = +q('#fociChannel').value, nucOn = q('#nucSource').value === 'threshold';
+    if (s.sizeC === 1) return 'This image has one channel. If it is a nuclear stain such as DAPI or Hoechst, detected spots are chromatin texture, not foci. Open an image that includes the spot channel.';
+    if (nucOn && c === +q('#nucChannel').value) return 'Spots are being detected on the same channel used for nuclei. Pick the spot channel (for example smFISH or γH2AX) for detection.';
+    return '';
+  }
+  function showChannelWarning() { const t = channelWarning(); q('#fociChannelWarn').hidden = !t; q('#fociChannelWarn').textContent = t; }
+
   function plane(c) { return getPlane(studio.stack, { c, z: studio.z, t: studio.t }); }
 
   function recompute() {
@@ -170,7 +181,8 @@ export function mount(studio, root) {
         st.result = { ...out, channel: c, channel_name: s.channels[c].name, z: studio.z, t: studio.t, ms, stackId: s, detectedAt: new Date().toISOString() };
         st.edits = []; st.stale = false;
         recompute();
-        studio.message(`Found ${out.spots.length} spots in ${ms.toFixed(0)} ms. Review them on the image, then export.`);
+        const warn = channelWarning();
+        studio.message(`Found ${out.spots.length} spots in ${ms.toFixed(0)} ms. ${warn || 'Review them on the image, then export.'}`, warn ? 'warn' : '');
         root.closest('section')?.scrollIntoView({ block: 'nearest' });
       } catch (e) {
         studio.message(`Detection failed: ${e.message}`, 'error');
@@ -298,14 +310,15 @@ export function mount(studio, root) {
   // ---------- wiring ----------
   const help = () => { q('#fociHelp').textContent = FOCI_METHODS[q('#fociMethod').value].help; };
   q('#fociMethod').addEventListener('change', help); help();
-  q('#fociChannel').addEventListener('change', e => { e.target.dataset.touched = '1'; });
-  q('#nucChannel').addEventListener('change', e => { e.target.dataset.touched = '1'; });
+  q('#fociChannel').addEventListener('change', e => { e.target.dataset.touched = '1'; showChannelWarning(); });
+  q('#nucChannel').addEventListener('change', e => { e.target.dataset.touched = '1'; showChannelWarning(); });
   q('#fociRun').addEventListener('click', run);
   q('#nucSource').addEventListener('change', e => {
     const v = e.target.value;
     q('#nucThresholdRow').hidden = q('#nucThresholdNote').hidden = v !== 'threshold';
     q('#nucFileRow').hidden = v !== 'file';
     if (v === 'none') setNuclei(null, 0, null);
+    showChannelWarning();
   });
   q('#nucMake').addEventListener('click', makeThresholdMask);
   q('#nucFile').addEventListener('change', e => { const f = e.target.files[0]; if (f) loadMaskFile(f); e.target.value = ''; });
@@ -326,6 +339,7 @@ export function mount(studio, root) {
     if (stack !== lastStack) {
       const sizeChanged = !lastStack || lastStack.width !== stack.width || lastStack.height !== stack.height;
       fillChannels();
+      showChannelWarning();
       if (sizeChanged && st.nuclei) { q('#nucSource').value = 'none'; q('#nucThresholdRow').hidden = q('#nucThresholdNote').hidden = q('#nucFileRow').hidden = true; setNuclei(null, 0, null); }
       lastStack = stack;
     }
@@ -334,7 +348,7 @@ export function mount(studio, root) {
       renderResults();
     }
   });
-  if (studio.stack) { q('#fociEmpty').hidden = true; q('#fociBody').hidden = false; fillChannels(); lastStack = studio.stack; }
+  if (studio.stack) { q('#fociEmpty').hidden = true; q('#fociBody').hidden = false; fillChannels(); showChannelWarning(); lastStack = studio.stack; }
 }
 
 function escapeHtml(s) { return s.replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]); }
