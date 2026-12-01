@@ -165,7 +165,7 @@ jobs:
           curl --fail --silent --show-error --retry 5 --retry-delay 3 \
             https://bionuclei-community-analyzer.onrender.com/ > /tmp/root.json
           grep -q '"status":"online"' /tmp/root.json
-          grep -q 'guest sessions' /tmp/root.json || grep -q 'guest sessions use an ephemeral job token' /tmp/root.json
+          grep -qi 'guest sessions use an ephemeral job token' /tmp/root.json
           echo 'Render root: PASS'
       - name: Check service health
         run: |
