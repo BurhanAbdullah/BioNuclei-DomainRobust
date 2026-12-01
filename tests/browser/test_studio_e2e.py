@@ -188,3 +188,94 @@ def test_studio_sample_and_mobile_layout(server, browser):
     assert "chromatin texture" in page.inner_text("#studioMsg")
     assert not errors, errors
     page.close()
+
+
+def hyperstack(path: Path):
+    """SYNTHETIC 2 channels x 5 Z x 2 T, 64 x 48 px, pixel size 0.2 µm. Value encodes t, z and c."""
+    data = np.zeros((2, 5, 2, 48, 64), dtype=np.uint16)  # T Z C Y X
+    for t in range(2):
+        for z in range(5):
+            for c in range(2):
+                data[t, z, c] = 1000 * t + 100 * z + 10 * c + np.arange(64)[None, :]
+    tifffile.imwrite(path, data, imagej=True, resolution=(5, 5), metadata={"axes": "TZCYX", "unit": "um", "spacing": 0.5})
+    return data
+
+
+def test_preprocessing_controls(server, browser, tmp_path):
+    img = tmp_path / "hyper.tif"
+    data = hyperstack(img)
+    page = browser.new_page(viewport={"width": 1280, "height": 900}, accept_downloads=True)
+    errors = []
+    page.on("pageerror", lambda e: errors.append(str(e)))
+    page.on("console", lambda m: m.type == "error" and errors.append(m.text))
+    page.goto(f"{server}/bionuclei-studio.html")
+    page.set_input_files("#studioFile", str(img))
+    page.wait_for_function("document.getElementById('channelList').children.length === 2")
+    assert page.is_visible("#cropZTRow")
+
+    # Display controls: brightness and contrast move min and max, opacity is separate, data is untouched.
+    card = page.locator(".st-ch").first
+    before = card.locator("[data-k=min]").input_value(), card.locator("[data-k=max]").input_value()
+    card.locator("[data-bc=c]").fill("80")
+    card.locator("[data-bc=c]").dispatch_event("input")
+    after = card.locator("[data-k=min]").input_value(), card.locator("[data-k=max]").input_value()
+    assert float(after[1]) - float(after[0]) < float(before[1]) - float(before[0]), "contrast did not narrow the window"
+    card.locator("[data-k=opacity]").fill("0.5")
+    card.locator("[data-k=opacity]").dispatch_event("input")
+    card.locator("[data-reset]").click()
+    assert card.locator("[data-k=opacity]").input_value() == "1"
+
+    # Crop Z 2 to 4 and time 2 only.
+    page.fill("#cropZ0", "2"); page.fill("#cropZ1", "4"); page.fill("#cropT0", "2"); page.fill("#cropT1", "2")
+    page.click("#cropZTApply")
+    page.wait_for_function("/crop zt/.test(document.getElementById('historyList').textContent)")
+    with page.expect_download() as d:
+        page.click("#expTiff")
+    out = tifffile.imread(d.value.path())
+    np.testing.assert_array_equal(out, data[1, 1:4])  # Z C Y X, values unchanged by display edits
+
+    # Undo, redo and compare.
+    page.click("#undoBtn")
+    page.wait_for_function("/No operations/.test(document.getElementById('historyList').textContent)")
+    assert page.is_enabled("#redoBtn")
+    page.click("#redoBtn")
+    page.wait_for_function("/crop zt/.test(document.getElementById('historyList').textContent)")
+    page.click("#compareBtn")
+    assert "previous version" in page.inner_text("#viewTitle")
+    page.click("#compareBtn")
+    assert page.inner_text("#viewTitle") == "Image"
+
+    # Local mean background on channel 2 only.
+    page.select_option("#bgMethod", "gaussian")
+    assert page.inner_text("#bgSizeLabel") == "Sigma (px)"
+    page.fill("#bgSize", "8"); page.dispatch_event("#bgSize", "change")
+    page.locator("#bgChannels input").first.uncheck()
+    page.click("#bgApply")
+    page.wait_for_function("/background subtraction/.test(document.getElementById('historyList').textContent)")
+
+    # One TIFF per channel, each with calibration.
+    files = []
+    collect = lambda dl: files.append(dl)  # noqa: E731  playwright needs a plain function here
+    page.on("download", collect)
+    page.click("#expSplit")
+    page.wait_for_function("/Exported 2 channel/.test(document.getElementById('studioMsg').textContent)")
+    page.wait_for_timeout(300)
+    page.remove_listener("download", collect)
+    assert len(files) == 2, f"{len(files)} channel files"
+    for f in files:
+        t = tifffile.TiffFile(f.path())
+        assert t.series[0].shape == (3, 48, 64), t.series[0].shape
+        assert t.pages[0].tags["XResolution"].value == (5, 1) or abs(t.pages[0].tags["XResolution"].value[0] / t.pages[0].tags["XResolution"].value[1] - 5) < 1e-6
+    assert {Path(f.suggested_filename).name.split("_C")[1][0] for f in files} == {"1", "2"}
+
+    # Figure PNG at 4x with a scale bar from the 0.2 µm pixel size.
+    page.select_option("#figScale", "4")
+    with page.expect_download() as d:
+        page.click("#expFig")
+    png = Path(d.value.path()).read_bytes()
+    w, h = int.from_bytes(png[16:20], "big"), int.from_bytes(png[20:24], "big")
+    assert (w, h) == (256, 192)
+    assert "µm" in page.inner_text("#figNote")
+
+    assert not errors, errors
+    page.close()

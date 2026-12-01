@@ -81,3 +81,22 @@ export function renderComposite(planes, settings, width, height, out = null) {
   }
   return rgba;
 }
+
+// Brightness and contrast as in ImageJ: two views of the same display window.
+// brightness 0..100 moves the window centre (higher is brighter), contrast
+// 0..100 sets its width (50 shows the full range, each 12.5 halves or doubles it).
+// Display only. Pixel values never change.
+export function windowFromBC(lo, hi, brightness, contrast) {
+  const range = (hi - lo) || 1;
+  const centre = hi - (brightness / 100) * range;
+  const width = range * Math.pow(2, (50 - contrast) / 12.5);
+  return [centre - width / 2, centre + width / 2];
+}
+
+export function bcFromWindow(lo, hi, min, max) {
+  const range = (hi - lo) || 1;
+  const brightness = (hi - (min + max) / 2) / range * 100;
+  const contrast = 50 - 12.5 * Math.log2(Math.max(1e-9, max - min) / range);
+  const clamp = v => Math.min(100, Math.max(0, v));
+  return [clamp(brightness), clamp(contrast)];
+}

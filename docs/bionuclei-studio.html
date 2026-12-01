@@ -8,7 +8,7 @@
 <link rel="preload" href="assets/fonts/inter-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="assets/site.css?v=6790813e91">
 <link rel="stylesheet" href="assets/workstation.css?v=a9b9efa535">
-<link rel="stylesheet" href="assets/studio.css?v=f0ceaa53ea">
+<link rel="stylesheet" href="assets/studio.css?v=b98c1423d2">
 </head>
 <body class="ws studio">
 <a class="ws-skip" href="#studioMain">Skip to workspace</a>
@@ -110,13 +110,20 @@
         <div class="st-ops">
           <div class="st-op" id="opCrop">
             <h3>Crop</h3>
-            <p class="ws-muted">Press <b>Select crop area</b> and drag on the image, or type the rectangle. Applies to every channel, Z plane and time point. Calibration is kept.</p>
+            <p class="ws-muted">Press <b>Select crop area</b> and drag on the image, or type the rectangle. The rectangle applies to every channel, Z plane and time point. For a stack, the second row keeps a range of Z planes and time points. Calibration is kept.</p>
             <div class="st-row">
               <label>x <input id="cropX" type="number" min="0" value="0"></label>
               <label>y <input id="cropY" type="number" min="0" value="0"></label>
               <label>width <input id="cropW" type="number" min="2" value="2"></label>
               <label>height <input id="cropH" type="number" min="2" value="2"></label>
               <button class="ws-btn small" type="button" id="cropApply">Apply crop</button>
+            </div>
+            <div class="st-row" id="cropZTRow" hidden>
+              <label>Z from <input id="cropZ0" type="number" min="1" value="1"></label>
+              <label>to <input id="cropZ1" type="number" min="1" value="1"></label>
+              <label>Time from <input id="cropT0" type="number" min="1" value="1"></label>
+              <label>to <input id="cropT1" type="number" min="1" value="1"></label>
+              <button class="ws-btn ghost small" type="button" id="cropZTApply">Crop Z and time</button>
             </div>
           </div>
 
@@ -145,7 +152,7 @@
             <h3>Background subtraction</h3>
             <p class="ws-muted" id="bgHelp"></p>
             <div class="st-row">
-              <label>Method <select id="bgMethod"><option value="rolling_ball">Rolling ball (classic, ball opening)</option><option value="ball_erosion">Ball erosion (scikit-image rolling_ball)</option><option value="square_opening">Morphological opening (square window)</option></select></label>
+              <label>Method <select id="bgMethod"><option value="rolling_ball">Rolling ball (classic, ball opening)</option><option value="ball_erosion">Ball erosion (scikit-image rolling_ball)</option><option value="square_opening">Morphological opening (square window)</option><option value="gaussian">Local mean background (Gaussian blur)</option></select></label>
               <label><span id="bgSizeLabel">Radius (px)</span> <input id="bgSize" type="number" min="1" max="50" value="25"></label>
               <span class="ws-muted" id="bgEstimate"></span>
             </div>
@@ -158,7 +165,9 @@
         </div>
         <div class="st-row st-history-actions">
           <button class="ws-btn ghost small" type="button" id="undoBtn" disabled>Undo</button>
+          <button class="ws-btn ghost small" type="button" id="redoBtn" disabled>Redo</button>
           <button class="ws-btn ghost small" type="button" id="resetBtn" disabled>Reset to original</button>
+          <button class="ws-btn ghost small" type="button" id="compareBtn" aria-pressed="false" disabled>Compare with previous version</button>
         </div>
         <h3>Processing history</h3>
         <ol id="historyList" class="st-history"><li class="ws-muted">No operations applied. This is the original image.</li></ol>
@@ -177,10 +186,17 @@
         <div class="st-row">
           <button class="ws-btn small" type="button" id="expTiff">Current image as TIFF</button>
           <button class="ws-btn ghost small" type="button" id="expChannel">Visible channel(s) as TIFF</button>
+          <button class="ws-btn ghost small" type="button" id="expSplit">Each channel as its own TIFF</button>
           <button class="ws-btn ghost small" type="button" id="expPng">Composite view as PNG</button>
           <button class="ws-btn ghost small" type="button" id="expProv">Provenance (JSON)</button>
         </div>
-        <p class="ws-fine">TIFF exports are ImageJ-compatible hyperstacks with calibration, at the current bit depth (32-bit float after background subtraction, mean or sum projection). The PNG is a display rendering for figures, not data for measurement.</p>
+        <div class="st-row">
+          <label>Figure scale <select id="figScale"><option value="1">1x</option><option value="2" selected>2x</option><option value="4">4x</option></select></label>
+          <label><input type="checkbox" id="figBar" checked> Scale bar</label>
+          <button class="ws-btn ghost small" type="button" id="expFig">Figure PNG</button>
+          <span class="ws-muted" id="figNote"></span>
+        </div>
+        <p class="ws-fine">TIFF exports are ImageJ-compatible hyperstacks with calibration, at the current bit depth (32-bit float after background subtraction, mean or sum projection). PNG files are display renderings for figures, not data for measurement. The figure PNG scales each image pixel to a clean block with no smoothing and adds a scale bar from the pixel size.</p>
       </section>
     </div>
   </main>
@@ -188,6 +204,6 @@
 
 <script src="assets/vendor/pako_inflate-1.0.11.min.js?v=2ca27e9a8d"></script>
 <script src="assets/vendor/UTIF-3.1.0.js?v=e3e76115f4"></script>
-<script type="module" src="assets/studio/app.js?v=3f6be48d13"></script>
+<script type="module" src="assets/studio/app.js?v=38091497eb"></script>
 </body>
 </html>

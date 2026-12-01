@@ -186,6 +186,14 @@ def test_square_opening_matches_scipy(tmp_path, rng, window):
     np.testing.assert_allclose(ours, ndimage.grey_opening(img, size=(window, window), mode="reflect"), rtol=0, atol=1e-3)
 
 
+@pytest.mark.parametrize("sigma", [3, 12, 40])
+def test_gaussian_background_matches_scipy(tmp_path, rng, sigma):
+    img = _scene(rng)
+    ours = _bg(img, "gaussian", sigma, tmp_path)
+    ref = ndimage.gaussian_filter(img.astype(np.float64), sigma, mode="reflect", truncate=4.0)
+    np.testing.assert_allclose(ours, ref, rtol=1e-5, atol=1e-3)
+
+
 def test_background_subtraction_recovers_spots_on_a_ramp(tmp_path, rng):
     img = _scene(rng)
     bg = _bg(img, "rolling_ball", 10, tmp_path)

@@ -79,3 +79,4 @@ body.studio h3{font-size:.95rem;margin:14px 0 6px}
 .st-op,.st-grid>*,.ws-shell>*{min-width:0}
 .st-row label{max-width:100%;flex-wrap:wrap}
 .st-row select{min-width:0}
+.st-canvas-wrap.is-comparing{outline:3px solid #ffd23d;outline-offset:-3px}
