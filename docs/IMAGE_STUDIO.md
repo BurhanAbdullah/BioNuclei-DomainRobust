@@ -42,7 +42,7 @@ The current image as an ImageJ TIFF, the visible channels as one TIFF, each chan
 
 ## Foci and puncta
 
-Detection runs in 2-D on the plane shown in the viewer. For a Z stack, make a maximum projection first or choose a plane. 3-D spot detection is not available.
+Detection runs in 2-D on the plane shown in the viewer, or in 3-D across the whole Z-stack (Laplacian of Gaussian only).
 
 ### Methods
 
@@ -50,7 +50,12 @@ Detection runs in 2-D on the plane shown in the viewer. For a Z stack, make a ma
 |---|---|---|
 | Laplacian of Gaussian | Scale-normalised, −σ² ∇²G, σ = diameter / (2√2) | Round, diffraction-limited spots such as smFISH, DNA damage foci or uptake puncta |
 | Difference of Gaussians | G(σ) − G(1.6σ) | The same spots, as a faster approximation |
-| Threshold | Gaussian smoothing, then connected components | Larger, well separated puncta on a clean background. Touching spots merge. |
+| Threshold | Gaussian smoothing, then connected components | Larger puncta on an even background. Touching puncta merge unless split with the watershed. |
+| Adaptive threshold | Local z-score: smoothed image minus its local mean, divided by the local standard deviation (Gaussian window, sigma 4 x diameter), then connected components | Puncta on uneven illumination, where shot noise changes across the field |
+| Blob | Scale-normalised LoG at 6 diameters between a smallest and largest size, each scale in its own robust noise units, best scale per pixel, weaker peaks inside a stronger spot's radius dropped | Spots of mixed size. Each spot reports its estimated diameter. |
+| 3-D LoG | Anisotropic −(σx²Lxx + σy²Lyy + σz²Lzz) over the Z-stack, maxima in a 3 x 3 x 3 neighbourhood | Spots in a Z-stack. Reports z, depth in µm and volume. |
+
+**Watershed splitting.** For the threshold and adaptive methods, touching objects can be split by a marker watershed grown from the local maxima of the response, inside the thresholded mask. It matches `skimage.segmentation.watershed` with markers and mask on more than 99.9% of pixels in the reference test.
 
 The detection threshold is the median of the filter response plus the sensitivity times its robust spread, 1.4826 × MAD. A lower sensitivity finds more and dimmer spots. Spots closer than the minimum distance are counted once, keeping the stronger one.
 
@@ -67,7 +72,11 @@ The detection threshold is the median of the filter response plus the sensitivit
 | `integrated_intensity_bg_corrected` | Integrated intensity minus local background per pixel, negative values clipped at zero |
 | `signal_to_noise` | Background-corrected peak divided by the standard deviation of the ring |
 | `eccentricity` | From the intensity-weighted second moments. 0 is round. |
+| `z`, `z_um`, `volume_voxels`, `volume_um3` | 3-D only. Intensity-weighted depth, and the 26-connected voxels at or above half the background-corrected peak |
+| `scale_diameter_px` | Blob only. The diameter of the best scale |
 | `nucleus_id` | The nucleus that contains the spot centre, empty if none |
+| `assignment` | `manual` when you moved the spot to another nucleus |
+| `radial_position` | Distance from the nucleus centroid divided by the radius of a circle with the nucleus area. 0 is the centre, about 1 the edge of a round nucleus. |
 | `source` | `detected` or `manual` |
 
 A detected spot is a local intensity peak. It is not assumed to be one molecule or one particle.
@@ -83,7 +92,9 @@ The per-nucleus table gives area, spot count, density, mean spot intensity and s
 
 ### Manual review
 
-Turn on review and click the image. A click on empty image adds a spot, measured with the same settings. A click on a spot removes it. Every change is listed with its position and time in the results JSON.
+Choose what a click on the image does. In inspect mode a click selects a spot and shows all its measurements, with buttons to move it to another nucleus or remove it. In edit mode a click on empty image adds a spot, measured with the same settings, and a click on a spot removes it. Every add, remove and reassignment is listed with its position and time in the results JSON. A moved spot keeps its nucleus when counts are recalculated.
+
+In 3-D a solid ring marks a spot centred on the plane shown and a dashed ring one centred on the next plane.
 
 ### Exports
 
@@ -105,10 +116,30 @@ Synthetic images are 256 × 256 px with Gaussian spots, Poisson shot noise and G
 | Mixed sizes, σ 0.8 to 2.0 px | 34.3 | 1.000 | 1.000 | 1.000 | 0, 0, 0, 0, 0 | 0.11 px |
 | DoG, well separated | 34.3 | 1.000 | 1.000 | 1.000 | 0, 0, 0, 0, 0 | 0.07 px |
 | Threshold method, large puncta | 51.4 | 1.000 | 1.000 | 1.000 | 0, 0, 0, 0, 0 | 0.08 px |
+| Threshold, touching puncta 6 px apart, no watershed | | 0.993 | 0.592 | 0.742 | −21, −20, −20, −20, −20 | 1.18 px |
+| Same, with watershed | | 0.979 | 0.940 | 0.959 | −1, −2, −2, −1, −4 | 1.26 px |
+| Adaptive threshold on a steep gradient | | 0.995 | 0.970 | 0.982 | −3, −1, 1, −1, −1 | 0.96 px |
+| Global threshold on the same gradient | | 0 | 0 | 0 | −40 on every seed | n/a |
+| Blob, spot sigma 0.8 to 3.0 px | | 1.000 | 1.000 | 1.000 | 0, 0, 0, 0, 0 | 0.07 px |
+| Single-scale LoG on the same mixed sizes | | 1.000 | 1.000 | 1.000 | 0, 0, 0, 0, 0 | 0.23 px |
+
+3-D LoG on a synthetic 64 x 64 x 12 stack with 15 spots finds at least 95% of spots with at least 95% precision and a mean depth error under 0.4 planes (`tests/js/foci.test.mjs`). In the browser test on a synthetic two-nucleus stack, all five spots are found at their exact voxel and the per-nucleus counts are 3 and 2 as built.
+
+Blob detection's estimated diameter correlates with the true spot size (correlation above 0.85 in the test).
 
 Touching pairs are the main failure. Spots 3 px apart with a 3.5 px diameter merge into one about one time in ten, so counts come out low in crowded regions. Use manual review there.
 
-Detection on a 256 × 256 image takes 40 to 70 ms on the test machine (Node 22, one thread). The browser test also runs the full workflow on a synthetic two-channel image and checks that per-nucleus counts equal the known answer.
+Detection on a 256 × 256 image takes 40 to 70 ms on the test machine (Node 22, one thread). Larger images, measured on random noise, which is the slowest case for the watershed:
+
+| Operation | 512 × 512 | 1024 × 1024 | 2048 × 2048 |
+|---|---|---|---|
+| LoG detection | 0.26 s | 0.38 s | 1.6 s |
+| Blob detection (6 scales) | 1.5 s | 2.4 s | 8.0 s |
+| Adaptive threshold with watershed | 0.8 s | 2.6 s | 10.1 s |
+| Rolling ball, radius 25 | 2.8 s | 11.6 s | 46.8 s |
+| Local mean background, sigma 50 | 0.8 s | 3.8 s | 13.6 s |
+
+3-D LoG takes 0.9 s on 256 × 256 × 20 and 3.9 s on 512 × 512 × 30, with about 120 MiB extra memory. These operations run on the page's main thread, so the page pauses while they work. The browser test also runs the full workflow on a synthetic two-channel image and checks that per-nucleus counts equal the known answer.
 
 ## Filter cross-checks
 
@@ -116,7 +147,7 @@ The image filters are checked against scipy and scikit-image in `tests/test_stud
 
 ## Limitations
 
-- 2-D detection only. No 3-D spot detection, no tracking over time.
+- 3-D detection uses LoG only. Nuclei are a 2-D mask applied at each spot's x and y. No tracking over time.
 - No deconvolution and no chromatic shift correction between channels.
 - The simple threshold mask does not split touching nuclei.
 - Accuracy on real microscopy data is not yet measured. A validation set with hand-annotated spots is needed for that.

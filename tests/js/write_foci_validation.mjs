@@ -10,7 +10,7 @@ for (const sc of SCENARIOS) {
   out.scenarios.push({ name: sc.name, image: sc.image, detect: sc.detect, peak_to_noise: runs[0].peak_to_noise,
     precision: +mean('precision').toFixed(4), recall: +mean('recall').toFixed(4), f1: +mean('f1').toFixed(4),
     count_error_per_seed: runs.map(r => r.count_error), truth_per_seed: runs.map(r => r.truth),
-    localisation_rmse_px: +mean('localisation_rmse_px').toFixed(3), mean_ms: +mean('ms').toFixed(1) });
+    localisation_rmse_px: (() => { const v = runs.map(r => r.localisation_rmse_px).filter(x => x != null); return v.length ? +(v.reduce((a, b) => a + b, 0) / v.length).toFixed(3) : null; })(), mean_ms: +mean('ms').toFixed(1) });
 }
 writeFileSync(new URL('../../docs/validation/foci_synthetic.json', import.meta.url), JSON.stringify(out, null, 2) + '\n');
 for (const s of out.scenarios) console.log(`${s.name} | P ${s.precision} R ${s.recall} F1 ${s.f1} | count err ${s.count_error_per_seed.join(',')} | RMSE ${s.localisation_rmse_px} px | ${s.mean_ms} ms`);

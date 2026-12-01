@@ -92,3 +92,64 @@ export function cleanMask(labels, width, height, count, minArea) {
   for (let i = 0; i < keep.length; i++) if (!keep[i] && !outside[i]) keep[i] = 1;
   return label(keep, width, height);
 }
+
+// ---------- marker watershed ----------
+
+// Binary min-heap of [priority, order, index]. The order counter makes ties
+// first-in first-out, so equal-valued plateaus split evenly between markers.
+class Heap {
+  constructor() { this.a = []; }
+  get size() { return this.a.length; }
+  push(item) {
+    const a = this.a; a.push(item);
+    let i = a.length - 1;
+    while (i > 0) { const p = (i - 1) >> 1; if (less(a[p], a[i])) break; [a[p], a[i]] = [a[i], a[p]]; i = p; }
+  }
+  pop() {
+    const a = this.a, top = a[0], last = a.pop();
+    if (a.length) {
+      a[0] = last; let i = 0;
+      for (;;) {
+        const l = 2 * i + 1, r = l + 1; let m = i;
+        if (l < a.length && less(a[l], a[m])) m = l;
+        if (r < a.length && less(a[r], a[m])) m = r;
+        if (m === i) break; [a[m], a[i]] = [a[i], a[m]]; i = m;
+      }
+    }
+    return top;
+  }
+}
+const less = (x, y) => x[0] < y[0] || (x[0] === y[0] && x[1] < y[1]);
+
+// Flood an elevation map from labelled markers, lowest elevation first, inside
+// a mask (8-connectivity). Same algorithm as skimage.segmentation.watershed
+// with markers and mask. Pass -intensity to grow bright objects from their peaks.
+export function watershed(elevation, markers, mask, width, height) {
+  const n = width * height, out = new Int32Array(n), heap = new Heap();
+  let order = 0;
+  for (let i = 0; i < n; i++) if (markers[i] && (!mask || mask[i])) out[i] = markers[i];
+  const nb = [-width - 1, -width, -width + 1, -1, 1, width - 1, width, width + 1];
+  const inside = (i, k) => { const x = i % width, dx = (k % 3) - 1; return !((x === 0 && dx < 0) || (x === width - 1 && dx > 0)); };
+  const queued = new Uint8Array(n);
+  for (let i = 0; i < n; i++) {
+    if (!out[i]) continue;
+    for (let k = 0; k < 8; k++) {
+      if (!inside(i, k)) continue;
+      const j = i + nb[k];
+      if (j < 0 || j >= n || out[j] || queued[j] || (mask && !mask[j])) continue;
+      queued[j] = 1; heap.push([elevation[j], order++, j, out[i]]);
+    }
+  }
+  while (heap.size) {
+    const [, , i, lab] = heap.pop();
+    if (out[i]) continue;
+    out[i] = lab;
+    for (let k = 0; k < 8; k++) {
+      if (!inside(i, k)) continue;
+      const j = i + nb[k];
+      if (j < 0 || j >= n || out[j] || queued[j] || (mask && !mask[j])) continue;
+      queued[j] = 1; heap.push([elevation[j], order++, j, lab]);
+    }
+  }
+  return out;
+}
