@@ -15,6 +15,9 @@ jobs:
       - name: Install package and web test dependencies
         run: |
           python -m pip install --upgrade pip
-          python -m pip install -e '.[test,web]'
+          python -m pip install -e '.[test,web]' imagecodecs playwright
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
       - name: Run tests
         run: pytest -q

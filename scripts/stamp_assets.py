@@ -23,6 +23,59 @@ def fingerprint(path: Path) -> str:
     return hashlib.sha256(path.read_bytes()).hexdigest()[:10]
 
 
+# ES modules under assets/studio import each other by relative path. Those
+# specifiers carry a fingerprint too, so a new app.js never runs with an old
+# cached helper module. A module is stamped after the modules it imports, so a
+# change anywhere in the import graph changes every fingerprint above it.
+MODULE_DIR = DOCS / "assets" / "studio"
+IMPORT = re.compile(r"""((?:\bfrom\s*|\bimport\s*\(\s*|^import\s*)['"])(\./[\w./-]+\.js)(?:\?v=[0-9a-f]+)?(['"])""", re.M)
+
+
+def stamp_module_text(text: str, here: Path) -> str:
+    def replace(match: re.Match) -> str:
+        target = (here.parent / match.group(2)).resolve()
+        if not target.is_file():
+            return match.group(0)
+        return f"{match.group(1)}{match.group(2)}?v={fingerprint(target)}{match.group(3)}"
+    return IMPORT.sub(replace, text)
+
+
+def module_order() -> list[Path]:
+    order: list[Path] = []
+    seen: set[Path] = set()
+
+    def visit(path: Path, stack: tuple[Path, ...] = ()) -> None:
+        if path in seen:
+            return
+        if path in stack:
+            raise SystemExit(f"import cycle through {path.name}")
+        for match in IMPORT.finditer(path.read_text(encoding="utf-8")):
+            dep = (path.parent / match.group(2)).resolve()
+            if dep.is_file():
+                visit(dep, stack + (path,))
+        seen.add(path)
+        order.append(path)
+
+    for path in sorted(MODULE_DIR.glob("*.js")):
+        visit(path.resolve())
+    return order
+
+
+def stale_modules() -> list[str]:
+    return [p.name for p in module_order() if stamp_module_text(p.read_text(encoding="utf-8"), p) != p.read_text(encoding="utf-8")]
+
+
+def stamp_modules() -> int:
+    changed = 0
+    for path in module_order():
+        text = path.read_text(encoding="utf-8")
+        new = stamp_module_text(text, path)
+        if new != text:
+            path.write_text(new, encoding="utf-8")
+            changed += 1
+    return changed
+
+
 def stamp(html: str) -> str:
     def replace(match: re.Match) -> str:
         asset = DOCS / match.group(2)
@@ -35,6 +88,7 @@ def stamp(html: str) -> str:
 
 
 def main() -> int:
+    print(f"stamped {stamp_modules()} studio module(s)")
     changed = 0
     for page in sorted(DOCS.glob("*.html")):
         text = page.read_text(encoding="utf-8")

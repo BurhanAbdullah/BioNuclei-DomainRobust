@@ -14,3 +14,8 @@ def test_every_local_css_and_js_link_has_a_current_fingerprint():
         if stamp_assets.stamp(text) != text:
             stale.append(page.name)
     assert not stale, f"Run python scripts/stamp_assets.py; stale fingerprints in {stale}"
+
+
+def test_studio_module_imports_have_current_fingerprints():
+    stale = stamp_assets.stale_modules()
+    assert not stale, f"Run python scripts/stamp_assets.py; stale import fingerprints in {stale}"
