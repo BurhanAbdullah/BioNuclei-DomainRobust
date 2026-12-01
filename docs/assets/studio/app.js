@@ -1,0 +1,453 @@
+// Image Studio page controller. Wires the interface to the tested engine
+// modules. All processing happens in this browser tab.
+
+import { readTiff } from './tiff.js?v=553c74d135';
+import { getPlane, planeStats, describe, StudioError, typeRange, SOFTWARE } from './stack.js?v=8ccf33ec96';
+import { crop, splitChannel, mergeChannels, reinterpretPages, project, subtractBackground, backgroundPreview, BACKGROUND_METHODS, estimateSeconds } from './ops.js?v=2da60b95dd';
+import { renderComposite, histogram, autoRange } from './display.js?v=8ac9dd07ca';
+import { writeTiff, provenanceJson } from './export.js?v=6f4770cdca';
+
+const $ = id => document.getElementById(id);
+const state = { original: null, current: null, versions: [], display: [], z: 0, t: 0, zoom: null, cropping: false, sel: null, bgPreview: false, previewCache: null, listeners: [] };
+export const studio = {
+  get stack() { return state.current; },
+  get z() { return state.z; },
+  get t() { return state.t; },
+  get display() { return state.display; },
+  onChange(fn) { state.listeners.push(fn); },
+  redraw: () => draw(),
+  overlay: null, // set by the foci module to draw on top of the image
+  message: (text, kind) => message(text, kind),
+  download: (name, data, type) => download(name, data, type),
+  canvasToImage: (ev) => canvasToImage(ev),
+  canvas: () => $('studioCanvas'),
+};
+window.BioNucleiStudio = studio;
+
+function message(text, kind = '') {
+  const el = $('studioMsg');
+  el.hidden = !text;
+  el.className = 'st-msg' + (kind ? ` is-${kind}` : '');
+  el.textContent = text || '';
+}
+
+async function busy(label, work) {
+  message(label, 'busy');
+  document.body.setAttribute('aria-busy', 'true');
+  await new Promise(r => setTimeout(r, 30));
+  try {
+    const out = await work();
+    message('');
+    return out;
+  } catch (e) {
+    message(e instanceof StudioError ? `${e.message}${e.advice ? ' ' + e.advice : ''}` : `Something went wrong: ${e.message}`, 'error');
+    if (!(e instanceof StudioError)) console.error(e);
+    return null;
+  } finally {
+    document.body.removeAttribute('aria-busy');
+  }
+}
+
+function setStep(step) {
+  document.querySelectorAll('#studioSteps li').forEach(li => {
+    const order = ['open', 'inspect', 'process', 'foci', 'export'];
+    li.classList.toggle('is-active', li.dataset.step === step);
+    li.classList.toggle('is-done', order.indexOf(li.dataset.step) < order.indexOf(step));
+  });
+}
+
+// ---------- opening ----------
+
+async function openBuffer(buffer, name) {
+  if (!window.UTIF) throw new StudioError('The TIFF decoder did not load.', 'Reload the page.');
+  return readTiff(buffer, { UTIF: window.UTIF, name });
+}
+
+async function openFile(file) {
+  const stack = await busy(`Reading ${file.name}…`, async () => openBuffer(await file.arrayBuffer(), file.name));
+  if (stack) setOriginal(stack);
+}
+
+async function openSample() {
+  const stack = await busy('Loading the sample image…', async () => {
+    const r = await fetch('assets/showcase/sample_bbbc039.tif');
+    if (!r.ok) throw new StudioError(`The sample image could not be downloaded (HTTP ${r.status}).`);
+    return openBuffer(await r.arrayBuffer(), 'BBBC039_sample_U2OS_Hoechst.tif');
+  });
+  if (stack) setOriginal(stack);
+}
+
+function setOriginal(stack) {
+  state.original = stack;
+  state.versions = [];
+  $('studioWork').hidden = false; // show first so the viewer has a width to fit to
+  setCurrent(stack, true);
+  setStep('inspect');
+  message(`Opened ${stack.source.name}: ${stack.width} x ${stack.height}, ${stack.sizeC} channel(s), ${stack.sizeZ} Z plane(s), ${stack.sizeT} time point(s).`);
+}
+
+function setCurrent(stack, resetDisplay = false) {
+  const sameChannels = state.current && state.current.sizeC === stack.sizeC && state.current.dtype === stack.dtype;
+  state.current = stack;
+  state.z = Math.min(state.z, stack.sizeZ - 1);
+  state.t = Math.min(state.t, stack.sizeT - 1);
+  state.previewCache = null;
+  if (resetDisplay || !sameChannels) state.display = stack.channels.map((ch, c) => {
+    const [min, max] = autoRange(getPlane(stack, { c, z: Math.floor(stack.sizeZ / 2), t: 0 }));
+    return { visible: true, color: ch.color, min, max, gamma: 1, opacity: 1 };
+  });
+  state.z = resetDisplay ? Math.floor(stack.sizeZ / 2) : state.z;
+  buildSliders(); buildChannels(); buildMeta(); buildProcess(); buildHistory();
+  $('undoBtn').disabled = !state.versions.length;
+  $('resetBtn').disabled = state.current === state.original;
+  draw();
+  state.listeners.forEach(fn => fn(stack));
+}
+
+async function applyOp(label, fn) {
+  const before = state.current;
+  const out = await busy(label, fn);
+  if (!out) return;
+  state.versions.push(before);
+  setCurrent(out);
+  setStep('process');
+  message(`${out.history.at(-1).operation.replace(/_/g, ' ')} applied. Undo or reset to go back.`);
+}
+
+// ---------- drawing ----------
+
+function currentPlanes() {
+  const s = state.current;
+  return s.channels.map((_, c) => getPlane(s, { c, z: state.z, t: state.t }));
+}
+
+function previewPlanes() {
+  const planes = currentPlanes();
+  if (!state.bgPreview) return planes;
+  const method = $('bgMethod').value, size = +$('bgSize').value;
+  const chosen = selectedBgChannels();
+  const key = `${method}|${size}|${state.z}|${state.t}|${chosen.join(',')}`;
+  if (state.previewCache && state.previewCache.key === key) return state.previewCache.planes;
+  const s = state.current;
+  const out = planes.map((p, c) => {
+    if (!chosen.includes(c)) return p;
+    const bg = backgroundPreview(p, s.width, s.height, { method, size });
+    const r = new Float32Array(p.length);
+    for (let i = 0; i < p.length; i++) r[i] = Math.max(0, p[i] - bg[i]);
+    return r;
+  });
+  state.previewCache = { key, planes: out };
+  return out;
+}
+
+function draw() {
+  const s = state.current;
+  if (!s) return;
+  const canvas = $('studioCanvas'), overlay = $('overlayCanvas');
+  if (canvas.width !== s.width || canvas.height !== s.height) {
+    canvas.width = overlay.width = s.width; canvas.height = overlay.height = s.height;
+    state.zoom = null;
+  }
+  applyZoom();
+  const settings = state.bgPreview ? state.display.map(d => ({ ...d, min: 0, max: Math.max(1, d.max - d.min) })) : state.display;
+  const rgba = renderComposite(previewPlanes(), settings, s.width, s.height);
+  canvas.getContext('2d').putImageData(new ImageData(rgba, s.width, s.height), 0, 0);
+  syncOverlay();
+  drawOverlay();
+}
+
+// Display scale only. Fit scales the image to the viewer, small images included.
+function fitScale() {
+  const s = state.current, wrap = $('canvasWrap');
+  const availW = Math.max(100, wrap.clientWidth), availH = Math.max(200, window.innerHeight * 0.7);
+  return Math.min(availW / s.width, availH / s.height);
+}
+function currentScale() { return state.zoom ?? fitScale(); }
+
+// Refit when the viewer's width changes (first layout, window resize, sidebar
+// collapse). Only in Fit mode, and only on width, so the canvas height cannot loop.
+let lastWrapWidth = 0;
+new ResizeObserver(entries => {
+  const width = Math.round(entries[0].contentRect.width);
+  if (width && width !== lastWrapWidth) { lastWrapWidth = width; if (state.current && state.zoom == null) applyZoom(); }
+}).observe($('canvasWrap'));
+function applyZoom() {
+  if (!state.current) return;
+  const scale = currentScale(), canvas = $('studioCanvas');
+  canvas.style.width = `${Math.round(state.current.width * scale)}px`;
+  canvas.style.height = `${Math.round(state.current.height * scale)}px`;
+  $('zoomLevel').textContent = `${Math.round(scale * 100)}%`;
+  syncOverlay();
+}
+
+function syncOverlay() {
+  const canvas = $('studioCanvas'), overlay = $('overlayCanvas');
+  const r = canvas.getBoundingClientRect(), w = $('canvasWrap').getBoundingClientRect();
+  Object.assign(overlay.style, { left: `${r.left - w.left + $('canvasWrap').scrollLeft}px`, top: `${r.top - w.top + $('canvasWrap').scrollTop}px`, width: `${r.width}px`, height: `${r.height}px` });
+}
+
+function drawOverlay() {
+  const ctx = $('overlayCanvas').getContext('2d');
+  ctx.clearRect(0, 0, ctx.canvas.width, ctx.canvas.height);
+  if (typeof studio.overlay === 'function') studio.overlay(ctx);
+  if (state.sel) {
+    const { x, y, width, height } = state.sel;
+    ctx.save(); ctx.strokeStyle = '#ffd23d'; ctx.lineWidth = Math.max(1, state.current.width / 400); ctx.setLineDash([6, 4]);
+    ctx.strokeRect(x + 0.5, y + 0.5, width, height); ctx.restore();
+  }
+}
+
+function canvasToImage(ev) {
+  const canvas = $('studioCanvas'), r = canvas.getBoundingClientRect();
+  const x = Math.floor((ev.clientX - r.left) / r.width * canvas.width);
+  const y = Math.floor((ev.clientY - r.top) / r.height * canvas.height);
+  return { x: Math.max(0, Math.min(canvas.width - 1, x)), y: Math.max(0, Math.min(canvas.height - 1, y)) };
+}
+
+// ---------- panels ----------
+
+function buildSliders() {
+  const s = state.current;
+  $('zWrap').hidden = s.sizeZ < 2; $('tWrap').hidden = s.sizeT < 2;
+  $('zSlider').max = s.sizeZ - 1; $('zSlider').value = state.z; $('zOut').textContent = `${state.z + 1} / ${s.sizeZ}`;
+  $('tSlider').max = s.sizeT - 1; $('tSlider').value = state.t; $('tOut').textContent = `${state.t + 1} / ${s.sizeT}`;
+}
+
+function fmt(v) {
+  if (!Number.isFinite(v)) return 'n/a';
+  return Math.abs(v) >= 100 || Number.isInteger(v) ? Math.round(v).toLocaleString() : v.toPrecision(4);
+}
+
+function buildChannels() {
+  const s = state.current, list = $('channelList');
+  list.innerHTML = '';
+  s.channels.forEach((ch, c) => {
+    const d = state.display[c];
+    const plane = getPlane(s, { c, z: state.z, t: state.t });
+    const st = planeStats(plane);
+    const [tlo, thi] = typeRange(s.dtype);
+    const lo = Number.isFinite(tlo) ? Math.min(tlo, st.min) : st.min, hi = Number.isFinite(thi) ? Math.max(st.max, Math.min(thi, st.max * 1.05 + 1)) : st.max;
+    const step = s.dtype === 'float32' ? (hi - lo) / 1000 || 0.001 : 1;
+    const card = document.createElement('div');
+    card.className = 'st-ch';
+    card.innerHTML = `
+      <div class="st-ch-head">
+        <input type="checkbox" ${d.visible ? 'checked' : ''} aria-label="Show ${ch.name}">
+        <b>${escapeHtml(ch.name)}</b>
+        <input type="color" value="${d.color}" aria-label="Display colour for ${escapeHtml(ch.name)}">
+        <button class="ws-btn ghost small" type="button">Auto</button>
+      </div>
+      <canvas width="256" height="46" aria-label="Histogram of ${escapeHtml(ch.name)}"></canvas>
+      <div class="st-ch-controls">
+        <span>Min</span><input type="range" data-k="min" min="${lo}" max="${hi}" step="${step}" value="${d.min}" aria-label="Display minimum"><output>${fmt(d.min)}</output>
+        <span>Max</span><input type="range" data-k="max" min="${lo}" max="${hi}" step="${step}" value="${d.max}" aria-label="Display maximum"><output>${fmt(d.max)}</output>
+        <span>Gamma</span><input type="range" data-k="gamma" min="0.2" max="3" step="0.05" value="${d.gamma}" aria-label="Display gamma"><output>${d.gamma.toFixed(2)}</output>
+      </div>
+      <p class="ws-fine">Plane range ${fmt(st.min)} to ${fmt(st.max)}, mean ${fmt(st.mean)}</p>`;
+    const [vis, color, auto] = [card.querySelector('input[type=checkbox]'), card.querySelector('input[type=color]'), card.querySelector('button')];
+    vis.onchange = () => { d.visible = vis.checked; draw(); };
+    color.oninput = () => { d.color = color.value; draw(); };
+    auto.onclick = () => { const [a, b] = autoRange(plane); d.min = a; d.max = b; buildChannels(); draw(); };
+    card.querySelectorAll('input[type=range]').forEach(r => {
+      r.oninput = () => {
+        d[r.dataset.k] = +r.value;
+        if (d.min >= d.max) { if (r.dataset.k === 'min') d.min = d.max - step; else d.max = d.min + step; }
+        r.nextElementSibling.textContent = r.dataset.k === 'gamma' ? (+r.value).toFixed(2) : fmt(+r.value);
+        drawHistogram(hcanvas, plane, d, lo, hi);
+        draw();
+      };
+    });
+    const hcanvas = card.querySelector('canvas');
+    drawHistogram(hcanvas, plane, d, lo, hi);
+    list.appendChild(card);
+  });
+}
+
+function drawHistogram(canvas, plane, d, lo, hi) {
+  const ctx = canvas.getContext('2d'), W = canvas.width, H = canvas.height;
+  const h = histogram(plane, W, [lo, hi]);
+  const peak = Math.max(1, ...Array.from(h.counts).sort((a, b) => b - a).slice(2, 3));
+  ctx.clearRect(0, 0, W, H);
+  ctx.fillStyle = d.color;
+  for (let i = 0; i < W; i++) { const v = Math.min(1, Math.log1p(h.counts[i]) / Math.log1p(peak * 4)); ctx.fillRect(i, H - v * H, 1, v * H); }
+  const xOf = v => (v - lo) / ((hi - lo) || 1) * W;
+  ctx.fillStyle = 'rgba(0,0,0,.12)';
+  ctx.fillRect(0, 0, Math.max(0, xOf(d.min)), H);
+  ctx.fillRect(xOf(d.max), 0, W, H);
+}
+
+function escapeHtml(s) { return String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])); }
+
+function buildMeta() {
+  const s = state.current, d = describe(s), src = s.source || {};
+  const rows = [
+    ['File', src.name], ['Size', `${d.width} x ${d.height} px`], ['Channels', d.channels], ['Z planes', d.zPlanes], ['Time points', d.timePoints],
+    ['Pixel type', `${s.dtype}${src.bitsPerSample ? ` (${src.bitsPerSample}-bit in file)` : ''}`], ['Pixel size', d.pixelSize], ['Z spacing', d.zSpacing],
+    ['Axes', d.axes], ['Channel names', d.channelNames.join(', ')], ['Byte order', src.byteOrder || 'n/a'],
+    ['File SHA-256', src.sha256 ? `${src.sha256.slice(0, 16)}…` : 'n/a'],
+  ];
+  $('metaList').innerHTML = rows.map(([k, v]) => `<dt>${k}</dt><dd>${escapeHtml(String(v ?? 'n/a'))}</dd>`).join('');
+  $('metaList').querySelector('dd:last-child').title = src.sha256 || '';
+  $('metaNotes').innerHTML = s.notes.map(n => `<p class="st-note">${escapeHtml(n)}</p>`).join('');
+  const assumed = /assumed/.test(s.axes || '') && s.planes.length > 1;
+  $('reinterpretBox').hidden = !assumed;
+  if (assumed) { $('riC').value = 1; $('riZ').value = s.planes.length; $('riT').value = 1; }
+}
+
+function selectedBgChannels() {
+  return [...document.querySelectorAll('#bgChannels input:checked')].map(i => +i.value);
+}
+
+function buildProcess() {
+  const s = state.current;
+  $('cropX').value = 0; $('cropY').value = 0; $('cropW').value = s.width; $('cropH').value = s.height;
+  ['cropX', 'cropW'].forEach(id => $(id).max = s.width); ['cropY', 'cropH'].forEach(id => $(id).max = s.height);
+  $('projZ0').max = $('projZ1').max = s.sizeZ; $('projZ0').value = 1; $('projZ1').value = s.sizeZ;
+  $('opProject').querySelectorAll('input,select,button').forEach(el => el.disabled = s.sizeZ < 2);
+  $('opProject').querySelector('p').textContent = s.sizeZ < 2
+    ? 'This image has a single Z plane, so there is nothing to project.'
+    : 'Projects a Z range for every channel and time point separately. The result is a 2-D image, not a 3-D volume.';
+  $('keepChannels').innerHTML = s.channels.map((ch, c) => `<label><input type="checkbox" value="${c}" checked> ${escapeHtml(ch.name)}</label>`).join('');
+  $('keepApply').disabled = s.sizeC < 2;
+  $('bgChannels').innerHTML = s.channels.map((ch, c) => `<label><input type="checkbox" value="${c}" checked> ${escapeHtml(ch.name)}</label>`).join('');
+  $('bgChannels').querySelectorAll('input').forEach(i => i.onchange = () => { state.previewCache = null; if (state.bgPreview) draw(); });
+  updateBgHelp();
+}
+
+function updateBgHelp() {
+  const m = $('bgMethod').value, spec = BACKGROUND_METHODS[m];
+  $('bgHelp').textContent = spec.help;
+  $('bgSizeLabel').textContent = spec.param === 'radius' ? 'Radius (px)' : 'Window (px)';
+  $('bgSize').min = spec.min; $('bgSize').max = spec.max;
+  if (+$('bgSize').value < spec.min || +$('bgSize').value > spec.max) $('bgSize').value = spec.param === 'radius' ? 25 : 51;
+  const s = state.current;
+  if (s) {
+    const secs = estimateSeconds(m, +$('bgSize').value, s.width * s.height) * s.planes.length;
+    $('bgEstimate').textContent = secs > 2 ? `About ${Math.ceil(secs)} s for all planes.` : '';
+  }
+}
+
+function buildHistory() {
+  const h = state.current.history;
+  $('historyList').innerHTML = h.length
+    ? h.map(e => `<li><b>${escapeHtml(e.operation.replace(/_/g, ' '))}</b> ${escapeHtml(Object.entries(e.parameters).filter(([k]) => k !== 'sources').map(([k, v]) => `${k.replace(/_/g, ' ')} ${Array.isArray(v) ? v.join(', ') : v}`).join(', '))} <code title="output pixel digest">${e.output_id.slice(0, 10)}</code>${e.notes ? `<br><span class="ws-muted">${escapeHtml(e.notes)}</span>` : ''}</li>`).join('')
+    : '<li class="ws-muted">No operations applied. This is the original image.</li>';
+}
+
+// ---------- downloads ----------
+
+function download(name, data, type = 'application/octet-stream') {
+  const blob = data instanceof Blob ? data : new Blob([data], { type });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob); a.download = name;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+}
+
+function baseName() {
+  return (state.current.source?.name || 'image').replace(/\.ome\.tiff?$|\.tiff?$/i, '');
+}
+
+function suffix() {
+  return state.current.history.length ? `_${state.current.history.map(h => h.operation.split('_')[0]).join('-')}` : '';
+}
+
+// ---------- events ----------
+
+function wire() {
+  $('studioFile').addEventListener('change', e => { const f = e.target.files[0]; if (f) openFile(f); });
+  const drop = $('studioDrop');
+  ['dragenter', 'dragover'].forEach(t => drop.addEventListener(t, e => { e.preventDefault(); drop.classList.add('is-over'); }));
+  ['dragleave', 'drop'].forEach(t => drop.addEventListener(t, () => drop.classList.remove('is-over')));
+  drop.addEventListener('drop', e => { e.preventDefault(); const f = e.dataTransfer.files[0]; if (f) openFile(f); });
+  $('studioSample').addEventListener('click', openSample);
+
+  $('zSlider').addEventListener('input', e => { state.z = +e.target.value; $('zOut').textContent = `${state.z + 1} / ${state.current.sizeZ}`; state.previewCache = null; buildChannels(); draw(); state.listeners.forEach(fn => fn(state.current)); });
+  $('tSlider').addEventListener('input', e => { state.t = +e.target.value; $('tOut').textContent = `${state.t + 1} / ${state.current.sizeT}`; state.previewCache = null; buildChannels(); draw(); state.listeners.forEach(fn => fn(state.current)); });
+  window.addEventListener('resize', () => { if (state.current) { applyZoom(); drawOverlay(); } });
+  $('fitView').addEventListener('click', () => { state.zoom = null; applyZoom(); });
+  $('zoomIn').addEventListener('click', () => { state.zoom = Math.min(32, currentScale() * 1.5); applyZoom(); });
+  $('zoomOut').addEventListener('click', () => { state.zoom = Math.max(0.05, currentScale() / 1.5); applyZoom(); });
+
+  const canvas = $('studioCanvas');
+  canvas.addEventListener('mousemove', e => {
+    if (!state.current) return;
+    const { x, y } = canvasToImage(e);
+    const vals = state.current.channels.map((ch, c) => `${ch.name} ${fmt(getPlane(state.current, { c, z: state.z, t: state.t })[y * state.current.width + x])}`);
+    const cal = state.current.calibration;
+    $('cursorInfo').textContent = `x ${x}, y ${y}${cal && cal.x ? ` (${(x * cal.x).toFixed(2)}, ${(y * cal.y).toFixed(2)} µm)` : ''}: ${vals.join(', ')}`;
+    if (state.cropping && state.dragFrom) {
+      const a = state.dragFrom;
+      state.sel = { x: Math.min(a.x, x), y: Math.min(a.y, y), width: Math.abs(x - a.x) + 1, height: Math.abs(y - a.y) + 1 };
+      Object.entries({ cropX: state.sel.x, cropY: state.sel.y, cropW: state.sel.width, cropH: state.sel.height }).forEach(([k, v]) => $(k).value = v);
+      drawOverlay();
+    }
+  });
+  canvas.addEventListener('mousedown', e => { if (state.cropping) { state.dragFrom = canvasToImage(e); e.preventDefault(); } });
+  window.addEventListener('mouseup', () => { state.dragFrom = null; });
+  $('cropMode').addEventListener('click', () => {
+    state.cropping = !state.cropping;
+    $('cropMode').setAttribute('aria-pressed', String(state.cropping));
+    $('canvasWrap').classList.toggle('is-cropping', state.cropping);
+    if (!state.cropping) { state.sel = null; drawOverlay(); }
+  });
+  ['cropX', 'cropY', 'cropW', 'cropH'].forEach(id => $(id).addEventListener('input', () => {
+    state.sel = { x: +$('cropX').value, y: +$('cropY').value, width: +$('cropW').value, height: +$('cropH').value }; drawOverlay();
+  }));
+  $('cropApply').addEventListener('click', () => applyOp('Cropping…', () => crop(state.current, { x: +$('cropX').value, y: +$('cropY').value, width: +$('cropW').value, height: +$('cropH').value })).then(() => {
+    state.sel = null; state.cropping = false; $('cropMode').setAttribute('aria-pressed', 'false'); $('canvasWrap').classList.remove('is-cropping'); drawOverlay();
+  }));
+
+  $('riApply').addEventListener('click', () => applyOp('Reinterpreting pages…', () => reinterpretPages(state.current, { sizeC: +$('riC').value, sizeZ: +$('riZ').value, sizeT: +$('riT').value, order: $('riOrder').value })).then(() => setCurrent(state.current, true)));
+
+  $('keepApply').addEventListener('click', () => {
+    const keep = [...document.querySelectorAll('#keepChannels input:checked')].map(i => +i.value);
+    applyOp('Updating channels…', async () => {
+      if (!keep.length) throw new StudioError('Select at least one channel to keep.');
+      const parts = [];
+      for (const c of keep) parts.push(await splitChannel(state.current, c));
+      return parts.length === 1 ? parts[0] : mergeChannels(parts);
+    });
+  });
+  $('mergeFile').addEventListener('change', async e => {
+    const f = e.target.files[0]; e.target.value = '';
+    if (!f) return;
+    applyOp(`Adding channels from ${f.name}…`, async () => mergeChannels([state.current, await openBuffer(await f.arrayBuffer(), f.name)]));
+  });
+
+  $('projApply').addEventListener('click', () => applyOp('Projecting…', () => project(state.current, { method: $('projMethod').value, z0: +$('projZ0').value - 1, z1: +$('projZ1').value - 1 })));
+
+  $('bgMethod').addEventListener('change', () => { updateBgHelp(); state.previewCache = null; if (state.bgPreview) draw(); });
+  $('bgSize').addEventListener('change', () => { updateBgHelp(); state.previewCache = null; if (state.bgPreview) busy('Computing preview…', async () => draw()); });
+  $('bgPreview').addEventListener('click', async () => {
+    state.bgPreview = !state.bgPreview;
+    $('bgPreview').setAttribute('aria-pressed', String(state.bgPreview));
+    $('bgPreview').textContent = state.bgPreview ? 'Show original' : 'Preview on this plane';
+    await busy(state.bgPreview ? 'Computing preview…' : '', async () => draw());
+  });
+  $('bgApply').addEventListener('click', () => applyOp('Subtracting background…', () => subtractBackground(state.current, { method: $('bgMethod').value, size: +$('bgSize').value, channels: selectedBgChannels() })).then(() => {
+    state.bgPreview = false; $('bgPreview').setAttribute('aria-pressed', 'false'); $('bgPreview').textContent = 'Preview on this plane';
+  }));
+
+  $('undoBtn').addEventListener('click', () => { if (state.versions.length) { setCurrent(state.versions.pop()); message('Last operation undone.'); } });
+  $('resetBtn').addEventListener('click', () => { state.versions = []; setCurrent(state.original, true); message('Reset to the original image.'); });
+
+  $('expTiff').addEventListener('click', () => download(`${baseName()}${suffix()}.tif`, writeTiff(state.current), 'image/tiff'));
+  $('expChannel').addEventListener('click', () => busy('Preparing channel export…', async () => {
+    const vis = state.display.map((d, c) => d.visible ? c : -1).filter(c => c >= 0);
+    if (!vis.length) throw new StudioError('Turn on at least one channel to export.');
+    const parts = []; for (const c of vis) parts.push(await splitChannel(state.current, c));
+    const out = parts.length === 1 ? parts[0] : await mergeChannels(parts);
+    download(`${baseName()}_${vis.map(c => state.current.channels[c].name.replace(/\W+/g, '')).join('-')}.tif`, writeTiff(out), 'image/tiff');
+  }));
+  $('expPng').addEventListener('click', () => $('studioCanvas').toBlob(b => download(`${baseName()}_composite_z${state.z + 1}.png`, b), 'image/png'));
+  $('expProv').addEventListener('click', () => download(`${baseName()}_provenance.json`, provenanceJson(state.current, { display_settings: state.display, viewed_plane: { z: state.z, t: state.t }, exported_at: new Date().toISOString() }), 'application/json'));
+}
+
+wire();
+setStep('open');
+document.documentElement.dataset.studio = SOFTWARE;
+import('./foci-ui.js?v=de32fd2368').then(m => m.mount(studio, $('fociMount'))).catch(e => {
+  $('fociMount').innerHTML = '<p class="st-note">The foci module could not be loaded. Reload the page to try again.</p>';
+  console.error(e);
+});

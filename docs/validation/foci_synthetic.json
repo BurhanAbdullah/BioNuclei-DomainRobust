@@ -1,0 +1,288 @@
+{
+  "kind": "synthetic",
+  "note": "Synthetic Gaussian spots with Poisson shot noise and Gaussian read noise. These numbers describe behaviour on synthetic images only. They are not a validation on real microscopy data.",
+  "generated": "2026-12-01T08:33:14.311Z",
+  "node": "v22.23.5",
+  "cpu": "Intel(R) Xeon(R) Processor @ 2.10GHz",
+  "seeds": [
+    1,
+    2,
+    3,
+    4,
+    5
+  ],
+  "match_radius_px": 2,
+  "scenarios": [
+    {
+      "name": "Well separated, bright (synthetic)",
+      "image": {
+        "n": 80,
+        "amp": 400,
+        "bg": 100
+      },
+      "detect": {
+        "method": "log",
+        "diameter": 3.4,
+        "sensitivity": 5
+      },
+      "peak_to_noise": 34.3,
+      "precision": 1,
+      "recall": 1,
+      "f1": 1,
+      "count_error_per_seed": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "truth_per_seed": [
+        80,
+        80,
+        80,
+        80,
+        80
+      ],
+      "localisation_rmse_px": 0.068,
+      "mean_ms": 51
+    },
+    {
+      "name": "Low intensity, peak about 10x background noise (synthetic)",
+      "image": {
+        "n": 80,
+        "amp": 120,
+        "bg": 100
+      },
+      "detect": {
+        "method": "log",
+        "diameter": 3.4,
+        "sensitivity": 5
+      },
+      "peak_to_noise": 10.3,
+      "precision": 1,
+      "recall": 1,
+      "f1": 1,
+      "count_error_per_seed": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "truth_per_seed": [
+        80,
+        80,
+        80,
+        80,
+        80
+      ],
+      "localisation_rmse_px": 0.165,
+      "mean_ms": 40.8
+    },
+    {
+      "name": "Very dim, peak about 5x background noise (synthetic)",
+      "image": {
+        "n": 80,
+        "amp": 60,
+        "bg": 100
+      },
+      "detect": {
+        "method": "log",
+        "diameter": 3.4,
+        "sensitivity": 4
+      },
+      "peak_to_noise": 5.1,
+      "precision": 0.9783,
+      "recall": 1,
+      "f1": 0.989,
+      "count_error_per_seed": [
+        0,
+        0,
+        3,
+        3,
+        3
+      ],
+      "truth_per_seed": [
+        80,
+        80,
+        80,
+        80,
+        80
+      ],
+      "localisation_rmse_px": 0.293,
+      "mean_ms": 40.2
+    },
+    {
+      "name": "High background with a gradient, peak about 8x noise (synthetic)",
+      "image": {
+        "n": 80,
+        "amp": 500,
+        "bg": 3000,
+        "ramp": 2000
+      },
+      "detect": {
+        "method": "log",
+        "diameter": 3.4,
+        "sensitivity": 5
+      },
+      "peak_to_noise": 7.9,
+      "precision": 1,
+      "recall": 1,
+      "f1": 1,
+      "count_error_per_seed": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "truth_per_seed": [
+        80,
+        80,
+        80,
+        80,
+        80
+      ],
+      "localisation_rmse_px": 0.225,
+      "mean_ms": 39.8
+    },
+    {
+      "name": "Touching pairs 3 px apart (synthetic)",
+      "image": {
+        "n": 50,
+        "pairs": 30,
+        "pairDist": 3,
+        "minSep": 12,
+        "amp": 400
+      },
+      "detect": {
+        "method": "log",
+        "diameter": 3.4,
+        "sensitivity": 5,
+        "minDistance": 1
+      },
+      "peak_to_noise": 34.3,
+      "precision": 1,
+      "recall": 0.91,
+      "f1": 0.9527,
+      "count_error_per_seed": [
+        -6,
+        -9,
+        -5,
+        -6,
+        -10
+      ],
+      "truth_per_seed": [
+        80,
+        80,
+        80,
+        80,
+        80
+      ],
+      "localisation_rmse_px": 0.827,
+      "mean_ms": 39.5
+    },
+    {
+      "name": "Mixed spot sizes, sigma 0.8 to 2.0 px (synthetic)",
+      "image": {
+        "n": 80,
+        "sigmaRange": [
+          0.8,
+          2
+        ],
+        "amp": 400
+      },
+      "detect": {
+        "method": "log",
+        "diameter": 3.4,
+        "sensitivity": 5
+      },
+      "peak_to_noise": 34.3,
+      "precision": 1,
+      "recall": 1,
+      "f1": 1,
+      "count_error_per_seed": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "truth_per_seed": [
+        80,
+        80,
+        80,
+        80,
+        80
+      ],
+      "localisation_rmse_px": 0.111,
+      "mean_ms": 42.7
+    },
+    {
+      "name": "DoG on well separated spots (synthetic)",
+      "image": {
+        "n": 80,
+        "amp": 400
+      },
+      "detect": {
+        "method": "dog",
+        "diameter": 3.4,
+        "sensitivity": 5
+      },
+      "peak_to_noise": 34.3,
+      "precision": 1,
+      "recall": 1,
+      "f1": 1,
+      "count_error_per_seed": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "truth_per_seed": [
+        80,
+        80,
+        80,
+        80,
+        80
+      ],
+      "localisation_rmse_px": 0.069,
+      "mean_ms": 45.9
+    },
+    {
+      "name": "Threshold method, large separated puncta (synthetic)",
+      "image": {
+        "n": 40,
+        "sigma": 2.5,
+        "amp": 600,
+        "minSep": 16
+      },
+      "detect": {
+        "method": "threshold",
+        "diameter": 6,
+        "sensitivity": 8
+      },
+      "peak_to_noise": 51.4,
+      "precision": 1,
+      "recall": 1,
+      "f1": 1,
+      "count_error_per_seed": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "truth_per_seed": [
+        40,
+        40,
+        40,
+        40,
+        40
+      ],
+      "localisation_rmse_px": 0.075,
+      "mean_ms": 40.4
+    }
+  ]
+}

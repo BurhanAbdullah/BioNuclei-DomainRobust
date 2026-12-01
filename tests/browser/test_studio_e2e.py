@@ -1,0 +1,190 @@
+"""End-to-end browser test of Image Studio.
+
+Serves docs/ locally and drives a real Chromium. The test image is SYNTHETIC:
+two channels, round nuclei in channel 1 and Gaussian spots in channel 2, with
+a known number of spots inside each nucleus. Skips when no browser is available.
+"""
+from __future__ import annotations
+
+import functools
+import http.server
+import json
+import os
+import shutil
+import socketserver
+import threading
+from pathlib import Path
+
+import numpy as np
+import pytest
+
+tifffile = pytest.importorskip("tifffile")
+sync_api = pytest.importorskip("playwright.sync_api")
+
+DOCS = Path(__file__).resolve().parents[2] / "docs"
+
+
+def _browser_path() -> str | None:
+    for name in (os.environ.get("BIONUCLEI_CHROME"), "google-chrome", "chromium", "chromium-browser"):
+        if name and shutil.which(name):
+            return shutil.which(name)
+    return None
+
+
+@pytest.fixture(scope="module")
+def server():
+    handler = functools.partial(http.server.SimpleHTTPRequestHandler, directory=str(DOCS))
+    handler.log_message = lambda *a, **k: None
+    httpd = socketserver.ThreadingTCPServer(("127.0.0.1", 0), handler)
+    threading.Thread(target=httpd.serve_forever, daemon=True).start()
+    yield f"http://127.0.0.1:{httpd.server_address[1]}"
+    httpd.shutdown()
+
+
+@pytest.fixture(scope="module")
+def browser():
+    with sync_api.sync_playwright() as p:
+        try:
+            b = p.chromium.launch(executable_path=_browser_path()) if _browser_path() else p.chromium.launch()
+        except Exception as exc:  # pragma: no cover - depends on the machine
+            pytest.skip(f"No usable Chromium: {exc}")
+        yield b
+        b.close()
+
+
+def synthetic_image(path: Path):
+    """Nuclei of radius 22 px and 3 to 7 spots inside each. Returns spots per nucleus."""
+    rng = np.random.default_rng(3)
+    h, w = 200, 260
+    yy, xx = np.mgrid[0:h, 0:w]
+    nuc = np.full((h, w), 100.0)
+    spots = np.full((h, w), 120.0)
+    centres = [(50, 50), (50, 140), (50, 220), (145, 70), (145, 175)]
+    truth = []
+    for k, (cy, cx) in enumerate(centres):
+        nuc[(yy - cy) ** 2 + (xx - cx) ** 2 <= 22 ** 2] = 1500
+        n = 3 + k
+        placed = []
+        while len(placed) < n:
+            r, a = rng.uniform(0, 15), rng.uniform(0, 2 * np.pi)
+            py, px = cy + r * np.sin(a), cx + r * np.cos(a)
+            if all((py - qy) ** 2 + (px - qx) ** 2 > 36 for qy, qx in placed):
+                placed.append((py, px))
+        for py, px in placed:
+            spots += 900 * np.exp(-((yy - py) ** 2 + (xx - px) ** 2) / (2 * 1.3 ** 2))
+        truth.append(n)
+    nuc = rng.poisson(nuc).astype(np.float64)
+    spots = rng.poisson(spots).astype(np.float64) + rng.normal(0, 5, spots.shape)
+    data = np.stack([nuc, spots]).clip(0, 65535).astype(np.uint16)[None, None]  # T Z C Y X -> TZCYX
+    tifffile.imwrite(path, data, imagej=True, resolution=(1 / 0.1, 1 / 0.1),
+                     metadata={"axes": "TZCYX", "unit": "um", "Labels": ["DAPI", "FISH"]})
+    return truth
+
+
+def test_studio_full_workflow(server, browser, tmp_path):
+    img = tmp_path / "synthetic_two_channel.tif"
+    truth = synthetic_image(img)
+    page = browser.new_page(viewport={"width": 1280, "height": 900}, accept_downloads=True)
+    errors = []
+    page.on("pageerror", lambda e: errors.append(str(e)))
+    page.on("console", lambda m: m.type == "error" and errors.append(m.text))
+    external = []
+    page.on("request", lambda r: not r.url.startswith(server) and not r.url.startswith("data:") and not r.url.startswith("blob:") and external.append(r.url))
+
+    page.goto(f"{server}/bionuclei-studio.html")
+    page.set_input_files("#studioFile", str(img))
+    page.wait_for_function("document.getElementById('channelList').children.length === 2")
+    assert "260" in page.inner_text("#metaList")
+    # Fit must fill the viewer: the image is drawn at least 60% of the viewer width or 60% of the height cap.
+    shown = page.evaluate("(() => { const c = document.getElementById('studioCanvas').getBoundingClientRect(), w = document.getElementById('canvasWrap').clientWidth; return [c.width, w, innerHeight]; })()")
+    assert shown[0] >= 0.6 * shown[1] or shown[0] * 200 / 260 >= 0.6 * 0.7 * shown[2], f"image shown too small: {shown}"
+
+
+    # Foci on channel 2 with simple threshold nuclei from channel 1.
+    page.wait_for_selector("#fociBody:not([hidden])")
+    assert page.input_value("#fociChannel") == "1"
+    assert page.input_value("#nucChannel") == "0"
+    page.select_option("#nucSource", "threshold")
+    assert not page.is_visible("#fociChannelWarn"), "warned although spots and nuclei use different channels"
+    page.click("#nucMake")
+    page.wait_for_function("document.getElementById('nucStatus').textContent.startsWith('5 nuclei')")
+    page.fill("#fociDiam", "3.5")
+    page.click("#fociRun")
+    page.wait_for_selector("#fociResults:not([hidden])")
+    rows = page.eval_on_selector_all("#nucTable tbody tr", "rs => rs.map(r => +r.children[2].textContent)")
+    assert rows == truth, f"per nucleus counts {rows} expected {truth}"
+
+    # Manual review: add a spot in empty background, then remove it again.
+    page.click("#fociEdit")
+    canvas = page.locator("#studioCanvas")
+    box = canvas.bounding_box()
+    spot = {"x": box["width"] * 0.5, "y": box["height"] * 0.95}  # empty background below the nuclei
+    canvas.click(position=spot)
+    page.wait_for_function("[...document.querySelectorAll('#fociSummary dd')][1].textContent === '1'")
+    canvas.click(position=spot)
+    page.wait_for_function("[...document.querySelectorAll('#fociSummary dd')][2].textContent === '1'")
+    page.click("#fociEdit")
+
+    with page.expect_download() as d:
+        page.click("#fociCsv")
+    csv = Path(d.value.path()).read_text().splitlines()
+    assert csv[0].startswith("id,source,x,y,x_um")
+    assert len(csv) - 1 == sum(truth)
+    with page.expect_download() as d:
+        page.click("#fociJson")
+    res = json.loads(Path(d.value.path()).read_text())
+    assert res["parameters"]["method"] == "log"
+    assert [e["action"] for e in res["manual_edits"]] == ["add", "remove"]
+    assert "Otsu" in res["nuclei_source"]
+    with page.expect_download() as d:
+        page.click("#nucCsv")
+    assert len(Path(d.value.path()).read_text().splitlines()) == 6
+    with page.expect_download() as d:
+        page.click("#fociPng")
+    assert Path(d.value.path()).read_bytes()[:4] == b"\x89PNG"
+
+    # Preprocessing: crop, then undo. Detection becomes stale after a change.
+    page.fill("#cropX", "10"); page.fill("#cropY", "10"); page.fill("#cropW", "120"); page.fill("#cropH", "100")
+    page.click("#cropApply")
+    page.wait_for_function("document.getElementById('studioCanvas').width === 120")
+    assert page.is_visible("#fociStale")
+    page.click("#undoBtn")
+    page.wait_for_function("document.getElementById('studioCanvas').width === 260")
+
+    # Background subtraction on channel 2, recorded in history.
+    page.click("#bgApply")
+    page.wait_for_function("document.querySelectorAll('#historyList li').length >= 1 && !/No operations/.test(document.getElementById('historyList').textContent)", timeout=60000)
+
+    # Export the processed stack and its provenance.
+    with page.expect_download() as d:
+        page.click("#expTiff")
+    out = tifffile.imread(d.value.path())
+    assert out.shape[-2:] == (200, 260)
+    with page.expect_download() as d:
+        page.click("#expProv")
+    prov = json.loads(Path(d.value.path()).read_text())
+    assert prov["history"][-1]["operation"].startswith("background")
+
+    assert not errors, errors
+    assert not external, f"requests left this machine: {external}"
+    page.close()
+
+
+def test_studio_sample_and_mobile_layout(server, browser):
+    page = browser.new_page(viewport={"width": 390, "height": 844})
+    errors = []
+    page.on("pageerror", lambda e: errors.append(str(e)))
+    page.goto(f"{server}/bionuclei-studio.html")
+    page.click("#studioSample")
+    page.wait_for_function("document.getElementById('channelList').children.length >= 1", timeout=30000)
+    width = page.evaluate("document.getElementById('studioCanvas').getBoundingClientRect().width")
+    assert width >= 300, f"sample shown {width}px wide on a phone"
+
+    overflow = page.evaluate("document.documentElement.scrollWidth - document.documentElement.clientWidth")
+    assert overflow <= 1, f"page scrolls sideways by {overflow}px on a phone"
+    assert page.is_visible("#fociChannelWarn"), "no warning for a one-channel nuclear image"
+    page.click("#fociRun")
+    page.wait_for_selector("#fociResults:not([hidden])")
+    assert "chromatin texture" in page.inner_text("#studioMsg")
+    assert not errors, errors
+    page.close()

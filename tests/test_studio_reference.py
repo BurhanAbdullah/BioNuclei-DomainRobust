@@ -1,0 +1,268 @@
+"""Cross-validate the browser Image Studio engine against tifffile, NumPy, SciPy
+and scikit-image. Python writes the fixtures and computes the references, the
+browser modules run in Node on the same files, and the results must agree.
+All fixtures are synthetic and generated here with fixed seeds."""
+from __future__ import annotations
+
+import hashlib
+import json
+import shutil
+import subprocess
+from pathlib import Path
+
+import numpy as np
+import pytest
+import tifffile
+from scipy import ndimage
+from skimage.restoration import ball_kernel, rolling_ball
+
+ROOT = Path(__file__).resolve().parents[1]
+CLI = ROOT / "tests" / "js" / "studio_cli.mjs"
+NODE = shutil.which("node")
+pytestmark = pytest.mark.skipif(NODE is None, reason="Node.js is required for Image Studio tests")
+
+
+def run(*args: str) -> str:
+    done = subprocess.run([NODE, "--import", str(ROOT / "tests" / "js" / "register.mjs"), str(CLI), *args], capture_output=True, text=True, timeout=300)
+    assert done.returncode == 0, done.stderr
+    return done.stdout
+
+
+def read(path: Path) -> dict:
+    return json.loads(run("read", str(path)))
+
+
+def digest(plane: np.ndarray, dtype: str) -> str:
+    return hashlib.sha256(np.ascontiguousarray(plane).astype(np.dtype(dtype).newbyteorder("<")).tobytes()).hexdigest()
+
+
+def stack_planes(arr: np.ndarray, sizes: dict[str, int], axes: str) -> list[np.ndarray]:
+    """Return planes in Image Studio order: index (t * Z + z) * C + c."""
+    full = arr.reshape([sizes[a] for a in axes] + list(arr.shape[-2:]))
+    for a in "TZC":  # add size-1 axes the file does not have
+        if a not in axes:
+            full = full[np.newaxis]
+            axes = a + axes
+    order = [axes.index(a) for a in "TZC"]
+    full = np.transpose(full, order + [len(axes), len(axes) + 1])
+    return [full[t, z, c] for t in range(sizes["T"]) for z in range(sizes["Z"]) for c in range(sizes["C"])]
+
+
+@pytest.fixture
+def rng():
+    return np.random.default_rng(20261201)
+
+
+def test_imagej_hyperstack_axes_calibration_and_pixels(tmp_path, rng):
+    arr = rng.integers(0, 65535, size=(2, 3, 2, 24, 31), dtype=np.uint16)  # T Z C Y X
+    path = tmp_path / "hyper.tif"
+    tifffile.imwrite(path, arr, imagej=True, resolution=(1 / 0.325, 1 / 0.325),
+                     metadata={"axes": "TZCYX", "spacing": 0.5, "unit": "um"})
+    out = read(path)
+    assert out["ok"], out
+    assert (out["width"], out["height"], out["sizeZ"], out["sizeC"], out["sizeT"]) == (31, 24, 3, 2, 2)
+    assert out["dtype"] == "uint16"
+    assert out["calibration"]["x"] == pytest.approx(0.325, rel=1e-5)
+    assert out["calibration"]["z"] == pytest.approx(0.5)
+    assert out["calibration"]["unit"] == "µm"
+    expected = [digest(p, "uint16") for p in stack_planes(arr, {"T": 2, "Z": 3, "C": 2}, "TZC")]
+    assert out["planes"] == expected
+
+
+def test_ome_tiff_dimension_order_channel_names_and_size(tmp_path, rng):
+    arr = rng.integers(0, 4000, size=(3, 2, 20, 18), dtype=np.uint16)  # Z C Y X
+    path = tmp_path / "ome.ome.tif"
+    tifffile.imwrite(path, arr, ome=True, metadata={"axes": "ZCYX", "PhysicalSizeX": 0.11, "PhysicalSizeY": 0.11,
+                                                   "PhysicalSizeZ": 0.3, "Channel": {"Name": ["DAPI", "Cy3"]}})
+    out = read(path)
+    assert out["ok"], out
+    assert (out["sizeZ"], out["sizeC"], out["sizeT"]) == (3, 2, 1)
+    assert out["channels"] == ["DAPI", "Cy3"]
+    assert out["calibration"]["x"] == pytest.approx(0.11)
+    assert out["calibration"]["z"] == pytest.approx(0.3)
+    expected = [digest(p, "uint16") for p in stack_planes(arr, {"T": 1, "Z": 3, "C": 2}, "ZC")]
+    assert out["planes"] == expected
+
+
+def test_big_endian_16_bit_reads_correct_values(tmp_path, rng):
+    arr = rng.integers(0, 65535, size=(17, 23), dtype=np.uint16)
+    path = tmp_path / "be.tif"
+    tifffile.imwrite(path, arr, byteorder=">")
+    out = read(path)
+    assert out["source"]["byteOrder"] == "big-endian"
+    assert out["planes"] == [digest(arr, "uint16")]
+
+
+@pytest.mark.parametrize("compression", ["lzw", "zlib", "packbits"])
+def test_compressed_tiffs_decode_exactly(tmp_path, rng, compression):
+    pytest.importorskip("imagecodecs")
+    arr = rng.integers(0, 3000, size=(40, 33), dtype=np.uint16)
+    path = tmp_path / f"{compression}.tif"
+    tifffile.imwrite(path, arr, compression=compression)
+    out = read(path)
+    assert out["ok"], out
+    assert out["planes"] == [digest(arr, "uint16")]
+
+
+def test_rgb_float_and_plain_multipage(tmp_path, rng):
+    rgb = rng.integers(0, 255, size=(12, 14, 3), dtype=np.uint8)
+    tifffile.imwrite(tmp_path / "rgb.tif", rgb, photometric="rgb")
+    out = read(tmp_path / "rgb.tif")
+    assert (out["sizeC"], out["channels"]) == (3, ["Red", "Green", "Blue"])
+    assert out["planes"] == [digest(rgb[..., c], "uint8") for c in range(3)]
+
+    f = rng.normal(size=(9, 11)).astype(np.float32)
+    tifffile.imwrite(tmp_path / "f.tif", f)
+    out = read(tmp_path / "f.tif")
+    assert out["dtype"] == "float32" and out["planes"] == [digest(f, "float32")]
+
+    pages = rng.integers(0, 255, size=(4, 10, 10), dtype=np.uint8)
+    with tifffile.TiffWriter(tmp_path / "pages.tif") as tw:
+        for p in pages:
+            tw.write(p, metadata=None)
+    out = read(tmp_path / "pages.tif")
+    assert out["sizeZ"] == 4 and any("treated as Z" in n for n in out["notes"])
+    assert any("No pixel size" in n for n in out["notes"])
+
+
+def test_bad_inputs_are_refused_with_reasons(tmp_path, rng):
+    arr = rng.integers(0, 65535, size=(64, 64), dtype=np.uint16)
+    good = tmp_path / "good.tif"
+    tifffile.imwrite(good, arr)
+    data = good.read_bytes()
+    (tmp_path / "trunc.tif").write_bytes(data[: len(data) // 3])
+    out = read(tmp_path / "trunc.tif")
+    assert not out["ok"] and ("corrupt" in out["error"] or "incomplete" in out["error"] or "shorter" in out["error"])
+    (tmp_path / "x.png").write_bytes(b"\x89PNG\r\n\x1a\n" + b"\0" * 64)
+    out = read(tmp_path / "x.png")
+    assert not out["ok"] and "not a TIFF" in out["error"]
+
+
+def _bg(img: np.ndarray, method: str, size: int, tmp_path: Path) -> np.ndarray:
+    raw = tmp_path / f"{method}_{size}.f32"
+    raw.write_bytes(img.astype("<f4").tobytes())
+    run("background", str(raw), str(img.shape[1]), str(img.shape[0]), method, str(size))
+    return np.frombuffer((tmp_path / f"{method}_{size}.f32.out").read_bytes(), dtype="<f4").reshape(img.shape)
+
+
+def _scene(rng) -> np.ndarray:
+    yy, xx = np.mgrid[0:70, 0:90]
+    background = 200 + 2.0 * xx + 1.5 * yy
+    spots = np.zeros_like(background)
+    for _ in range(25):
+        cy, cx = rng.uniform(5, 65), rng.uniform(5, 85)
+        spots += 800 * np.exp(-((yy - cy) ** 2 + (xx - cx) ** 2) / (2 * 2.0 ** 2))
+    return (background + spots + rng.normal(0, 5, background.shape)).astype(np.float32)
+
+
+@pytest.mark.parametrize("radius", [3, 8, 15])
+def test_ball_erosion_matches_skimage_rolling_ball(tmp_path, rng, radius):
+    img = _scene(rng)
+    ours = _bg(img, "ball_erosion", radius, tmp_path)
+    np.testing.assert_allclose(ours, rolling_ball(img, radius=radius), rtol=0, atol=1e-3)
+
+
+@pytest.mark.parametrize("radius", [3, 8, 15])
+def test_rolling_ball_opening_matches_numpy_reference(tmp_path, rng, radius):
+    img = _scene(rng)
+    k = ball_kernel(radius, 2)
+    diff = (k[radius, radius] - k).astype(np.float64)
+    ero = rolling_ball(img, radius=radius).astype(np.float64)  # erosion step, verified above
+    pad = np.pad(ero, radius, constant_values=-np.inf)
+    ref = np.full(img.shape, -np.inf)
+    for i in range(2 * radius + 1):
+        for j in range(2 * radius + 1):
+            if np.isfinite(diff[i, j]):
+                ref = np.maximum(ref, pad[i:i + img.shape[0], j:j + img.shape[1]] - diff[i, j])
+    ours = _bg(img, "rolling_ball", radius, tmp_path)
+    np.testing.assert_allclose(ours, ref, rtol=0, atol=1e-2)
+    assert np.all(ours <= img + 1e-3), "an opening never rises above the image"
+
+
+@pytest.mark.parametrize("window", [3, 9, 21])
+def test_square_opening_matches_scipy(tmp_path, rng, window):
+    img = _scene(rng)
+    ours = _bg(img, "square_opening", window, tmp_path)
+    np.testing.assert_allclose(ours, ndimage.grey_opening(img, size=(window, window), mode="reflect"), rtol=0, atol=1e-3)
+
+
+def test_background_subtraction_recovers_spots_on_a_ramp(tmp_path, rng):
+    img = _scene(rng)
+    bg = _bg(img, "rolling_ball", 10, tmp_path)
+    yy, xx = np.mgrid[0:70, 0:90]
+    true_bg = 200 + 2.0 * xx + 1.5 * yy
+    interior = (slice(12, 58), slice(12, 78))
+    # Away from the border the estimate follows the ramp to within the noise floor.
+    assert np.median(np.abs(bg[interior] - true_bg[interior])) < 25
+
+
+@pytest.mark.parametrize("method", ["max", "min", "mean", "sum"])
+def test_z_projections_match_numpy(tmp_path, rng, method):
+    arr = rng.integers(0, 4000, size=(5, 2, 13, 17), dtype=np.uint16)  # Z C Y X
+    path = tmp_path / "z.tif"
+    tifffile.imwrite(path, arr, imagej=True, metadata={"axes": "ZCYX"})
+    out = json.loads(run("project", str(path), method, "1", "3"))
+    sub = arr[1:4].astype(np.float64)
+    ref = {"max": sub.max(0), "min": sub.min(0), "mean": sub.mean(0), "sum": sub.sum(0)}[method]
+    assert out["sizeZ"] == 1 and out["sizeC"] == 2
+    assert out["dtype"] == ("uint16" if method in ("max", "min") else "float32")
+    for c in range(2):
+        assert out["sums"][c] == pytest.approx(ref[c].sum(), rel=1e-5)
+    if method in ("max", "min"):
+        assert out["planes"] == [digest(ref[c].astype(np.uint16), "uint16") for c in range(2)]
+    assert out["history"][-1] == "z_projection"
+
+
+def test_written_tiff_reopens_in_tifffile_with_axes_and_calibration(tmp_path, rng):
+    arr = rng.integers(0, 65535, size=(2, 3, 2, 21, 19), dtype=np.uint16)  # T Z C Y X
+    src = tmp_path / "src.tif"
+    tifffile.imwrite(src, arr, imagej=True, resolution=(1 / 0.2, 1 / 0.2), metadata={"axes": "TZCYX", "spacing": 0.4, "unit": "um"})
+    dst = tmp_path / "exported.tif"
+    run("roundtrip", str(src), str(dst))
+    with tifffile.TiffFile(dst) as tf:
+        assert tf.is_imagej
+        back = tf.asarray()
+        assert tf.imagej_metadata["channels"] == 2 and tf.imagej_metadata["slices"] == 3 and tf.imagej_metadata["frames"] == 2
+        assert tf.imagej_metadata["spacing"] == pytest.approx(0.4)
+        xres = tf.pages[0].tags["XResolution"].value
+        assert xres[1] / xres[0] == pytest.approx(0.2, rel=1e-5)
+    np.testing.assert_array_equal(back.reshape(arr.shape), arr)
+    assert hashlib.sha256(src.read_bytes()).hexdigest() == read(src)["source"]["sha256"]
+
+
+# ---------- foci building blocks ----------
+
+def _raw(tmp_path: Path, name: str, arr: np.ndarray, dtype: str) -> Path:
+    p = tmp_path / name
+    p.write_bytes(np.ascontiguousarray(arr).astype(dtype).tobytes())
+    return p
+
+
+@pytest.mark.parametrize("sigma", [0.8, 1.5, 3.0])
+def test_gaussian_laplace_and_filter_match_scipy(tmp_path, rng, sigma):
+    img = _scene(rng)
+    for kind, ref in (("laplace", ndimage.gaussian_laplace), ("gaussian", ndimage.gaussian_filter)):
+        p = _raw(tmp_path, f"{kind}{sigma}.f32", img, "<f4")
+        run("filter", str(p), str(img.shape[1]), str(img.shape[0]), kind, str(sigma))
+        ours = np.frombuffer(Path(str(p) + ".out").read_bytes(), dtype="<f8").reshape(img.shape)
+        expected = ref(img.astype(np.float64), sigma, mode="reflect")
+        np.testing.assert_allclose(ours, expected, rtol=1e-6, atol=1e-6 * np.abs(expected).max())
+
+
+def test_connected_components_match_scipy_label(tmp_path, rng):
+    mask = (ndimage.gaussian_filter(rng.random((80, 97)), 2) > 0.52).astype(np.uint8)
+    p = _raw(tmp_path, "mask.u8", mask, "u1")
+    count = json.loads(run("label", str(p), str(mask.shape[1]), str(mask.shape[0])))["count"]
+    ours = np.frombuffer(Path(str(p) + ".out").read_bytes(), dtype="<i4").reshape(mask.shape)
+    ref, n = ndimage.label(mask, structure=np.ones((3, 3)))
+    assert count == n
+    np.testing.assert_array_equal(ours, ref)
+
+
+def test_otsu_matches_skimage_within_one_bin(tmp_path, rng):
+    from skimage.filters import threshold_otsu
+    img = np.concatenate([rng.normal(100, 10, 5000), rng.normal(400, 30, 3000)]).astype(np.float32)
+    p = _raw(tmp_path, "otsu.f32", img, "<f4")
+    ours = json.loads(run("otsu", str(p)))["threshold"]
+    bin_width = (img.max() - img.min()) / 256
+    assert abs(ours - threshold_otsu(img, nbins=256)) <= 1.5 * bin_width

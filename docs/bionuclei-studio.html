@@ -1,0 +1,193 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Image Studio | BioNuclei</title>
+<meta name="description" content="Inspect, preprocess and quantify fluorescence microscopy images in your browser. Channels, projections, background subtraction, cropping and foci counting with full provenance. Images stay on your device.">
+<link rel="icon" href="assets/logo-mark.svg" type="image/svg+xml">
+<link rel="preload" href="assets/fonts/inter-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="assets/site.css?v=6790813e91">
+<link rel="stylesheet" href="assets/workstation.css?v=a9b9efa535">
+<link rel="stylesheet" href="assets/studio.css?v=f0ceaa53ea">
+</head>
+<body class="ws studio">
+<a class="ws-skip" href="#studioMain">Skip to workspace</a>
+<header class="ws-bar">
+  <a class="ws-brand" href="index.html"><img src="assets/logo-mark.svg" alt="" width="28" height="28"><span>BioNuclei <b>Studio</b></span></a>
+  <nav class="ws-nav" aria-label="Primary">
+    <a href="bionuclei-lab.html">Lab</a>
+    <a href="bionuclei-studio.html" aria-current="page">Image Studio</a>
+    <a href="bionuclei-analysis.html">Analyses</a>
+    <a href="research.html">Research</a>
+    <a href="https://github.com/BurhanAbdullah/BioNuclei-DomainRobust/blob/main/docs/IMAGE_STUDIO.md">Docs</a>
+  </nav>
+  <div class="ws-bar-end"><span class="st-local" title="Image Studio runs in this browser tab. Images are not uploaded."><i aria-hidden="true"></i>Runs on your device</span></div>
+</header>
+
+<div class="ws-shell">
+  <aside class="ws-rail" aria-label="Studio steps">
+    <p class="ws-label">Workflow</p>
+    <ol class="ws-steps" id="studioSteps">
+      <li data-step="open"><span>1</span><div><b>Open</b><small>TIFF or OME-TIFF</small></div></li>
+      <li data-step="inspect"><span>2</span><div><b>Inspect</b><small>Axes, channels, calibration</small></div></li>
+      <li data-step="process"><span>3</span><div><b>Preprocess</b><small>Channels, crop, background, projection</small></div></li>
+      <li data-step="foci"><span>4</span><div><b>Foci</b><small>Spot detection and counts</small></div></li>
+      <li data-step="export"><span>5</span><div><b>Export</b><small>Images, tables, provenance</small></div></li>
+    </ol>
+    <div class="ws-rail-note">
+      <p class="ws-label">Private by design</p>
+      <p>Everything on this page runs in your browser. Your image is not uploaded. Nuclear segmentation with the trained model runs in the <a href="bionuclei-app.html">Lab</a>.</p>
+    </div>
+  </aside>
+
+  <main class="ws-main" id="studioMain">
+    <section class="ws-card" id="openCard" aria-labelledby="openTitle">
+      <p class="ws-label">Step 1 · Open</p>
+      <h1 id="openTitle">Open a microscopy image</h1>
+      <p class="ws-muted">TIFF, multipage TIFF, ImageJ hyperstacks and OME-TIFF, 8, 16 or 32-bit, up to 200 MiB. Channels, Z planes and time points are read from the file metadata.</p>
+      <label class="ws-drop st-drop" id="studioDrop">
+        <input id="studioFile" type="file" accept=".tif,.tiff,.ome.tif,.ome.tiff,image/tiff">
+        <span class="st-drop-title">Drop a TIFF here or <u>browse files</u></span>
+        <span class="ws-muted">The file is read in this tab only.</span>
+      </label>
+      <p class="ws-sample"><span>No image at hand?</span> <button id="studioSample" class="ws-btn ghost small" type="button">Use a sample image</button> <span class="ws-muted">BBBC039 U2OS nuclei, public domain (CC0), 16-bit.</span></p>
+      <div id="studioMsg" class="st-msg" role="status" aria-live="polite" hidden></div>
+    </section>
+
+    <div id="studioWork" hidden>
+      <section class="ws-card st-viewer-card" aria-labelledby="viewTitle">
+        <div class="st-viewer-head">
+          <h2 id="viewTitle">Image</h2>
+          <div class="st-viewer-tools">
+            <button class="ws-btn ghost small" type="button" id="cropMode" aria-pressed="false">Select crop area</button>
+            <button class="ws-btn ghost small" type="button" id="zoomOut" aria-label="Zoom out">−</button>
+            <span class="ws-muted st-zoom" id="zoomLevel" aria-live="polite">100%</span>
+            <button class="ws-btn ghost small" type="button" id="zoomIn" aria-label="Zoom in">+</button>
+            <button class="ws-btn ghost small" type="button" id="fitView">Fit</button>
+          </div>
+        </div>
+        <div class="st-canvas-wrap" id="canvasWrap">
+          <canvas id="studioCanvas" aria-label="Image preview. Display settings change only this view, not the data."></canvas>
+          <canvas id="overlayCanvas" aria-hidden="true"></canvas>
+        </div>
+        <div class="st-sliders">
+          <label id="zWrap" hidden>Z plane <input id="zSlider" type="range" min="0" value="0"> <output id="zOut">1</output></label>
+          <label id="tWrap" hidden>Time point <input id="tSlider" type="range" min="0" value="0"> <output id="tOut">1</output></label>
+          <span class="ws-muted" id="cursorInfo" aria-live="off">Move over the image to read pixel values.</span>
+        </div>
+        <p class="ws-fine">Display settings below change only what you see. Pixel values stay as recorded until you apply an operation, and every applied operation is listed in the history.</p>
+      </section>
+
+      <div class="st-grid">
+        <section class="ws-card" aria-labelledby="chTitle">
+          <h2 id="chTitle">Channels and display</h2>
+          <div id="channelList" class="st-channels"></div>
+        </section>
+
+        <section class="ws-card" aria-labelledby="inspTitle">
+          <p class="ws-label">Step 2 · Inspect</p>
+          <h2 id="inspTitle">Image details</h2>
+          <dl id="metaList" class="st-meta"></dl>
+          <div id="metaNotes"></div>
+          <details class="st-details" id="reinterpretBox" hidden>
+            <summary>Reinterpret pages</summary>
+            <p class="ws-muted">The file has no axis metadata. If its pages are channels or time points rather than Z planes, set the layout here.</p>
+            <div class="st-row">
+              <label>C <input id="riC" type="number" min="1" value="1"></label>
+              <label>Z <input id="riZ" type="number" min="1" value="1"></label>
+              <label>T <input id="riT" type="number" min="1" value="1"></label>
+              <label>Page order <select id="riOrder"><option>CZT</option><option>ZCT</option><option>CTZ</option><option>ZTC</option><option>TCZ</option><option>TZC</option></select></label>
+              <button class="ws-btn small" type="button" id="riApply">Apply</button>
+            </div>
+          </details>
+        </section>
+      </div>
+
+      <section class="ws-card" aria-labelledby="procTitle" id="procCard">
+        <p class="ws-label">Step 3 · Preprocess</p>
+        <h2 id="procTitle">Preprocessing</h2>
+        <p class="ws-muted">Each operation creates a new version of the image and keeps the previous one, so you can undo or reset to the original at any time.</p>
+        <div class="st-ops">
+          <div class="st-op" id="opCrop">
+            <h3>Crop</h3>
+            <p class="ws-muted">Press <b>Select crop area</b> and drag on the image, or type the rectangle. Applies to every channel, Z plane and time point. Calibration is kept.</p>
+            <div class="st-row">
+              <label>x <input id="cropX" type="number" min="0" value="0"></label>
+              <label>y <input id="cropY" type="number" min="0" value="0"></label>
+              <label>width <input id="cropW" type="number" min="2" value="2"></label>
+              <label>height <input id="cropH" type="number" min="2" value="2"></label>
+              <button class="ws-btn small" type="button" id="cropApply">Apply crop</button>
+            </div>
+          </div>
+
+          <div class="st-op" id="opChannels">
+            <h3>Channels</h3>
+            <p class="ws-muted">Keep a subset of channels in the order you choose (split), or add a channel from another file with the same size (merge).</p>
+            <div class="st-row" id="keepChannels"></div>
+            <div class="st-row">
+              <button class="ws-btn small" type="button" id="keepApply">Keep selected channels</button>
+              <label class="ws-btn ghost small st-file">Add channel from file <input id="mergeFile" type="file" accept=".tif,.tiff,image/tiff"></label>
+            </div>
+          </div>
+
+          <div class="st-op" id="opProject">
+            <h3>Z projection</h3>
+            <p class="ws-muted">Projects a Z range for every channel and time point separately. The result is a 2-D image, not a 3-D volume.</p>
+            <div class="st-row">
+              <label>Method <select id="projMethod"><option value="max">Maximum intensity</option><option value="mean">Mean</option><option value="min">Minimum</option><option value="sum">Sum</option></select></label>
+              <label>From Z <input id="projZ0" type="number" min="1" value="1"></label>
+              <label>to Z <input id="projZ1" type="number" min="1" value="1"></label>
+              <button class="ws-btn small" type="button" id="projApply">Project</button>
+            </div>
+          </div>
+
+          <div class="st-op" id="opBg">
+            <h3>Background subtraction</h3>
+            <p class="ws-muted" id="bgHelp"></p>
+            <div class="st-row">
+              <label>Method <select id="bgMethod"><option value="rolling_ball">Rolling ball (classic, ball opening)</option><option value="ball_erosion">Ball erosion (scikit-image rolling_ball)</option><option value="square_opening">Morphological opening (square window)</option></select></label>
+              <label><span id="bgSizeLabel">Radius (px)</span> <input id="bgSize" type="number" min="1" max="50" value="25"></label>
+              <span class="ws-muted" id="bgEstimate"></span>
+            </div>
+            <div class="st-row" id="bgChannels"></div>
+            <div class="st-row">
+              <button class="ws-btn ghost small" type="button" id="bgPreview" aria-pressed="false">Preview on this plane</button>
+              <button class="ws-btn small" type="button" id="bgApply">Apply to all planes</button>
+            </div>
+          </div>
+        </div>
+        <div class="st-row st-history-actions">
+          <button class="ws-btn ghost small" type="button" id="undoBtn" disabled>Undo</button>
+          <button class="ws-btn ghost small" type="button" id="resetBtn" disabled>Reset to original</button>
+        </div>
+        <h3>Processing history</h3>
+        <ol id="historyList" class="st-history"><li class="ws-muted">No operations applied. This is the original image.</li></ol>
+      </section>
+
+      <section class="ws-card" aria-labelledby="fociTitle" id="fociCard">
+        <p class="ws-label">Step 4 · Foci and puncta</p>
+        <h2 id="fociTitle">Foci and puncta counting</h2>
+        <div id="fociMount"><p class="ws-muted">Loading the foci module.</p></div>
+      </section>
+
+      <section class="ws-card" aria-labelledby="expTitle" id="exportCard">
+        <p class="ws-label">Step 5 · Export</p>
+        <h2 id="expTitle">Export</h2>
+        <p class="ws-muted">Exports are new files. The original file is never changed.</p>
+        <div class="st-row">
+          <button class="ws-btn small" type="button" id="expTiff">Current image as TIFF</button>
+          <button class="ws-btn ghost small" type="button" id="expChannel">Visible channel(s) as TIFF</button>
+          <button class="ws-btn ghost small" type="button" id="expPng">Composite view as PNG</button>
+          <button class="ws-btn ghost small" type="button" id="expProv">Provenance (JSON)</button>
+        </div>
+        <p class="ws-fine">TIFF exports are ImageJ-compatible hyperstacks with calibration, at the current bit depth (32-bit float after background subtraction, mean or sum projection). The PNG is a display rendering for figures, not data for measurement.</p>
+      </section>
+    </div>
+  </main>
+</div>
+
+<script src="assets/vendor/pako_inflate-1.0.11.min.js?v=2ca27e9a8d"></script>
+<script src="assets/vendor/UTIF-3.1.0.js?v=e3e76115f4"></script>
+<script type="module" src="assets/studio/app.js?v=3f6be48d13"></script>
+</body>
+</html>
