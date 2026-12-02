@@ -8,7 +8,7 @@
 <link rel="preload" href="assets/fonts/inter-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="assets/site.css?v=6790813e91">
 <link rel="stylesheet" href="assets/workstation.css?v=a9b9efa535">
-<link rel="stylesheet" href="assets/studio.css?v=98f60f75b0">
+<link rel="stylesheet" href="assets/studio.css?v=3744aa8404">
 </head>
 <body class="ws studio">
 <a class="ws-skip" href="#studioMain">Skip to workspace</a>
@@ -33,7 +33,8 @@
       <li data-step="process"><span>3</span><div><b>Preprocess</b><small>Channels, crop, background, projection</small></div></li>
       <li data-step="morph"><span>4</span><div><b>Morphology</b><small>Segment objects, measure shape</small></div></li>
       <li data-step="foci"><span>5</span><div><b>Foci</b><small>Spot detection and counts</small></div></li>
-      <li data-step="export"><span>6</span><div><b>Export</b><small>Images, tables, provenance</small></div></li>
+      <li data-step="chromatin"><span>6</span><div><b>Chromatin</b><small>Domains, texture, group comparison</small></div></li>
+      <li data-step="export"><span>7</span><div><b>Export</b><small>Images, tables, provenance</small></div></li>
     </ol>
     <div class="ws-rail-note">
       <p class="ws-label">Private by design</p>
@@ -186,8 +187,14 @@
         <div id="fociMount"><p class="ws-muted">Loading the foci module.</p></div>
       </section>
 
+      <section class="ws-card" aria-labelledby="chTitle" id="chromatinCard">
+        <p class="ws-label">Step 6 · Chromatin</p>
+        <h2 id="chTitle">Chromatin and DNA domains</h2>
+        <div id="chromatinMount"><p class="ws-muted">Loading the chromatin module.</p></div>
+      </section>
+
       <section class="ws-card" aria-labelledby="expTitle" id="exportCard">
-        <p class="ws-label">Step 6 · Export</p>
+        <p class="ws-label">Step 7 · Export</p>
         <h2 id="expTitle">Export</h2>
         <p class="ws-muted">Exports are new files. The original file is never changed.</p>
         <div class="st-row">
@@ -213,6 +220,6 @@
 <script>window.__BIONUCLEI_PROGRESS_BOOTED = true; /* the studio has its own progress messages, so skip the Lab's progress layer */</script>
 <script src="assets/bionuclei-config.js"></script>
 <script src="assets/vendor/UTIF-3.1.0.js?v=e3e76115f4"></script>
-<script type="module" src="assets/studio/app.js?v=b97f6db7ea"></script>
+<script type="module" src="assets/studio/app.js?v=025adc51f3"></script>
 </body>
 </html>

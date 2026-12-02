@@ -87,3 +87,7 @@ body.studio h3{font-size:.95rem;margin:14px 0 6px}
 .st-defs{margin:8px 0;font-size:.84rem}
 .st-defs dl{display:grid;grid-template-columns:minmax(120px,auto) 1fr;gap:4px 12px;margin:8px 0}
 .st-defs dt{font-weight:600}
+.st-compare{margin-top:18px}
+.st-plot{margin:10px 0;border:1px solid var(--border-subtle);border-radius:10px;padding:8px;background:#fff}
+.st-plot svg{display:block;max-width:100%;height:auto}
+#cmpTests h4{margin:12px 0 4px}

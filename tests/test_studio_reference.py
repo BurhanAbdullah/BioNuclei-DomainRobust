@@ -366,3 +366,38 @@ def test_distance_transform_matches_scipy(tmp_path, rng):
     run("edt", str(path), "90", "70")
     ours = np.frombuffer((tmp_path / "m.u8.out").read_bytes(), dtype="<f8").reshape(mask.shape)
     np.testing.assert_allclose(ours, ndimage.distance_transform_edt(mask), atol=1e-9)
+
+
+# ---------- chromatin texture and group statistics ----------
+
+def test_glcm_matches_skimage(tmp_path, rng):
+    from skimage.feature import graycomatrix, graycoprops
+
+    img = (ndimage.gaussian_filter(rng.random((40, 50)), 1.5) * 1000)
+    q = np.clip(np.floor((img - img.min()) / (np.ptp(img) + 1e-12) * 32), 0, 31).astype(np.uint8)
+    path = tmp_path / "q.u8"; path.write_bytes(q.tobytes())
+    ours = json.loads(run("glcm", str(path), "50", "40", "32"))
+    P = graycomatrix(q, [1], [0, np.pi / 4, np.pi / 2, 3 * np.pi / 4], levels=32, symmetric=True, normed=True)
+    for prop in ["contrast", "dissimilarity", "homogeneity", "energy", "correlation", "ASM"]:
+        assert ours[prop] == pytest.approx(graycoprops(P, prop).mean(), rel=1e-6), prop
+    ent = np.mean([-(p[p > 0] * np.log2(p[p > 0])).sum() for p in [P[:, :, 0, a] for a in range(4)]])
+    assert ours["entropy"] == pytest.approx(ent, rel=1e-6)
+
+
+@pytest.mark.parametrize("seed", [1, 2, 3])
+def test_group_statistics_match_scipy(seed):
+    from scipy import special, stats as st
+
+    r = np.random.default_rng(seed)
+    a = list(np.round(r.normal(10, 2, 6), 3)); b = list(np.round(r.normal(12, 3, 9), 3))
+    b[0] = a[0]  # a tie across groups
+    out = json.loads(run("stats", json.dumps({"a": a, "b": b})))
+    w = st.ttest_ind(a, b, equal_var=False)
+    assert out["welch"]["t"] == pytest.approx(w.statistic, rel=1e-9)
+    assert out["welch"]["p"] == pytest.approx(w.pvalue, rel=1e-6)
+    m = st.mannwhitneyu(a, b, alternative="two-sided", method="asymptotic", use_continuity=True)
+    assert out["mw"]["U"] == pytest.approx(m.statistic)
+    assert out["mw"]["p"] == pytest.approx(m.pvalue, rel=1e-5)
+    assert out["ibeta"] == pytest.approx(special.betainc(2.5, 3.5, 0.4), rel=1e-10)
+    sp = np.sqrt(((len(a) - 1) * np.var(a, ddof=1) + (len(b) - 1) * np.var(b, ddof=1)) / (len(a) + len(b) - 2))
+    assert out["g"] == pytest.approx((np.mean(a) - np.mean(b)) / sp * (1 - 3 / (4 * (len(a) + len(b)) - 9)), rel=1e-9)
