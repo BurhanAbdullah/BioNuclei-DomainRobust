@@ -8,7 +8,7 @@
 <link rel="preload" href="assets/fonts/inter-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="assets/site.css?v=6790813e91">
 <link rel="stylesheet" href="assets/workstation.css?v=a9b9efa535">
-<link rel="stylesheet" href="assets/studio.css?v=3744aa8404">
+<link rel="stylesheet" href="assets/studio.css?v=9090e12deb">
 </head>
 <body class="ws studio">
 <a class="ws-skip" href="#studioMain">Skip to workspace</a>
@@ -34,7 +34,8 @@
       <li data-step="morph"><span>4</span><div><b>Morphology</b><small>Segment objects, measure shape</small></div></li>
       <li data-step="foci"><span>5</span><div><b>Foci</b><small>Spot detection and counts</small></div></li>
       <li data-step="chromatin"><span>6</span><div><b>Chromatin</b><small>Domains, texture, group comparison</small></div></li>
-      <li data-step="export"><span>7</span><div><b>Export</b><small>Images, tables, provenance</small></div></li>
+      <li data-step="view3d"><span>7</span><div><b>3-D view</b><small>Volume, slices, animation, recording</small></div></li>
+      <li data-step="export"><span>8</span><div><b>Export</b><small>Images, tables, provenance</small></div></li>
     </ol>
     <div class="ws-rail-note">
       <p class="ws-label">Private by design</p>
@@ -193,8 +194,14 @@
         <div id="chromatinMount"><p class="ws-muted">Loading the chromatin module.</p></div>
       </section>
 
+      <section class="ws-card" aria-labelledby="v3Title" id="view3dCard">
+        <p class="ws-label">Step 7 · 3-D view</p>
+        <h2 id="v3Title">3-D volume, animation and recording</h2>
+        <div id="view3dMount"><p class="ws-muted">Loading the 3-D module.</p></div>
+      </section>
+
       <section class="ws-card" aria-labelledby="expTitle" id="exportCard">
-        <p class="ws-label">Step 7 · Export</p>
+        <p class="ws-label">Step 8 · Export</p>
         <h2 id="expTitle">Export</h2>
         <p class="ws-muted">Exports are new files. The original file is never changed.</p>
         <div class="st-row">
@@ -220,6 +227,6 @@
 <script>window.__BIONUCLEI_PROGRESS_BOOTED = true; /* the studio has its own progress messages, so skip the Lab's progress layer */</script>
 <script src="assets/bionuclei-config.js"></script>
 <script src="assets/vendor/UTIF-3.1.0.js?v=e3e76115f4"></script>
-<script type="module" src="assets/studio/app.js?v=025adc51f3"></script>
+<script type="module" src="assets/studio/app.js?v=972377b0b4"></script>
 </body>
 </html>

@@ -600,3 +600,150 @@ def test_chromatin_and_group_comparison(server, browser, tmp_path):
     assert len(Path(d.value.path()).read_text().strip().splitlines()) == 5
     assert not errors, errors
     page.close()
+
+
+GPU_CHECK = """async ([yaw]) => {
+  const V = await import('/assets/studio/volume.js'), R = await import('/assets/studio/viewer3d.js'), S = await import('/assets/studio/stack.js');
+  const W = 64, H = 48, D = 20; let seed = 7; const rnd = () => (seed = (seed * 1103515245 + 12345) % 2147483648) / 2147483648;
+  const planes = []; for (let z = 0; z < D; z++) { const p = new Uint16Array(W * H); for (let i = 0; i < p.length; i++) p[i] = rnd() < 0.03 ? Math.floor(rnd() * 4000) : Math.floor(rnd() * 300); planes.push(p); }
+  const stack = S.makeStack({ width: W, height: H, sizeZ: D, dtype: 'uint16', planes, calibration: { x: 1, y: 1, z: 1, unit: 'µm' } });
+  const tex = V.channelTexture(stack, 0, 0, { min: 0, max: 4095 }), box = V.boxExtent(stack);
+  const side = yaw === 90, cw = side ? D : W, ch = H;
+  const canvas = document.createElement('canvas'); canvas.width = cw; canvas.height = ch;
+  const r = new R.VolumeRenderer(canvas); r.setVolume([tex]); r.setFilter(false);
+  const fov = 35, distance = (box.norm[1] / 2) / Math.tan(fov * Math.PI / 360);
+  r.render({ camera: { ...V.defaultCamera(), yaw, projection: 'orthographic', distance, fov }, boxNorm: box.norm, mode: 'mip', steps: (side ? W : D) * 8, channels: [{ visible: true, color: [1, 0, 0], gain: 1, opacity: 1 }] });
+  const px = r.readPixels();
+  // Reference maximum along the viewing axis. Seen from +X, screen right is -Z.
+  let differing = 0;
+  for (let y = 0; y < H; y++) for (let sx = 0; sx < cw; sx++) {
+    let ref = 0;
+    if (side) { const z = D - 1 - sx; for (let x = 0; x < W; x++) ref = Math.max(ref, tex.data[z * W * H + y * W + x]); }
+    else for (let z = 0; z < D; z++) ref = Math.max(ref, tex.data[z * W * H + y * W + sx]);
+    if (px.data[((H - 1 - y) * cw + sx) * 4] !== ref) differing++;
+  }
+  return { pixels: cw * ch, differing };
+}"""
+
+
+@pytest.mark.parametrize("yaw", [0, 90])
+def test_gpu_mip_equals_cpu_projection(server, browser, yaw):
+    page = browser.new_page()
+    page.goto(f"{server}/bionuclei-studio.html")
+    out = page.evaluate(GPU_CHECK, [yaw])
+    assert out["differing"] == 0, out
+    page.close()
+
+
+def test_view3d_animation_and_recording(server, browser, tmp_path):
+    from PIL import Image
+
+    img = tmp_path / "spots3d.tif"
+    spot_volume(img)
+    page = browser.new_page(viewport={"width": 1280, "height": 900}, accept_downloads=True)
+    throttle = float(os.environ.get("BIONUCLEI_CPU_THROTTLE", "0"))
+    if throttle > 1:  # reproduce slow CI machines locally
+        page.context.new_cdp_session(page).send("Emulation.setCPUThrottlingRate", {"rate": throttle})
+    errors = []
+    page.on("pageerror", lambda e: errors.append(str(e)))
+    page.on("console", lambda m: m.type == "error" and errors.append(m.text))
+    page.goto(f"{server}/bionuclei-studio.html")
+    page.set_input_files("#studioFile", str(img))
+    page.wait_for_function("document.getElementById('channelList').children.length === 2")
+    page.wait_for_selector("#v3Body:not([hidden])")
+    page.click("#v3Build")
+    page.wait_for_function("/3-D view ready/.test(document.getElementById('studioMsg').textContent)")
+    assert "96 x 80 x 9 voxels, 2 channel(s)" in page.inner_text("#v3Info") and "full resolution" in page.inner_text("#v3Info")
+
+    def lit():
+        return page.evaluate("""() => { window.BioNucleiStudio.view3d.redraw(); const c = document.getElementById('v3View'), d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data;
+            let n = 0; for (let i = 0; i < d.length; i += 4) if (d[i] + d[i + 1] + d[i + 2] > 60) n++; return n; }""")
+    base = lit(); assert base > 1000, base
+    for mode in ["dvr", "iso"]:
+        page.select_option("#v3Mode", mode)
+        assert lit() > 500, mode
+    page.select_option("#v3Mode", "mip")
+    assert "Maximum intensity projection (ray cast) through 9 Z planes" in page.inner_text("#v3Label")
+
+    # Cropping X to its left fifth removes most of the signal.
+    page.eval_on_selector('#v3Crop input[data-a="0"][data-e="hi"]', "el => { el.value = 20; el.dispatchEvent(new Event('input')); }")
+    assert lit() < base * 0.6
+    page.click("#v3CropReset")
+
+    # Orthogonal slices keep the data shape.
+    assert page.evaluate("[document.getElementById('v3XZ').width, document.getElementById('v3XZ').height, document.getElementById('v3YZ').width]") == [96, 9, 80]
+
+    # Orthographic projection shows a calibrated scale bar.
+    page.select_option("#v3Proj", "orthographic")
+    assert "sizes are true at every depth" in page.inner_text("#v3Label")
+
+    # Screenshot at 2x.
+    with page.expect_download() as d:
+        page.click("#shotPng")
+    shot = Image.open(d.value.path())
+    vw = page.evaluate("document.getElementById('v3View').width")
+    assert shot.size[0] == 2 * vw
+
+    # Rotation animation changes the camera.
+    page.click("#anRotate"); page.wait_for_timeout(500)
+    yaw = page.evaluate("window.BioNucleiStudio.view3d.state.cam.yaw")
+    page.click("#anStop")
+    assert abs(yaw) > 3, yaw
+
+    # Keyframes: zoom in and fade channel 2 out.
+    page.click("#anKey")
+    page.evaluate("() => { const s = window.BioNucleiStudio.view3d.state; s.cam.distance = 1.2; s.cam.yaw += 90; }")
+    page.eval_on_selector('.v3-ch[data-i="1"] input[data-k="visible"]', "el => { el.checked = false; el.dispatchEvent(new Event('input')); }")
+    page.click("#anKey")
+    page.fill("#anKeyS", "0.5"); page.click("#anPlayKeys")
+    page.wait_for_function("window.BioNucleiStudio.view3d.state.anim === null", timeout=10000)
+    st = page.evaluate("(() => { const s = window.BioNucleiStudio.view3d.state; return [s.cam.distance, s.channels[1].visible]; })()")
+    assert abs(st[0] - 1.2) < 1e-6 and st[1] is False
+
+    # Camera save and load.
+    with page.expect_download() as d:
+        page.click("#camSave")
+    saved = json.loads(Path(d.value.path()).read_text())
+    assert saved["rendering"]["genuine_volume"] is True and saved["rendering"]["voxel_size"][2] == pytest.approx(0.3)
+    assert len(saved["keyframes"]) == 2
+    page.click("#v3Reset")
+    page.set_input_files("#camLoad", d.value.path())
+    page.wait_for_function("window.BioNucleiStudio.view3d.state.cam.distance === 1.2")
+
+    # Record a Z sweep to video in each supported format, and to GIF.
+    formats = page.eval_on_selector_all("#recFmt option", "o => o.map(x => x.value)")
+    assert "gif" in formats and any(f.startswith("video/webm") for f in formats)
+    for fmt in [f for f in formats if f.startswith("video/mp4") or f == "video/webm;codecs=vp9"] + ["gif"]:
+        page.select_option("#recFmt", fmt)
+        page.click("#recStart"); page.fill("#anSweepS", "2"); page.click("#anSweep")
+        page.wait_for_selector("#recResult:not([hidden])", timeout=30000)
+        with page.expect_download() as d:
+            page.click("#recSave")
+        data = Path(d.value.path()).read_bytes()
+        if fmt.startswith("video/webm"):
+            assert data[:4] == bytes([0x1A, 0x45, 0xDF, 0xA3]), "not a WebM file"
+        elif fmt.startswith("video/mp4"):
+            assert data[4:8] == b"ftyp", "not an MP4 file"
+        else:
+            g = Image.open(d.value.path()); assert g.format == "GIF" and g.n_frames >= 10, g.n_frames
+        with page.expect_download() as d:
+            page.click("#recMeta")
+        meta = json.loads(Path(d.value.path()).read_text())
+        assert meta["recording"]["format"] == fmt and meta["recording"]["bytes"] == len(data)
+        assert [a["kind"] for a in meta["recording"]["animations"]] == ["sweep"]
+        assert "not a rotated 2-D projection" in meta["rendering"]["note"]
+
+    assert not errors, errors
+    page.close()
+
+
+def test_view3d_explains_2d_images(server, browser, tmp_path):
+    img = tmp_path / "flat.tif"
+    tifffile.imwrite(img, np.zeros((40, 50), np.uint16))
+    page = browser.new_page()
+    page.goto(f"{server}/bionuclei-studio.html")
+    page.set_input_files("#studioFile", str(img))
+    page.wait_for_selector("#v3Need:not([hidden])")
+    assert "needs a Z-stack" in page.inner_text("#v3Need")
+    assert page.is_hidden("#v3Body")
+    page.close()

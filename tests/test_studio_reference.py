@@ -401,3 +401,22 @@ def test_group_statistics_match_scipy(seed):
     assert out["ibeta"] == pytest.approx(special.betainc(2.5, 3.5, 0.4), rel=1e-10)
     sp = np.sqrt(((len(a) - 1) * np.var(a, ddof=1) + (len(b) - 1) * np.var(b, ddof=1)) / (len(a) + len(b) - 2))
     assert out["g"] == pytest.approx((np.mean(a) - np.mean(b)) / sp * (1 - 3 / (4 * (len(a) + len(b)) - 9)), rel=1e-9)
+
+
+# ---------- GIF export ----------
+
+@pytest.mark.parametrize("kind,w,h,n", [("grad", 64, 40, 5), ("noise", 120, 90, 3), ("noise", 400, 300, 2)])
+def test_gif_decodes_exactly(tmp_path, kind, w, h, n):
+    """Frames with at most 200 colours on the 5-bit grid must decode to the same pixels.
+    Random noise fills the LZW dictionary and forces resets."""
+    from PIL import Image
+
+    out = tmp_path / "t.gif"
+    done = subprocess.run([NODE, "--import", str(ROOT / "tests" / "js" / "register.mjs"), str(ROOT / "tests" / "js" / "gif_cli.mjs"), str(out), str(w), str(h), str(n), kind], capture_output=True, text=True, timeout=300)
+    assert done.returncode == 0, done.stderr
+    expected = np.frombuffer((tmp_path / "t.gif.rgb").read_bytes(), np.uint8).reshape(n, h, w, 3)
+    im = Image.open(out)
+    assert im.n_frames == n and im.info.get("loop") == 0 and im.info.get("duration") == 40
+    for f in range(n):
+        im.seek(f)
+        np.testing.assert_array_equal(np.asarray(im.convert("RGB")), expected[f])
