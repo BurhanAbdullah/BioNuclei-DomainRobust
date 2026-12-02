@@ -2,19 +2,20 @@
 
 Baseline before Image Studio: commit `c0583a6`, 243 Python tests passed, 1 skipped, no JavaScript tests.
 
-Image Studio 0.1 was merged in PR #197 as merge commit `eb1911a` and is live at https://burhanabdullah.github.io/BioNuclei-DomainRobust/bionuclei-studio.html (deployed files checked byte for byte against the merge commit).
+Image Studio is live at https://burhanabdullah.github.io/BioNuclei-DomainRobust/bionuclei-studio.html. Every merge below was checked by comparing each live studio file byte for byte with the merge commit, and by all CI checks on main passing.
 
-The rest of the roadmap is a stack of pull requests, each based on the one before, open for review and not merged:
+| PR | Adds | Merge commit |
+|---|---|---|
+| #197 | Import, preprocessing, foci and puncta (first version) | `eb1911a` |
+| #198 | Preprocessing completion | `ffaa99b` |
+| #199 | Foci and puncta completion | `2745070` |
+| #200 | Morphology | `2faeb8e` |
+| #201 | Chromatin | `e72581c` |
+| #202 | 3-D view, animation and recording | `a06fa44` |
 
-| PR | Branch | Head | Builds on |
-|---|---|---|---|
-| #198 Preprocessing | `feat/studio-preprocessing` | `2c1388a` | main `eb1911a` |
-| #199 Foci and puncta | `feat/studio-foci-complete` | `be6f3c7` | #198 |
-| #200 Morphology | `feat/studio-morphology` | `e243139` | #199 |
-| #201 Chromatin | `feat/studio-chromatin` | `8890855` | #200 |
-| #202 3-D view and recording | `feat/studio-3d` | see PR | #201 |
+Checked on the live site in the owner's Chrome after the last merge, with synthetic images of known content: classical segmentation found 7 of 7 nuclei, foci counted 2 per nucleus as built, the trained model on the server found 7 of 7 nuclei in 12 s through the public site (one plane uploaded after consent, job deleted, consent cleared), chromatin found 2 domains per nucleus as built, and the 3-D view rendered a 96 x 80 x 9 stack with MP4, WebM and GIF recording available. No console errors. Render reports commit `a06fa44` and a healthy model checkpoint.
 
-Test totals at the top of the stack: `pytest` 299 passed, 1 skipped (`tests/test_mcp_server.py`: the MCP SDK is an optional dependency). That includes 69 Node tests run through `tests/test_studio_js.py`, 43 reference tests against scipy, scikit-image, tifffile and Pillow, and 11 browser tests in Chrome. No existing test was removed or loosened.
+Test totals on main: `pytest` 299 passed, 1 skipped (`tests/test_mcp_server.py`: the MCP SDK is an optional dependency). That includes 69 Node tests run through `tests/test_studio_js.py`, 43 reference tests against scipy, scikit-image, tifffile and Pillow, and 11 browser tests in Chrome. No existing test was removed or loosened.
 
 ## Features
 
