@@ -3,12 +3,13 @@
 
 import { readTiff } from './tiff.js?v=553c74d135';
 import { getPlane, planeStats, describe, StudioError, typeRange, SOFTWARE } from './stack.js?v=8ccf33ec96';
-import { crop, splitChannel, mergeChannels, reinterpretPages, project, subtractBackground, backgroundPreview, BACKGROUND_METHODS, estimateSeconds } from './ops.js?v=2da60b95dd';
-import { renderComposite, histogram, autoRange } from './display.js?v=8ac9dd07ca';
+import { crop, cropZT, splitChannel, mergeChannels, reinterpretPages, project, subtractBackground, backgroundPreview, BACKGROUND_METHODS, estimateSeconds } from './ops.js?v=9b7c18aa6f';
+import { renderComposite, histogram, autoRange, windowFromBC, bcFromWindow } from './display.js?v=62d025bec9';
+import { renderFigure } from './figure.js?v=e120c97f7a';
 import { writeTiff, provenanceJson } from './export.js?v=6f4770cdca';
 
 const $ = id => document.getElementById(id);
-const state = { original: null, current: null, versions: [], display: [], z: 0, t: 0, zoom: null, cropping: false, sel: null, bgPreview: false, previewCache: null, listeners: [] };
+const state = { original: null, current: null, versions: [], redo: [], compare: false, compareDisplay: null, display: [], z: 0, t: 0, zoom: null, cropping: false, sel: null, bgPreview: false, previewCache: null, listeners: [] };
 export const studio = {
   get stack() { return state.current; },
   get z() { return state.z; },
@@ -79,7 +80,7 @@ async function openSample() {
 
 function setOriginal(stack) {
   state.original = stack;
-  state.versions = [];
+  state.versions = []; state.redo = [];
   $('studioWork').hidden = false; // show first so the viewer has a width to fit to
   setCurrent(stack, true);
   setStep('inspect');
@@ -99,6 +100,9 @@ function setCurrent(stack, resetDisplay = false) {
   state.z = resetDisplay ? Math.floor(stack.sizeZ / 2) : state.z;
   buildSliders(); buildChannels(); buildMeta(); buildProcess(); buildHistory();
   $('undoBtn').disabled = !state.versions.length;
+  $('redoBtn').disabled = !state.redo.length;
+  setCompare(false);
+  $('compareBtn').disabled = !state.versions.length;
   $('resetBtn').disabled = state.current === state.original;
   draw();
   state.listeners.forEach(fn => fn(stack));
@@ -109,6 +113,7 @@ async function applyOp(label, fn) {
   const out = await busy(label, fn);
   if (!out) return;
   state.versions.push(before);
+  state.redo = [];
   setCurrent(out);
   setStep('process');
   message(`${out.history.at(-1).operation.replace(/_/g, ' ')} applied. Undo or reset to go back.`);
@@ -116,9 +121,27 @@ async function applyOp(label, fn) {
 
 // ---------- drawing ----------
 
+// The stack shown in the viewer: the current version, or the previous one while comparing.
+function viewStack() { return state.compare && state.versions.length ? state.versions.at(-1) : state.current; }
+
 function currentPlanes() {
-  const s = state.current;
-  return s.channels.map((_, c) => getPlane(s, { c, z: state.z, t: state.t }));
+  const s = viewStack(), z = Math.min(state.z, s.sizeZ - 1), t = Math.min(state.t, s.sizeT - 1);
+  return s.channels.map((_, c) => getPlane(s, { c, z, t }));
+}
+
+function setCompare(on) {
+  state.compare = on && state.versions.length > 0;
+  const prev = state.versions.at(-1);
+  // The previous version gets its own automatic display range, so both versions are judged on equal terms.
+  state.compareDisplay = state.compare ? prev.channels.map((ch, c) => {
+    const [min, max] = autoRange(getPlane(prev, { c, z: Math.min(state.z, prev.sizeZ - 1), t: Math.min(state.t, prev.sizeT - 1) }));
+    const d = state.display[c] || {};
+    return { visible: d.visible ?? true, color: d.color || ch.color, min, max, gamma: 1, opacity: d.opacity ?? 1 };
+  }) : null;
+  $('compareBtn').setAttribute('aria-pressed', String(state.compare));
+  $('compareBtn').textContent = state.compare ? 'Show current version' : 'Compare with previous version';
+  $('canvasWrap').classList.toggle('is-comparing', state.compare);
+  $('viewTitle').textContent = state.compare ? 'Image (previous version, before the last operation)' : 'Image';
 }
 
 function previewPlanes() {
@@ -141,15 +164,15 @@ function previewPlanes() {
 }
 
 function draw() {
-  const s = state.current;
-  if (!s) return;
+  if (!state.current) return;
+  const s = viewStack();
   const canvas = $('studioCanvas'), overlay = $('overlayCanvas');
   if (canvas.width !== s.width || canvas.height !== s.height) {
     canvas.width = overlay.width = s.width; canvas.height = overlay.height = s.height;
     state.zoom = null;
   }
   applyZoom();
-  const settings = state.bgPreview ? state.display.map(d => ({ ...d, min: 0, max: Math.max(1, d.max - d.min) })) : state.display;
+  const settings = state.compare ? state.compareDisplay : state.bgPreview ? state.display.map(d => ({ ...d, min: 0, max: Math.max(1, d.max - d.min) })) : state.display;
   const rgba = renderComposite(previewPlanes(), settings, s.width, s.height);
   canvas.getContext('2d').putImageData(new ImageData(rgba, s.width, s.height), 0, 0);
   syncOverlay();
@@ -158,7 +181,7 @@ function draw() {
 
 // Display scale only. Fit scales the image to the viewer, small images included.
 function fitScale() {
-  const s = state.current, wrap = $('canvasWrap');
+  const s = viewStack(), wrap = $('canvasWrap');
   const availW = Math.max(100, wrap.clientWidth), availH = Math.max(200, window.innerHeight * 0.7);
   return Math.min(availW / s.width, availH / s.height);
 }
@@ -173,9 +196,9 @@ new ResizeObserver(entries => {
 }).observe($('canvasWrap'));
 function applyZoom() {
   if (!state.current) return;
-  const scale = currentScale(), canvas = $('studioCanvas');
-  canvas.style.width = `${Math.round(state.current.width * scale)}px`;
-  canvas.style.height = `${Math.round(state.current.height * scale)}px`;
+  const scale = currentScale(), canvas = $('studioCanvas'), v = viewStack();
+  canvas.style.width = `${Math.round(v.width * scale)}px`;
+  canvas.style.height = `${Math.round(v.height * scale)}px`;
   $('zoomLevel').textContent = `${Math.round(scale * 100)}%`;
   syncOverlay();
 }
@@ -189,7 +212,7 @@ function syncOverlay() {
 function drawOverlay() {
   const ctx = $('overlayCanvas').getContext('2d');
   ctx.clearRect(0, 0, ctx.canvas.width, ctx.canvas.height);
-  if (typeof studio.overlay === 'function') studio.overlay(ctx);
+  if (typeof studio.overlay === 'function' && !state.compare) studio.overlay(ctx);
   if (state.sel) {
     const { x, y, width, height } = state.sel;
     ctx.save(); ctx.strokeStyle = '#ffd23d'; ctx.lineWidth = Math.max(1, state.current.width / 400); ctx.setLineDash([6, 4]);
@@ -242,22 +265,45 @@ function buildChannels() {
         <span>Min</span><input type="range" data-k="min" min="${lo}" max="${hi}" step="${step}" value="${d.min}" aria-label="Display minimum"><output>${fmt(d.min)}</output>
         <span>Max</span><input type="range" data-k="max" min="${lo}" max="${hi}" step="${step}" value="${d.max}" aria-label="Display maximum"><output>${fmt(d.max)}</output>
         <span>Gamma</span><input type="range" data-k="gamma" min="0.2" max="3" step="0.05" value="${d.gamma}" aria-label="Display gamma"><output>${d.gamma.toFixed(2)}</output>
+        <span>Brightness</span><input type="range" data-bc="b" min="0" max="100" step="0.5" aria-label="Display brightness"><output></output>
+        <span>Contrast</span><input type="range" data-bc="c" min="0" max="100" step="0.5" aria-label="Display contrast"><output></output>
+        <span>Opacity</span><input type="range" data-k="opacity" min="0" max="1" step="0.05" value="${d.opacity ?? 1}" aria-label="Channel opacity in the composite"><output>${Math.round((d.opacity ?? 1) * 100)}%</output>
       </div>
+      <div class="st-row"><button class="ws-btn ghost small" type="button" data-reset>Reset display</button><span class="ws-fine">Display only. Pixel values do not change.</span></div>
       <p class="ws-fine">Plane range ${fmt(st.min)} to ${fmt(st.max)}, mean ${fmt(st.mean)}</p>`;
-    const [vis, color, auto] = [card.querySelector('input[type=checkbox]'), card.querySelector('input[type=color]'), card.querySelector('button')];
+    const [vis, color, auto] = [card.querySelector('input[type=checkbox]'), card.querySelector('input[type=color]'), card.querySelector('.st-ch-head button')];
+    // Keep every slider in step with the display window (min and max are the source of truth).
+    const sync = () => {
+      const [b, k] = bcFromWindow(lo, hi, d.min, d.max);
+      const set = (sel, v, text) => { const el = card.querySelector(sel); el.value = v; el.nextElementSibling.textContent = text; };
+      set('[data-k=min]', d.min, fmt(d.min)); set('[data-k=max]', d.max, fmt(d.max));
+      set('[data-bc=b]', b, `${Math.round(b)}`); set('[data-bc=c]', k, `${Math.round(k)}`);
+    };
+    card.querySelectorAll('input[data-bc]').forEach(r => {
+      r.oninput = () => {
+        const b = +card.querySelector('[data-bc=b]').value, k = +card.querySelector('[data-bc=c]').value;
+        [d.min, d.max] = windowFromBC(lo, hi, b, k);
+        sync(); drawHistogram(hcanvas, plane, d, lo, hi); draw();
+      };
+    });
+    card.querySelector('[data-reset]').onclick = () => {
+      const [a, b] = autoRange(plane); Object.assign(d, { min: a, max: b, gamma: 1, opacity: 1 }); buildChannels(); draw();
+    };
     vis.onchange = () => { d.visible = vis.checked; draw(); };
     color.oninput = () => { d.color = color.value; draw(); };
     auto.onclick = () => { const [a, b] = autoRange(plane); d.min = a; d.max = b; buildChannels(); draw(); };
-    card.querySelectorAll('input[type=range]').forEach(r => {
+    card.querySelectorAll('input[data-k]').forEach(r => {
       r.oninput = () => {
         d[r.dataset.k] = +r.value;
         if (d.min >= d.max) { if (r.dataset.k === 'min') d.min = d.max - step; else d.max = d.min + step; }
-        r.nextElementSibling.textContent = r.dataset.k === 'gamma' ? (+r.value).toFixed(2) : fmt(+r.value);
+        r.nextElementSibling.textContent = r.dataset.k === 'gamma' ? (+r.value).toFixed(2) : r.dataset.k === 'opacity' ? `${Math.round(+r.value * 100)}%` : fmt(+r.value);
+        if (r.dataset.k === 'min' || r.dataset.k === 'max') sync();
         drawHistogram(hcanvas, plane, d, lo, hi);
         draw();
       };
     });
     const hcanvas = card.querySelector('canvas');
+    sync();
     drawHistogram(hcanvas, plane, d, lo, hi);
     list.appendChild(card);
   });
@@ -302,6 +348,10 @@ function buildProcess() {
   const s = state.current;
   $('cropX').value = 0; $('cropY').value = 0; $('cropW').value = s.width; $('cropH').value = s.height;
   ['cropX', 'cropW'].forEach(id => $(id).max = s.width); ['cropY', 'cropH'].forEach(id => $(id).max = s.height);
+  $('cropZTRow').hidden = s.sizeZ < 2 && s.sizeT < 2;
+  $('cropZ0').max = $('cropZ1').max = s.sizeZ; $('cropZ0').value = 1; $('cropZ1').value = s.sizeZ;
+  $('cropT0').max = $('cropT1').max = s.sizeT; $('cropT0').value = 1; $('cropT1').value = s.sizeT;
+  ['cropZ0', 'cropZ1'].forEach(id => $(id).disabled = s.sizeZ < 2); ['cropT0', 'cropT1'].forEach(id => $(id).disabled = s.sizeT < 2);
   $('projZ0').max = $('projZ1').max = s.sizeZ; $('projZ0').value = 1; $('projZ1').value = s.sizeZ;
   $('opProject').querySelectorAll('input,select,button').forEach(el => el.disabled = s.sizeZ < 2);
   $('opProject').querySelector('p').textContent = s.sizeZ < 2
@@ -317,9 +367,9 @@ function buildProcess() {
 function updateBgHelp() {
   const m = $('bgMethod').value, spec = BACKGROUND_METHODS[m];
   $('bgHelp').textContent = spec.help;
-  $('bgSizeLabel').textContent = spec.param === 'radius' ? 'Radius (px)' : 'Window (px)';
+  $('bgSizeLabel').textContent = `${spec.param[0].toUpperCase()}${spec.param.slice(1)} (px)`;
   $('bgSize').min = spec.min; $('bgSize').max = spec.max;
-  if (+$('bgSize').value < spec.min || +$('bgSize').value > spec.max) $('bgSize').value = spec.param === 'radius' ? 25 : 51;
+  if (+$('bgSize').value < spec.min || +$('bgSize').value > spec.max) $('bgSize').value = { radius: 25, window: 51, sigma: 50 }[spec.param];
   const s = state.current;
   if (s) {
     const secs = estimateSeconds(m, +$('bgSize').value, s.width * s.height) * s.planes.length;
@@ -398,6 +448,8 @@ function wire() {
     state.sel = null; state.cropping = false; $('cropMode').setAttribute('aria-pressed', 'false'); $('canvasWrap').classList.remove('is-cropping'); drawOverlay();
   }));
 
+  $('cropZTApply').addEventListener('click', () => applyOp('Cropping Z and time…', () => cropZT(state.current, { z0: +$('cropZ0').value - 1, z1: +$('cropZ1').value - 1, t0: +$('cropT0').value - 1, t1: +$('cropT1').value - 1 })));
+
   $('riApply').addEventListener('click', () => applyOp('Reinterpreting pages…', () => reinterpretPages(state.current, { sizeC: +$('riC').value, sizeZ: +$('riZ').value, sizeT: +$('riT').value, order: $('riOrder').value })).then(() => setCurrent(state.current, true)));
 
   $('keepApply').addEventListener('click', () => {
@@ -429,8 +481,16 @@ function wire() {
     state.bgPreview = false; $('bgPreview').setAttribute('aria-pressed', 'false'); $('bgPreview').textContent = 'Preview on this plane';
   }));
 
-  $('undoBtn').addEventListener('click', () => { if (state.versions.length) { setCurrent(state.versions.pop()); message('Last operation undone.'); } });
-  $('resetBtn').addEventListener('click', () => { state.versions = []; setCurrent(state.original, true); message('Reset to the original image.'); });
+  $('undoBtn').addEventListener('click', () => {
+    if (!state.versions.length) return;
+    state.redo.push(state.current); setCurrent(state.versions.pop()); message('Last operation undone. Redo brings it back.');
+  });
+  $('redoBtn').addEventListener('click', () => {
+    if (!state.redo.length) return;
+    state.versions.push(state.current); setCurrent(state.redo.pop()); message(`${state.current.history.at(-1).operation.replace(/_/g, ' ')} redone.`);
+  });
+  $('resetBtn').addEventListener('click', () => { state.versions = []; state.redo = []; setCurrent(state.original, true); message('Reset to the original image.'); });
+  $('compareBtn').addEventListener('click', () => { setCompare(!state.compare); state.zoom = null; draw(); });
 
   $('expTiff').addEventListener('click', () => download(`${baseName()}${suffix()}.tif`, writeTiff(state.current), 'image/tiff'));
   $('expChannel').addEventListener('click', () => busy('Preparing channel export…', async () => {
@@ -440,6 +500,23 @@ function wire() {
     const out = parts.length === 1 ? parts[0] : await mergeChannels(parts);
     download(`${baseName()}_${vis.map(c => state.current.channels[c].name.replace(/\W+/g, '')).join('-')}.tif`, writeTiff(out), 'image/tiff');
   }));
+  $('expSplit').addEventListener('click', () => busy('Preparing one TIFF per channel…', async () => {
+    const s = state.current;
+    for (let c = 0; c < s.sizeC; c++) {
+      const part = await splitChannel(s, c);
+      download(`${baseName()}_C${c + 1}_${s.channels[c].name.replace(/\W+/g, '')}.tif`, writeTiff(part), 'image/tiff');
+      await new Promise(r => setTimeout(r, 150)); // browsers drop rapid back-to-back downloads
+    }
+    return s.sizeC;
+  }).then(n => { if (n) message(`Exported ${n} channel file(s), each with the full calibration and processing history.`); }));
+  $('expFig').addEventListener('click', () => {
+    const cal = state.current.calibration;
+    const toUm = { 'µm': 1, 'μm': 1, um: 1, micron: 1, nm: 1e-3, mm: 1e3, cm: 1e4, m: 1e6 }[cal?.unit || 'µm'];
+    const umPerPx = cal && cal.x && toUm ? cal.x * toUm : null;
+    const { canvas, bar } = renderFigure($('studioCanvas'), { scale: +$('figScale').value, umPerPx, scaleBar: $('figBar').checked });
+    $('figNote').textContent = $('figBar').checked && !bar ? 'No pixel size in this file, so no scale bar was drawn.' : bar ? `Scale bar ${bar.label}.` : '';
+    canvas.toBlob(b => download(`${baseName()}_figure_${$('figScale').value}x_z${state.z + 1}.png`, b), 'image/png');
+  });
   $('expPng').addEventListener('click', () => $('studioCanvas').toBlob(b => download(`${baseName()}_composite_z${state.z + 1}.png`, b), 'image/png'));
   $('expProv').addEventListener('click', () => download(`${baseName()}_provenance.json`, provenanceJson(state.current, { display_settings: state.display, viewed_plane: { z: state.z, t: state.t }, exported_at: new Date().toISOString() }), 'application/json'));
 }

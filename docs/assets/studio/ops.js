@@ -4,6 +4,7 @@
 
 import { makeStack, derive, arrayFor, planeIndex, StudioError, typeRange } from './stack.js?v=8ccf33ec96';
 import { record } from './history.js?v=1a1417be41';
+import { gaussianFilter } from './foci.js?v=f135fb1d27';
 
 // ---------- axes ----------
 
@@ -61,6 +62,19 @@ export async function crop(stack, { x, y, width, height }) {
   });
   const out = derive(stack, { width, height, planes });
   return record(stack, out, 'crop_xy', { x, y, width, height, origin: 'top-left, pixels', applies_to: 'all Z, C and T planes' });
+}
+
+// Crop along Z and time. Keeps every channel and the full XY field.
+export async function cropZT(stack, { z0 = 0, z1 = null, t0 = 0, t1 = null } = {}) {
+  z1 = z1 == null ? stack.sizeZ - 1 : z1; t1 = t1 == null ? stack.sizeT - 1 : t1;
+  const ok = (a, b, n) => Number.isInteger(a) && Number.isInteger(b) && a >= 0 && b < n && a <= b;
+  if (!ok(z0, z1, stack.sizeZ)) throw new StudioError(`Choose a Z range inside 1 to ${stack.sizeZ}.`);
+  if (!ok(t0, t1, stack.sizeT)) throw new StudioError(`Choose a time range inside 1 to ${stack.sizeT}.`);
+  if (z0 === 0 && z1 === stack.sizeZ - 1 && t0 === 0 && t1 === stack.sizeT - 1) throw new StudioError('The range covers the whole image, so nothing would change.');
+  const sizeZ = z1 - z0 + 1, sizeT = t1 - t0 + 1, planes = [];
+  for (let t = t0; t <= t1; t++) for (let z = z0; z <= z1; z++) for (let c = 0; c < stack.sizeC; c++) planes.push(stack.planes[planeIndex(stack, { c, z, t })]);
+  const out = derive(stack, { sizeZ, sizeT, planes });
+  return record(stack, out, 'crop_zt', { z_first: z0, z_last: z1, t_first: t0, t_last: t1, indexing: 'zero-based, inclusive', applies_to: 'all channels, full XY field' });
 }
 
 // ---------- projections ----------
@@ -184,10 +198,17 @@ export const BACKGROUND_METHODS = {
     estimate: (p, w, h, k) => squareOpening(p, w, h, k),
     param: 'window', min: 3, max: 201,
   },
+  gaussian: {
+    label: 'Local mean background (Gaussian blur)',
+    help: 'Estimates a smooth local background as the image blurred with a wide Gaussian, then subtracts it. Fast and good for uneven illumination. Sigma should be several times the object radius, or bright objects lift their own background.',
+    estimate: (p, w, h, sigma) => gaussianFilter(p, w, h, sigma),
+    param: 'sigma', min: 2, max: 200,
+  },
 };
 
 export function estimateSeconds(method, size, pixels) {
   if (method === 'square_opening') return pixels * size * 4 / 4e8;
+  if (method === 'gaussian') return pixels * (8 * size + 1) * 2 / 6e8;
   const kernel = Math.PI * size * size;
   return pixels * kernel * (method === 'rolling_ball' ? 2 : 1) / 6e8;
 }
@@ -195,7 +216,7 @@ export function estimateSeconds(method, size, pixels) {
 export async function subtractBackground(stack, { method = 'rolling_ball', size = 25, channels = null, clipNegative = true } = {}) {
   const spec = BACKGROUND_METHODS[method];
   if (!spec) throw new StudioError(`Unknown background method ${method}.`);
-  if (!(size >= spec.min && size <= spec.max)) throw new StudioError(`${spec.param === 'radius' ? 'Radius' : 'Window'} must be between ${spec.min} and ${spec.max} pixels.`);
+  if (!(size >= spec.min && size <= spec.max)) throw new StudioError(`${spec.param[0].toUpperCase() + spec.param.slice(1)} must be between ${spec.min} and ${spec.max} pixels.`);
   if (method === 'square_opening' && size % 2 === 0) size += 1;
   const chosen = channels ?? Array.from({ length: stack.sizeC }, (_, i) => i);
   const { width: w, height: h } = stack;
@@ -209,7 +230,7 @@ export async function subtractBackground(stack, { method = 'rolling_ball', size 
   });
   const result = derive(stack, { dtype: 'float32', planes });
   return record(stack, result, 'background_subtraction', {
-    method, [spec.param]: size, channels: chosen, clip_negative: clipNegative, boundary: method === 'square_opening' ? 'reflect' : 'ball restricted to image',
+    method, [spec.param]: size, channels: chosen, clip_negative: clipNegative, boundary: method === 'square_opening' || method === 'gaussian' ? 'reflect' : 'ball restricted to image',
     output_dtype: 'float32',
   });
 }

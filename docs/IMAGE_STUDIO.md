@@ -16,23 +16,29 @@ Every file gets a SHA-256 checksum. Every operation records the checksum of its 
 
 ## Display and data are separate
 
-Channel colour, minimum, maximum and gamma change only what you see. They never change pixel values, measurements or exports. The automatic range saturates 0.35% of pixels, as ImageJ does.
+Channel colour, minimum, maximum, brightness, contrast, gamma and opacity change only what you see. Brightness and contrast are another view of the minimum and maximum, as in ImageJ: brightness moves the display window and contrast sets its width (50 shows the full range, each step of 12.5 halves or doubles it). They never change pixel values, measurements or exports. The automatic range saturates 0.35% of pixels, as ImageJ does.
 
 ## Preprocessing
 
-Each operation creates a new version of the image. Undo returns to the previous version and Reset returns to the file as opened.
+Each operation creates a new version of the image. Undo returns to the previous version, Redo brings an undone step back, and Reset returns to the file as opened. Compare shows the version before the last operation, each with its own automatic display range, so you can judge the change.
 
 | Operation | What it does |
 |---|---|
 | Crop | Cuts the same rectangle from every channel, Z plane and time point. Calibration is kept. |
+| Crop Z and time | Keeps a range of Z planes and time points, with every channel and the full XY field. Together with the rectangle this crops a 3-D volume. |
 | Keep channels | Keeps a subset of channels in the chosen order. |
 | Add channel | Adds a channel from another file of the same width and height. |
 | Z projection | Maximum, minimum, mean or sum over a Z range, separately for each channel and time point. The result is a 2-D image. |
 | Rolling ball | Classic ball opening, as in Sternberg (1983) and ImageJ. Radius 1 to 50 px. |
 | Ball erosion | Matches `skimage.restoration.rolling_ball`, which is an erosion with the ball. |
 | Square opening | Grey opening with a square window, matching `scipy.ndimage.grey_opening` with reflected edges. |
+| Local mean background | Subtracts the image blurred with a wide Gaussian (sigma 2 to 200 px), matching `scipy.ndimage.gaussian_filter` with reflected edges. Fast, good for uneven illumination. Sigma must be several times the object radius. |
 
 Background subtraction returns 32-bit float data so negative values are not clipped by accident. You can choose to clip them at zero.
+
+## Image exports
+
+The current image as an ImageJ TIFF, the visible channels as one TIFF, each channel as its own TIFF, the composite view as PNG, and a figure PNG. The figure PNG scales every image pixel to a clean block at 1x, 2x or 4x with no smoothing and adds a white scale bar of 1, 2 or 5 x 10^k µm, picked from the pixel size. Files without a pixel size get no scale bar and the page says so. PNG files are renderings for figures, not data for measurement.
 
 ## Foci and puncta
 

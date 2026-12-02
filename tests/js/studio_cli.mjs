@@ -27,7 +27,7 @@ if (cmd === 'read') {
   const raw = readFileSync(path);
   const plane = new Float32Array(raw.buffer.slice(raw.byteOffset, raw.byteOffset + raw.byteLength));
   const bg = backgroundPreview(plane, +w, +h, { method, size: +size });
-  writeFileSync(path + '.out', Buffer.from(bg.buffer));
+  writeFileSync(path + '.out', Buffer.from(Float32Array.from(bg).buffer)); // always 32-bit, whatever the estimator returns
 } else if (cmd === 'filter') {
   // node studio_cli.mjs filter <raw.f32> <w> <h> <laplace|gaussian> <sigma>
   const [path, w, h, kind, sigma] = args;
