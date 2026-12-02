@@ -548,7 +548,7 @@ import('./chromatin-ui.js?v=eb98703fab').then(m => m.mount(studio, $('chromatinM
   $('chromatinMount').innerHTML = '<p class="st-note">The chromatin module could not be loaded. Reload the page to try again.</p>';
   console.error(e);
 });
-import('./view3d-ui.js?v=fea73d1b75').then(m => m.mount(studio, $('view3dMount'))).catch(e => {
+import('./view3d-ui.js?v=15f76bb759').then(m => m.mount(studio, $('view3dMount'))).catch(e => {
   $('view3dMount').innerHTML = '<p class="st-note">The 3-D module could not be loaded. Reload the page to try again.</p>';
   console.error(e);
 });

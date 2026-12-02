@@ -14,6 +14,8 @@ export function mount(studio, root) {
   const st = {
     renderer: null, glCanvas: null, built: null, cam: defaultCamera(), mode: 'mip', steps: 256, iso: 0.35, bg: '#000000', crop: { lo: [0, 0, 0], hi: [1, 1, 1] },
     channels: [], scaleBar: true, axes: true, t: 0, dirty: true, anim: null, keyframes: [], rec: null, gifFrames: null, lastBlob: null,
+    // Internal render scale while moving. Slow graphics drop it so the page stays responsive.
+    scale: 1, wasMoving: false,
   };
   const q = s => root.querySelector(s);
   const videoTypes = typeof MediaRecorder === 'undefined' ? [] : VIDEO_TYPES.filter(([t]) => MediaRecorder.isTypeSupported(t));
@@ -176,14 +178,15 @@ export function mount(studio, root) {
   }
 
   // ---------- drawing ----------
-  function renderTo(target, width, height) {
-    const b = st.built;
+  function renderTo(target, width, height, scale = 1) {
+    const b = st.built, rw = Math.max(64, Math.round(width * scale)), rh = Math.max(48, Math.round(height * scale));
     st.renderer.render({
-      camera: st.cam, boxNorm: b.ext.norm, mode: st.mode, steps: st.steps, iso: st.iso, crop: st.crop, background: hexToRgb(st.bg).map(v => v / 255), width, height,
+      camera: st.cam, boxNorm: b.ext.norm, mode: st.mode, steps: st.steps, iso: st.iso, crop: st.crop, background: hexToRgb(st.bg).map(v => v / 255), width: rw, height: rh,
       channels: st.channels.map(ch => ({ visible: ch.visible && ch.opacity > 0, color: hexToRgb(ch.color).map(v => v / 255), gain: ch.gain, opacity: ch.opacity })),
     });
     const ctx = target.getContext('2d');
-    ctx.drawImage(st.glCanvas, 0, 0, width, height);
+    ctx.imageSmoothingEnabled = true;
+    ctx.drawImage(st.glCanvas, 0, 0, rw, rh, 0, 0, width, height);
     drawOverlay(ctx, width, height);
   }
 
@@ -221,10 +224,19 @@ export function mount(studio, root) {
     const now = performance.now();
     if (!st.built || q('#v3Main').hidden) return;
     if (st.anim) stepAnimation(now);
+    const moving = !!(st.anim || st.rec || drag);
+    if (!moving && st.wasMoving && st.scale < 1) st.dirty = true; // one full-resolution frame when motion stops
+    st.wasMoving = moving;
     if (!st.dirty && !st.rec) return;
     st.dirty = false;
-    const c = st.rec?.canvas || view();
-    renderTo(c, c.width, c.height);
+    const c = st.rec?.canvas || view(), scale = moving ? st.scale : 1, t0 = performance.now();
+    renderTo(c, c.width, c.height, scale);
+    if (moving) {
+      const dt = performance.now() - t0;
+      if (dt > 120) st.scale = Math.max(0.25, st.scale * 0.7); else if (dt < 40) st.scale = Math.min(1, st.scale * 1.2);
+      if (st.rec) st.rec.meta.min_render_scale = Math.min(st.rec.meta.min_render_scale ?? 1, scale);
+      q('#v3Label').dataset.scale = scale < 1 ? `Moving at ${Math.round(scale * 100)}% resolution to stay responsive.` : '';
+    }
     if (st.rec && c !== view()) view().getContext('2d').drawImage(c, 0, 0, view().width, view().height);
     if (st.rec?.gif && !st.rec.paused && now - (st.rec.lastGif || 0) >= 1000 / st.rec.fps) {
       st.rec.lastGif = now;

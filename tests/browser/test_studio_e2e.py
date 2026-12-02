@@ -641,6 +641,9 @@ def test_view3d_animation_and_recording(server, browser, tmp_path):
     img = tmp_path / "spots3d.tif"
     spot_volume(img)
     page = browser.new_page(viewport={"width": 1280, "height": 900}, accept_downloads=True)
+    throttle = float(os.environ.get("BIONUCLEI_CPU_THROTTLE", "0"))
+    if throttle > 1:  # reproduce slow CI machines locally
+        page.context.new_cdp_session(page).send("Emulation.setCPUThrottlingRate", {"rate": throttle})
     errors = []
     page.on("pageerror", lambda e: errors.append(str(e)))
     page.on("console", lambda m: m.type == "error" and errors.append(m.text))
