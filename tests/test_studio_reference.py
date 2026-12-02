@@ -312,3 +312,57 @@ def test_watershed_matches_skimage(tmp_path, rng):
     agree = (ours == ref).mean()
     assert agree > 0.999, f"agreement {agree:.5f}"
     assert set(np.unique(ours)) == {0, 1, 2, 3}
+
+
+# ---------- morphology ----------
+
+def _shapes():
+    """Label image with ellipses at several angles, a rectangle, a ring segment and a lobed blob."""
+    from skimage.draw import ellipse, rectangle
+
+    img = np.zeros((160, 220), np.int32)
+    k = 0
+    for cy, cx, ry, rx, rot in [(30, 30, 12, 20, 0.3), (30, 90, 18, 9, -0.9), (30, 160, 15, 15, 0), (100, 40, 8, 25, 1.2)]:
+        k += 1
+        rr, cc = ellipse(cy, cx, ry, rx, img.shape, rotation=rot)
+        img[rr, cc] = k
+    k += 1
+    rr, cc = rectangle((80, 100), (110, 140), shape=img.shape)
+    img[rr, cc] = k
+    yy, xx = np.mgrid[0:160, 0:220]
+    k += 1
+    lobed = ((yy - 120) ** 2 + (xx - 185) ** 2 < 20**2) & ~(((yy - 120) ** 2 + (xx - 205) ** 2) < 9**2)
+    img[lobed] = k
+    k += 1
+    img[(np.abs(yy - 140) < 6) & (np.abs(xx - 60) < 30) | (np.abs(xx - 60) < 6) & (np.abs(yy - 140) < 15)] = k  # a cross
+    return img, k
+
+
+def test_shape_measurements_match_skimage(tmp_path):
+    from skimage.measure import perimeter, regionprops
+
+    img, n = _shapes()
+    path = tmp_path / "labels.i32"
+    path.write_bytes(img.astype("<i4").tobytes())
+    rows = {r["object_id"]: r for r in json.loads(run("measure", str(path), "220", "160", str(n)))}
+    for p in regionprops(img):
+        r = rows[p.label]
+        assert r["area_px"] == p.area
+        assert r["centroid_y"] == pytest.approx(p.centroid[0], abs=1e-3) and r["centroid_x"] == pytest.approx(p.centroid[1], abs=1e-3)
+        assert r["perimeter_px"] == pytest.approx(perimeter(img == p.label, 4), abs=1e-3)
+        assert r["major_axis_length_px"] == pytest.approx(p.axis_major_length, rel=1e-4)
+        assert r["minor_axis_length_px"] == pytest.approx(p.axis_minor_length, rel=1e-4)
+        assert r["eccentricity"] == pytest.approx(p.eccentricity, abs=1e-4)
+        assert r["extent"] == pytest.approx(p.extent, abs=1e-4)
+        assert r["equivalent_diameter_px"] == pytest.approx(p.equivalent_diameter_area, abs=1e-3)
+        # Convex hull pixel counts can differ by a few pixels on the hull edge.
+        assert r["solidity"] == pytest.approx(p.solidity, abs=0.005), (p.label, r["solidity"], p.solidity)
+
+
+def test_distance_transform_matches_scipy(tmp_path, rng):
+    mask = (ndimage.gaussian_filter(rng.random((70, 90)), 3) > 0.5).astype(np.uint8)
+    path = tmp_path / "m.u8"
+    path.write_bytes(mask.tobytes())
+    run("edt", str(path), "90", "70")
+    ours = np.frombuffer((tmp_path / "m.u8.out").read_bytes(), dtype="<f8").reshape(mask.shape)
+    np.testing.assert_allclose(ours, ndimage.distance_transform_edt(mask), atol=1e-9)

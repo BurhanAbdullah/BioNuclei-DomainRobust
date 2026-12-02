@@ -350,3 +350,169 @@ def test_foci_3d_inspect_and_reassign(server, browser, tmp_path):
     assert not page.is_visible("#fociStale")
     assert not errors, errors
     page.close()
+
+
+def nuclei_with_spots(path: Path):
+    """SYNTHETIC 2 channels, 240 x 160. Seven round nuclei in channel 1, two pairs touching.
+    Channel 2 has 2 spots in every nucleus. Returns the nucleus centres and radii."""
+    rng = np.random.default_rng(11)
+    yy, xx = np.mgrid[0:160, 0:240]
+    nuc = np.full((160, 240), 100.0)
+    spots = np.full((160, 240), 110.0)
+    discs = [(40, 35, 16), (40, 100, 16), (40, 180, 20), (115, 45, 17), (115, 74, 17), (115, 160, 18), (115, 191, 13)]
+    for cy, cx, r in discs:
+        nuc[(yy - cy) ** 2 + (xx - cx) ** 2 <= r * r] = 1600
+        for dy, dx in [(-r * 0.4, -r * 0.3), (r * 0.3, r * 0.35)]:
+            spots += 900 * np.exp(-((yy - cy - dy) ** 2 + (xx - cx - dx) ** 2) / (2 * 1.3**2))
+    data = np.stack([rng.poisson(nuc), rng.poisson(spots)]).astype(np.uint16)[None, None]
+    tifffile.imwrite(path, data, imagej=True, resolution=(5, 5), metadata={"axes": "TZCYX", "unit": "um"})
+    return discs
+
+
+def test_morphology_workflow(server, browser, tmp_path):
+    img = tmp_path / "nuclei.tif"
+    discs = nuclei_with_spots(img)
+    page = browser.new_page(viewport={"width": 1280, "height": 900}, accept_downloads=True)
+    errors, external = [], []
+    page.on("pageerror", lambda e: errors.append(str(e)))
+    page.on("console", lambda m: m.type == "error" and errors.append(m.text))
+    page.on("request", lambda r: r.url.startswith(server) or r.url.startswith(("data:", "blob:")) or external.append(r.url))
+    page.goto(f"{server}/bionuclei-studio.html")
+    page.set_input_files("#studioFile", str(img))
+    page.wait_for_function("document.getElementById('channelList').children.length === 2")
+    page.wait_for_selector("#morphBody:not([hidden])")
+    assert page.input_value("#morphModel") == "classical"
+    assert page.is_disabled("#morphModel option[value=cellpose]")
+
+    # Without splitting the two touching pairs merge, with splitting all 7 are found.
+    page.uncheck("#morphSplit"); page.click("#morphRun")
+    page.wait_for_function("/^5 object/.test(document.getElementById('studioMsg').textContent)")
+    page.check("#morphSplit"); page.click("#morphRun")
+    page.wait_for_function("/^7 object/.test(document.getElementById('studioMsg').textContent)")
+    assert "not machine learning" in page.inner_text("#morphSummary")
+    rows = page.eval_on_selector_all("#morphTable tbody tr", "rs => rs.map(r => [...r.children].map(c => c.textContent))")
+    areas = sorted(int(r[1]) for r in rows)
+    expected = sorted(int(np.pi * r * r) for _, _, r in discs)
+    assert all(abs(a - e) / e < 0.12 for a, e in zip(areas, expected)), (areas, expected)
+
+    # The objects become the nuclei for foci counting: 2 spots per nucleus.
+    page.wait_for_function("document.getElementById('nucSource').value === 'morph'")
+    page.click("#fociRun")
+    page.wait_for_selector("#fociResults:not([hidden])")
+    counts = page.eval_on_selector_all("#nucTable tbody tr", "rs => rs.map(r => +r.children[2].textContent)")
+    assert counts == [2] * 7, counts
+
+    # Select an object from the table, split refuses a round object, delete removes it.
+    page.click("#morphTable tbody tr:nth-child(1)")
+    page.click("#morphSplitOne")
+    assert "Nothing to split" in page.inner_text("#studioMsg")
+    page.click("#morphDelete")
+    page.wait_for_function("document.querySelectorAll('#morphTable tbody tr').length === 6")
+    # Merge two objects by clicking on the image, then split them apart again.
+    page.click("#morphSelect")
+    canvas = page.locator("#studioCanvas"); box = canvas.bounding_box()
+    at = lambda cx, cy: {"x": (cx + 0.5) / 240 * box["width"], "y": (cy + 0.5) / 160 * box["height"]}  # noqa: E731
+    canvas.click(position=at(45, 115))
+    page.click("#morphMerge")
+    canvas.click(position=at(74, 115))
+    page.wait_for_function("document.querySelectorAll('#morphTable tbody tr').length === 5")
+    canvas.click(position=at(60, 115))
+    page.click("#morphSplitOne")
+    page.wait_for_function("document.querySelectorAll('#morphTable tbody tr').length === 6")
+    page.click("#morphSelect")
+    counts = page.eval_on_selector_all("#nucTable tbody tr", "rs => rs.map(r => +r.children[2].textContent)")
+    assert counts == [2] * 6, f"foci counts did not follow the edited objects: {counts}"
+
+    with page.expect_download() as d:
+        page.click("#morphCsv")
+    import csv as _csv
+    rows = list(_csv.DictReader(open(d.value.path())))
+    assert len(rows) == 6
+    assert {"area_um2", "perimeter_um", "circularity", "solidity", "aspect_ratio", "touching_neighbours", "nearest_neighbour_distance_um"} <= set(rows[0])
+    assert sum(1 for k in rows[0] if k.startswith("mean_")) == 2, "one mean intensity column per channel"
+    assert all(abs(float(r["area_um2"]) - int(r["area_px"]) * 0.04) < 1e-6 for r in rows), "0.2 µm pixels"
+
+    with page.expect_download() as d:
+        page.click("#morphMask")
+    lab = tifffile.imread(d.value.path())
+    assert lab.shape == (160, 240) and len(np.unique(lab)) - 1 == 6
+    with page.expect_download() as d:
+        page.click("#morphJson")
+    res = json.loads(Path(d.value.path()).read_text())
+    assert [e["action"] for e in res["manual_edits"]] == ["delete", "merge", "split"]
+    assert res["parameters"]["model"].startswith("none")
+
+    # Load the exported label image back in as a segmentation.
+    page.select_option("#morphModel", "file")
+    page.set_input_files("#morphFile", _save_labels(lab, tmp_path))
+    page.wait_for_function("/^6 object/.test(document.getElementById('studioMsg').textContent)")
+
+    assert not errors, errors
+    assert not external, f"requests left the page origin: {external}"
+    page.close()
+
+
+def _save_labels(lab, tmp_path):
+    p = tmp_path / "labels.tif"
+    tifffile.imwrite(p, lab)
+    return str(p)
+
+
+def test_trained_model_client_sends_one_plane_only_after_consent(server, browser, tmp_path):
+    """The BioNuclei server is simulated here so the client's behaviour can be checked
+    exactly. The real server is exercised by the live end-to-end workflow."""
+    img = tmp_path / "nuclei.tif"
+    nuclei_with_spots(img)
+    api = "https://bionuclei-community-analyzer.onrender.com"
+    calls = []
+    labels = np.zeros((160, 240), np.int32); labels[20:60, 20:60] = 1; labels[90:140, 140:200] = 2
+    mask_path = tmp_path / "mask.tif"; tifffile.imwrite(mask_path, labels)
+    polls = {"n": 0}
+
+    def handle(route):
+        req = route.request; path = req.url[len(api):]
+        calls.append((req.method, path.split("?")[0], len(req.post_data_buffer or b"")))
+        cors = {"Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "*", "Access-Control-Allow-Methods": "GET,POST,DELETE"}
+        if req.method == "OPTIONS":
+            return route.fulfill(status=204, headers=cors)
+        if path == "/health":
+            return route.fulfill(json={"status": "ok", "checkpoint_available": True, "max_upload_bytes": 26214400, "input_retention": "transient", "result_retention_hours": 1, "render_git_commit": "test"}, headers=cors)
+        if path == "/guest-session":
+            return route.fulfill(json={"guest_token": "t" * 43}, headers=cors)
+        if path == "/analyze":
+            assert req.headers.get("x-bionuclei-guest-token") == "t" * 43
+            return route.fulfill(json={"job_id": "job1", "status": "queued"}, headers=cors)
+        if path == "/jobs/job1" and req.method == "GET":
+            polls["n"] += 1
+            done = polls["n"] >= 2
+            return route.fulfill(json={"job_id": "job1", "status": "completed" if done else "running", "input_sha256": "abc", "result": {"n_instances": 2, "decoder": "seeded"}}, headers=cors)
+        if path == "/jobs/job1/files/segmentation_mask.tif":
+            return route.fulfill(body=mask_path.read_bytes(), headers={**cors, "Content-Type": "image/tiff"})
+        if path == "/jobs/job1/files/provenance.json":
+            return route.fulfill(json={"model": {"checkpoint": "/tmp/bionuclei-model/bionuclei.pt", "device": "cpu"}}, headers=cors)
+        if path == "/jobs/job1" and req.method == "DELETE":
+            return route.fulfill(json={"deleted": True}, headers=cors)
+        return route.fulfill(status=404, headers=cors)
+
+    page = browser.new_page(viewport={"width": 1280, "height": 900})
+    page.route(f"{api}/**", handle)
+    page.goto(f"{server}/bionuclei-studio.html")
+    page.set_input_files("#studioFile", str(img))
+    page.wait_for_function("document.getElementById('channelList').children.length === 2")
+    page.select_option("#morphModel", "bionuclei-unet")
+    page.wait_for_function("/model is loaded/.test(document.getElementById('morphServerStatus').textContent)")
+    assert [c[1] for c in calls] == ["/health"], "only the health check may run before consent"
+    page.click("#morphRun")
+    assert "Tick the box" in page.inner_text("#studioMsg")
+    assert [c[1] for c in calls] == ["/health"], "nothing may be uploaded without consent"
+    page.check("#morphConsent"); page.click("#morphRun")
+    page.wait_for_function("/^2 object/.test(document.getElementById('studioMsg').textContent)", timeout=30000)
+    posts = [c for c in calls if c[1] == "/analyze"]
+    assert len(posts) == 1 and posts[0][2] < 160 * 240 * 2 + 20000, f"upload was {posts[0][2]} bytes, more than one plane"
+    page.wait_for_timeout(300)
+    assert ("DELETE", "/jobs/job1", 0) in calls, "the job was not deleted"
+    assert not any("/progress" in c[1] for c in calls), "the Lab progress layer must not run on the studio page"
+    assert page.evaluate("window.fetch.toString().includes('[native code]')"), "window.fetch was replaced"
+    assert "trained BioNuclei model" in page.inner_text("#morphSummary")
+    assert not page.is_checked("#morphConsent"), "consent must be given again for the next run"
+    page.close()

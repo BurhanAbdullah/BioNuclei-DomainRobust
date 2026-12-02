@@ -58,6 +58,7 @@ export function mount(studio, root) {
           <div class="st-row">
             <label>Source <select id="nucSource">
               <option value="none">No nuclei, count over the whole image</option>
+              <option value="morph" disabled>Objects from the Morphology step</option>
               <option value="threshold">Simple threshold of a nuclear channel</option>
               <option value="file">Load a label or mask TIFF (for example from the Lab)</option>
             </select></label>
@@ -231,6 +232,20 @@ export function mount(studio, root) {
     if (st.result) recompute(); else studio.redraw();
   }
 
+  // Objects segmented in the Morphology step, kept in step when they are edited there.
+  function useMorphObjects() {
+    const o = studio.objects, s = studio.stack;
+    if (!o || o.width !== s.width || o.height !== s.height) { setNuclei(null, 0, null); q('#nucStatus').textContent = 'Segment objects in the Morphology step first.'; return; }
+    setNuclei(o.labels, o.count, `the Morphology step (${o.source})`);
+  }
+  studio.onObjects(o => {
+    const opt = q('#nucSource option[value=morph]');
+    opt.disabled = !o;
+    opt.textContent = o ? `Objects from the Morphology step (${o.count})` : 'Objects from the Morphology step';
+    if (q('#nucSource').value === 'morph') useMorphObjects();
+    else if (o && q('#nucSource').value === 'none' && !st.nuclei) { q('#nucSource').value = 'morph'; useMorphObjects(); }
+  });
+
   function makeThresholdMask() {
     const s = studio.stack, c = +q('#nucChannel').value, p = plane(c);
     const t = otsu(p), mask = new Uint8Array(p.length);
@@ -283,7 +298,7 @@ export function mount(studio, root) {
 
   function onCanvasClick(ev) {
     const mode = q('#fociClick').value;
-    if (mode === 'none' || !st.result || !studio.stack) return;
+    if (mode === 'none' || studio.clickOwner !== 'foci' || !st.result || !studio.stack) return;
     const { x, y } = studio.canvasToImage(ev), r = st.result, hit = nearestSpot(x, y);
     if (mode === 'inspect') { st.selected = hit >= 0 ? r.spots[hit] : null; showInspector(); studio.redraw(); return; }
     if (hit >= 0) removeSpot(hit);
@@ -313,7 +328,8 @@ export function mount(studio, root) {
   studio.overlay = ctx => {
     const s = studio.stack; if (!s) return;
     const lw = Math.max(1, s.width / 500);
-    if (st.showNuclei && st.nuclei) {
+    // Objects from the Morphology step are drawn by that step, in their own colours.
+    if (st.showNuclei && st.nuclei && q('#nucSource').value !== 'morph') {
       const { labels } = st.nuclei, w = s.width, h = s.height;
       const img = ctx.createImageData(w, h), d = img.data;
       for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
@@ -391,14 +407,16 @@ export function mount(studio, root) {
     q('#nucThresholdRow').hidden = q('#nucThresholdNote').hidden = v !== 'threshold';
     q('#nucFileRow').hidden = v !== 'file';
     if (v === 'none') setNuclei(null, 0, null);
+    if (v === 'morph') useMorphObjects();
     showChannelWarning();
   });
   q('#nucMake').addEventListener('click', makeThresholdMask);
   q('#nucFile').addEventListener('change', e => { const f = e.target.files[0]; if (f) loadMaskFile(f); e.target.value = ''; });
   q('#showSpots').addEventListener('change', e => { st.showSpots = e.target.checked; studio.redraw(); });
   q('#showNuclei').addEventListener('change', e => { st.showNuclei = e.target.checked; studio.redraw(); });
+  document.addEventListener('studio-click-owner', e => { if (e.detail !== 'foci' && q('#fociClick').value !== 'none') { q('#fociClick').value = 'none'; st.selected = null; showInspector(); studio.redraw(); } });
   q('#fociClick').addEventListener('change', e => {
-    studio.canvas().parentElement.classList.toggle('is-reviewing', e.target.value !== 'none');
+    studio.claimClick(e.target.value === 'none' ? null : 'foci');
     if (e.target.value !== 'inspect') { st.selected = null; showInspector(); studio.redraw(); }
   });
   q('#inspAssign').addEventListener('click', () => {
