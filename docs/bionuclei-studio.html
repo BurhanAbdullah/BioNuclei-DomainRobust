@@ -2,11 +2,13 @@
 <html lang="en">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; connect-src 'self' https://bionuclei-community-analyzer.onrender.com; img-src 'self' data: blob:; media-src 'self' blob:; font-src 'self'; style-src 'self' 'unsafe-inline'; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'">
+<meta name="referrer" content="strict-origin-when-cross-origin">
 <title>Image Studio | BioNuclei</title>
-<meta name="description" content="Inspect, preprocess and quantify fluorescence microscopy images in your browser. Channels, projections, background subtraction, cropping and foci counting with full provenance. Images stay on your device.">
+<meta name="description" content="Preprocess and quantify fluorescence microscopy images in your browser: channels, projections, background subtraction, foci and puncta counting, nuclear morphology, chromatin domains and 3-D volume rendering with recording, all with full provenance. Images stay on your device.">
 <link rel="icon" href="assets/logo-mark.svg" type="image/svg+xml">
 <link rel="preload" href="assets/fonts/inter-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="assets/site.css?v=6790813e91">
+<link rel="stylesheet" href="assets/site.css?v=2eca421bd2">
 <link rel="stylesheet" href="assets/workstation.css?v=a9b9efa535">
 <link rel="stylesheet" href="assets/studio.css?v=9090e12deb">
 </head>
@@ -224,9 +226,9 @@
 </div>
 
 <script src="assets/vendor/pako_inflate-1.0.11.min.js?v=2ca27e9a8d"></script>
-<script>window.__BIONUCLEI_PROGRESS_BOOTED = true; /* the studio has its own progress messages, so skip the Lab's progress layer */</script>
+<script src="assets/studio/boot.js?v=f1e6a9a0a7"></script>
 <script src="assets/bionuclei-config.js"></script>
 <script src="assets/vendor/UTIF-3.1.0.js?v=e3e76115f4"></script>
-<script type="module" src="assets/studio/app.js?v=972377b0b4"></script>
+<script type="module" src="assets/studio/app.js?v=25b8dd5a99"></script>
 </body>
 </html>

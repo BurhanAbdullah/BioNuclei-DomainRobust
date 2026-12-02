@@ -1,7 +1,7 @@
 // Image Studio page controller. Wires the interface to the tested engine
 // modules. All processing happens in this browser tab.
 
-import { readTiff } from './tiff.js?v=553c74d135';
+import { readTiff } from './tiff.js?v=5875baecf9';
 import { getPlane, planeStats, describe, StudioError, typeRange, SOFTWARE } from './stack.js?v=8ccf33ec96';
 import { crop, cropZT, splitChannel, mergeChannels, reinterpretPages, project, subtractBackground, backgroundPreview, BACKGROUND_METHODS, estimateSeconds } from './ops.js?v=5cea3f5113';
 import { renderComposite, histogram, autoRange, windowFromBC, bcFromWindow } from './display.js?v=62d025bec9';
@@ -15,7 +15,8 @@ export const studio = {
   get z() { return state.z; },
   get t() { return state.t; },
   get display() { return state.display; },
-  onChange(fn) { state.listeners.push(fn); },
+  // A module that loads after an image was opened learns about it straight away.
+  onChange(fn) { state.listeners.push(fn); if (state.current) fn(state.current); },
   redraw: () => draw(),
   overlay: null, // set by the foci module to draw on top of the image
   overlays: [], // further drawing functions, in order (the morphology module adds one)
@@ -267,7 +268,7 @@ function buildChannels() {
     card.className = 'st-ch';
     card.innerHTML = `
       <div class="st-ch-head">
-        <input type="checkbox" ${d.visible ? 'checked' : ''} aria-label="Show ${ch.name}">
+        <input type="checkbox" ${d.visible ? 'checked' : ''} aria-label="Show ${escapeHtml(ch.name)}">
         <b>${escapeHtml(ch.name)}</b>
         <input type="color" value="${d.color}" aria-label="Display colour for ${escapeHtml(ch.name)}">
         <button class="ws-btn ghost small" type="button">Auto</button>
@@ -334,7 +335,7 @@ function drawHistogram(canvas, plane, d, lo, hi) {
   ctx.fillRect(xOf(d.max), 0, W, H);
 }
 
-function escapeHtml(s) { return String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])); }
+function escapeHtml(s) { return String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
 
 function buildMeta() {
   const s = state.current, d = describe(s), src = s.source || {};
@@ -537,10 +538,10 @@ wire();
 setStep('open');
 document.documentElement.dataset.studio = SOFTWARE;
 // Morphology mounts first so that its objects can feed the foci panel.
-import('./morph-ui.js?v=6a766436ae').then(m => m.mount(studio, $('morphMount'))).catch(e => {
+import('./morph-ui.js?v=364ffa0ee0').then(m => m.mount(studio, $('morphMount'))).catch(e => {
   $('morphMount').innerHTML = '<p class="st-note">The morphology module could not be loaded. Reload the page to try again.</p>';
   console.error(e);
-}).finally(() => import('./foci-ui.js?v=da05712d67').then(m => m.mount(studio, $('fociMount'))).catch(e => {
+}).finally(() => import('./foci-ui.js?v=dd942a9376').then(m => m.mount(studio, $('fociMount'))).catch(e => {
   $('fociMount').innerHTML = '<p class="st-note">The foci module could not be loaded. Reload the page to try again.</p>';
   console.error(e);
 }));
