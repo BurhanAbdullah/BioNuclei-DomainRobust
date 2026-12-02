@@ -150,6 +150,51 @@ Speed (Node 22, one thread): 0.2 s for 100 nuclei at 512 × 512, 1.3 s for 1600 
 
 Limitations: 2-D, on one plane. Results depend on segmentation and on the domain rule and k. Accuracy on real chromatin images is not measured here.
 
+## 3-D view, animation and recording
+
+The 3-D step renders a Z-stack as a volume on the graphics card with WebGL 2. It is a ray caster written for Image Studio, with no extra library, so it loads with the page and works offline once the page is cached. A 2-D image cannot be shown in 3-D, and the page says so.
+
+### Rendering
+
+| Mode | What it shows |
+|---|---|
+| Maximum intensity projection (ray cast) | The brightest voxel along each viewing ray through the volume, per channel. Recomputed from the voxels for every viewpoint, so it is a genuine 3-D rendering, not a rotated 2-D projection. Depth order is not shown. |
+| Volume rendering (emission and absorption) | Front-to-back compositing where each voxel emits its channel colour and absorbs in proportion to brightness and channel opacity. Shows depth and occlusion. Opacity is corrected for the sample spacing, so quality settings change smoothness, not brightness. |
+| Isosurface | The first point where a channel reaches the chosen level, shaded by the local gradient. |
+
+Each channel has visibility, colour, intensity and opacity. The display range comes from the channel cards. Perspective or orthographic projection, four quality levels (128 to 1024 samples per ray), background colour, axes and a scale bar. The scale bar is drawn only in orthographic projection, where size does not change with depth. The box is drawn in physical proportions from the calibration. When a file has no Z step, voxels are drawn as cubes and the page says so.
+
+Drag to rotate, shift-drag or right-drag to pan, scroll to zoom. Arrow keys rotate and + and - zoom. Presets show the XY, XZ and YZ views. Crop sliders cut the volume along X, Y and Z. A time slider shows other time points.
+
+**Orthogonal slices.** XY, XZ and YZ slices at chosen positions, drawn from the original data at full resolution with true physical proportions.
+
+**Data and memory.** The graphics card receives 8-bit copies of the visible channels, mapped through each channel's display range. The original voxel data are never changed. Up to 4 channels and 64 Mi voxels per channel are uploaded. Larger volumes are downsampled by an integer factor per axis, coarsening the finest axis first and taking the maximum of each block so small bright structures survive. The page states the factors. If the graphics card runs out of memory or resets, the page says so and asks for a crop.
+
+**Correctness.** In the browser test, a random 64 × 48 × 20 volume rendered as an orthographic maximum projection equals the CPU maximum projection on every pixel, viewed both down Z and from the side along X.
+
+### Animation
+
+- Rotation about Y (turntable), X (tumble) or Z (spin in the image plane) at a chosen speed.
+- Z sweep: a slab of chosen thickness moves through the stack.
+- Time series playback when the file has time points.
+- Keyframes: each stores the camera, crop and every channel's visibility, intensity and opacity. Playing moves smoothly between them, so zooms, turns, crops and channel fades combine. A channel switched off between keyframes fades out through its opacity.
+
+### Recording
+
+| Output | Notes |
+|---|---|
+| Video | The formats this browser can record, offered from MP4 (H.264), WebM (VP9), WebM (VP8). Chrome and Edge record all of them. Firefox records WebM. Safari records MP4. Pause and resume work. |
+| GIF | Up to 480 px wide, 15 frames per second, 256 colours, at most 600 frames. For short previews. |
+| Screenshot | PNG at 1x, 2x or 4x the view size, with axes and scale bar. |
+
+Recording captures the view with its axes and scale bar at the size shown or at 1280 × 720 or 1920 × 1080. By default it stops when an animation ends. Every recording has a JSON file with the image and its checksum, voxel size, downsampling, render mode and the note that it is ray cast from the voxels, projection, camera, crop, each channel's colour, display range, intensity and opacity, the animations that ran during the recording with their start times, keyframes, format, frame rate, size, duration and file size. The camera, crop and keyframes can also be saved and loaded on their own.
+
+Checks: recorded MP4 and WebM files decode with ffprobe as H.264 and VP9 at 1280 × 720. GIFs written by the encoder decode to exactly the same pixels in Pillow, including frames that fill the compression dictionary.
+
+**Speed.** On a computer without a graphics card (software rendering in the test machine), a 96 × 80 × 9 volume takes 0.6 to 0.8 s per frame at 925 px wide, so recordings there have few frames. A graphics card is many times faster.
+
+Limitations: no surface meshes for export, no 3-D measurement of distances by clicking, and volumes above 64 Mi voxels per channel are shown downsampled.
+
 ## Foci and puncta
 
 Detection runs in 2-D on the plane shown in the viewer, or in 3-D across the whole Z-stack (Laplacian of Gaussian only).

@@ -60,7 +60,7 @@ async function busy(label, work) {
 
 function setStep(step) {
   document.querySelectorAll('#studioSteps li').forEach(li => {
-    const order = ['open', 'inspect', 'process', 'morph', 'foci', 'chromatin', 'export'];
+    const order = ['open', 'inspect', 'process', 'morph', 'foci', 'chromatin', 'view3d', 'export'];
     li.classList.toggle('is-active', li.dataset.step === step);
     li.classList.toggle('is-done', order.indexOf(li.dataset.step) < order.indexOf(step));
   });
@@ -546,5 +546,9 @@ import('./morph-ui.js?v=6a766436ae').then(m => m.mount(studio, $('morphMount')))
 }));
 import('./chromatin-ui.js?v=eb98703fab').then(m => m.mount(studio, $('chromatinMount'))).catch(e => {
   $('chromatinMount').innerHTML = '<p class="st-note">The chromatin module could not be loaded. Reload the page to try again.</p>';
+  console.error(e);
+});
+import('./view3d-ui.js?v=fea73d1b75').then(m => m.mount(studio, $('view3dMount'))).catch(e => {
+  $('view3dMount').innerHTML = '<p class="st-note">The 3-D module could not be loaded. Reload the page to try again.</p>';
   console.error(e);
 });
