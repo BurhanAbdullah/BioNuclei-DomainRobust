@@ -184,3 +184,12 @@ test('scale bar picks 1, 2 or 5 x 10^k µm near a fifth of the width', () => {
     assert.ok(bar.px > w * 0.08 && bar.px < w * 0.35, `${bar.px} px of ${w}`);
   }
 });
+
+test('OME channel names decode XML escapes and accept either quote style', async () => {
+  const { parseOme, decodeXml } = await import('../../docs/assets/studio/tiff.js');
+  assert.equal(decodeXml('H3K9me3 &amp; DAPI &lt;5&gt; &quot;a&quot; &apos;b&apos; &#65;&#x42;'), 'H3K9me3 & DAPI <5> "a" \'b\' AB');
+  const xml = `<OME><Image><Pixels DimensionOrder="XYCZT" SizeX="4" SizeY="3" SizeC="2" SizeZ="1" SizeT="1" PhysicalSizeX='0.25'>
+    <Channel ID="c0" Name="H3K9me3 &amp; DAPI"/><Channel ID='c1' Name='say "hi" &gt; there'/></Pixels></Image></OME>`;
+  const ome = parseOme(xml);
+  assert.deepEqual(ome.channelNames, ['H3K9me3 & DAPI', 'say "hi" > there']);
+});

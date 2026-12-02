@@ -48,8 +48,23 @@ def browser():
             b = p.chromium.launch(executable_path=_browser_path()) if _browser_path() else p.chromium.launch()
         except Exception as exc:  # pragma: no cover - depends on the machine
             pytest.skip(f"No usable Chromium: {exc}")
-        yield b
+        yield _CspBypass(b)
         b.close()
+
+
+class _CspBypass:
+    """Functional tests use Playwright's wait_for_function, which evaluates strings in the
+    page. The studio's Content Security Policy rightly forbids that, so these pages bypass
+    the policy. test_studio_security.py runs the workflow with the policy enforced."""
+
+    def __init__(self, browser):
+        self.raw = browser
+
+    def new_page(self, **kw):
+        return self.raw.new_page(bypass_csp=True, **kw)
+
+    def __getattr__(self, name):
+        return getattr(self.raw, name)
 
 
 def synthetic_image(path: Path):
@@ -746,4 +761,32 @@ def test_view3d_explains_2d_images(server, browser, tmp_path):
     page.wait_for_selector("#v3Need:not([hidden])")
     assert "needs a Z-stack" in page.inner_text("#v3Need")
     assert page.is_hidden("#v3Body")
+    page.close()
+
+
+def test_modules_that_load_late_see_the_open_image(server, browser, tmp_path):
+    """Hold back the module scripts, open an image, then let them load. Every panel must
+    show the image rather than asking for one (a slow connection does exactly this)."""
+    img = tmp_path / "late.tif"
+    spot_volume(img)
+    page = browser.new_page(viewport={"width": 1280, "height": 900})
+    held, released = [], {"now": False}
+    page.route("**/assets/studio/*-ui.js*", lambda route: route.continue_() if released["now"] else held.append(route))
+    page.goto(f"{server}/bionuclei-studio.html")
+    page.set_input_files("#studioFile", str(img))
+    page.wait_for_function("document.getElementById('channelList').children.length === 2")
+    # The foci module loads after the morphology module, so 3 requests are held at this point.
+    for _ in range(50):
+        if len(held) >= 3:
+            break
+        page.wait_for_timeout(100)
+    assert len(held) >= 3, f"{len(held)} module requests held"
+    released["now"] = True
+    for route in held:
+        route.continue_()
+    page.wait_for_selector("#v3Body:not([hidden])", timeout=15000)
+    page.wait_for_selector("#morphBody:not([hidden])", timeout=15000)
+    page.wait_for_selector("#fociBody:not([hidden])", timeout=15000)
+    page.wait_for_selector("#chEmpty", state="attached")
+    assert "Segment nuclei" in page.inner_text("#chEmpty")
     page.close()

@@ -2,10 +2,10 @@
 // the trained BioNuclei model (opt-in upload) or a loaded label image, measure
 // their shape, correct them by hand and export the results.
 
-import { MODELS, checkServer, runServerModel } from './models.js?v=3dece0b478';
+import { MODELS, checkServer, runServerModel } from './models.js?v=57048603a2';
 import { segmentClassical, segment3d, measureObjects, measureObjects3d, deleteObject, mergeObjects, splitObject, relabel, SHAPE_DEFINITIONS } from './morphology.js?v=aa11fefef4';
 import { label } from './labels.js?v=069e3be880';
-import { readTiff } from './tiff.js?v=553c74d135';
+import { readTiff } from './tiff.js?v=5875baecf9';
 import { getPlane, makeStack, SOFTWARE, StudioError } from './stack.js?v=8ccf33ec96';
 import { toCsv, writeTiff } from './export.js?v=6f4770cdca';
 
