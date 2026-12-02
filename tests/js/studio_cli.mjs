@@ -13,6 +13,8 @@ import { gaussianLaplace, gaussianFilter } from '../../docs/assets/studio/foci.j
 import { label, otsu, watershed } from '../../docs/assets/studio/labels.js';
 import { log3d } from '../../docs/assets/studio/foci3d.js';
 import { measureObjects, distanceTransform } from '../../docs/assets/studio/morphology.js';
+import { glcmFeatures } from '../../docs/assets/studio/chromatin.js';
+import { welchT, mannWhitney, hedgesG, incompleteBeta } from '../../docs/assets/studio/stats.js';
 
 const [cmd, ...args] = process.argv.slice(2);
 const UTIF = loadUTIF();
@@ -78,4 +80,13 @@ else if (cmd === 'measure') {
   // node studio_cli.mjs edt <mask.u8> <w> <h>  -> <mask.u8>.out as float64
   const [path, w, h] = args;
   writeFileSync(path + '.out', Buffer.from(distanceTransform(new Uint8Array(readFileSync(path)), +w, +h).buffer));
+}
+else if (cmd === 'glcm') {
+  // node studio_cli.mjs glcm <levels.u8> <w> <h> <levels>  -> JSON of GLCM properties over the whole image
+  const [path, w, h, levels] = args; const q = new Uint8Array(readFileSync(path));
+  console.log(JSON.stringify(glcmFeatures(q, new Uint8Array(q.length).fill(1), +w, +h, +levels)));
+} else if (cmd === 'stats') {
+  // node studio_cli.mjs stats '<json {a:[...], b:[...]}>'  -> JSON of test results
+  const { a, b } = JSON.parse(args[0]);
+  console.log(JSON.stringify({ welch: welchT(a, b), mw: mannWhitney(a, b), g: hedgesG(a, b), ibeta: incompleteBeta(2.5, 3.5, 0.4) }));
 }

@@ -95,6 +95,61 @@ Objects CSV with every measurement, the label image as a 16-bit TIFF with calibr
 
 These checks use synthetic images. Accuracy on real tissue or cell images is not measured here.
 
+## Chromatin and DNA domains
+
+The Chromatin step measures how a marker is organised inside each nucleus segmented in the Morphology step. The marker is whatever you stained for: DAPI or Hoechst for DNA, or an antibody such as H3K9me3, HP1, H3K27me3 or H3K4me3. You name it, and the name is kept with the results.
+
+**What a domain means.** A domain is a region where the chosen marker's signal is concentrated. Bright DAPI or H3K9me3 domains are often read as heterochromatin, but intensity alone does not establish that. The interpretation depends on the marker, controls and the experiment, and stays with the researcher. The page says so next to the results.
+
+### Domain rules
+
+| Rule | Definition | When to use it |
+|---|---|---|
+| Per-nucleus z-score | Pixel above the nucleus mean by more than k standard deviations of that nucleus, after light smoothing | Default. Comparable between nuclei with different total brightness. |
+| Per-nucleus Otsu | Otsu threshold inside every nucleus | Always splits a nucleus into bright and dim classes, even at low contrast. Read the concentration index before interpreting the domains. |
+| Local contrast | Pixel above its local mean (Gaussian window) by more than k local standard deviations | Small bright domains on a gradient inside the nucleus. On a test nucleus with a gradient of 2400 across it, the z-score rule finds 3 of 5 domains and the local rule all 5. |
+
+Optional watershed splitting separates touching domains. The background, the median of pixels outside all nuclei, is subtracted first by default, so that ratios do not depend on a camera offset. A test checks that adding a constant to the image leaves the concentration index unchanged.
+
+### Measurements per nucleus
+
+| Column | Definition |
+|---|---|
+| `domain_count`, `domain_density_per_um2` | Connected domains (8-connected) after the minimum area filter, and per µm² of nucleus |
+| `domain_area_mean_px`, `domain_area_median_px`, `domain_area_total_px` | Domain size distribution |
+| `domain_area_fraction` | Domain pixels divided by nucleus pixels |
+| `signal_fraction_in_domains` | Background-corrected signal in domains divided by that in the nucleus |
+| `concentration_index` | Mean background-corrected intensity in domains divided by the mean in the nucleus. Equivalently, signal fraction divided by area fraction. 1 means the domains are no brighter than the nucleus on average. Larger means the signal is concentrated in them. It depends on the domain rule and k, so compare it only between images analysed with the same settings. |
+| `mean_intensity`, `integrated_intensity`, `max_intensity`, `sd_intensity`, `cv`, `skewness`, `excess_kurtosis`, `p10`, `p50`, `p90` | Intensity distribution in the nucleus, background corrected |
+| `glcm_contrast`, `_dissimilarity`, `_homogeneity`, `_energy`, `_correlation`, `_entropy` | Haralick texture at distance 1, averaged over 4 directions, 32 grey levels between the nucleus 1st and 99th percentile. Equal to scikit-image `graycoprops`. |
+| `radial_shell_1` to `_5_signal_fraction` | Signal in 5 shells from the edge (shell 1) to the centre, by distance from the edge |
+| `peripheral_enrichment` | Signal fraction in the outer shell divided by its area fraction. Above 1 means enrichment at the periphery. |
+| `domain_radial_position_mean` | Domain centroid distance from the nucleus centroid divided by the radius of a circle of equal area. 0 is the centre. |
+| `domain_nn_distance_mean_px`, `clark_evans_ratio` | Spacing of domain centroids. The Clark-Evans ratio is the mean nearest-neighbour distance divided by 0.5 / sqrt(n / A). Below 1 suggests clustering, about 1 random, above 1 regular spacing. Needs 3 or more domains. Edge effects push it up in small nuclei. |
+| `dna_mean_intensity`, `marker_to_dna_ratio` | When a DNA channel is chosen, the marker mean divided by the DNA mean in the same nucleus |
+
+The domains CSV has one row per domain with area, intensity, variance and radial position.
+
+### Comparing groups
+
+Analyse each image, then add it with its condition (for example Control or Treated) and its biological replicate (a separate culture, animal or patient). The comparison table and plot show every condition, and the test between two conditions uses one mean per biological replicate:
+
+- Replicate level: Welch's t-test on the replicate means and Hedges' g. Needs at least 2 replicates per condition, otherwise the page shows the numbers as descriptive only.
+- Nucleus level: a Mann-Whitney U test over all nuclei, labelled descriptive only, because nuclei from the same replicate are not independent and its p-value overstates the evidence.
+- No correction for multiple measurements is applied, and the page says so.
+
+The plot shows nuclei as grey points, replicate means as large coloured points and the nucleus median as a line. The comparison can be saved as JSON and loaded later to add more images, and exported as one CSV with condition and replicate columns, or as a summary CSV with the test results. The page warns when an image is added with different settings from the first one.
+
+The t-test, Mann-Whitney test, incomplete beta function and Hedges' g equal scipy in the reference tests.
+
+### Checks and speed
+
+Synthetic nuclei with known structure: five domains are counted with the right area and concentration index, a peripheral ring gives peripheral enrichment above 1.5 and a central domain below 0.9, clustered domains give a Clark-Evans ratio about a third of spread-out ones, and a granular nucleus has a much higher coefficient of variation than a smooth one. In the browser, four images in two conditions with two replicates each give 3 and 7 domains per nucleus as built, and the replicate-level test appears.
+
+Speed (Node 22, one thread): 0.2 s for 100 nuclei at 512 × 512, 1.3 s for 1600 nuclei at 2048 × 2048 with the z-score rule, 4.5 s with the local rule.
+
+Limitations: 2-D, on one plane. Results depend on segmentation and on the domain rule and k. Accuracy on real chromatin images is not measured here.
+
 ## Foci and puncta
 
 Detection runs in 2-D on the plane shown in the viewer, or in 3-D across the whole Z-stack (Laplacian of Gaussian only).

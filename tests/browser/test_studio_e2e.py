@@ -516,3 +516,87 @@ def test_trained_model_client_sends_one_plane_only_after_consent(server, browser
     assert "trained BioNuclei model" in page.inner_text("#morphSummary")
     assert not page.is_checked("#morphConsent"), "consent must be given again for the next run"
     page.close()
+
+
+def chromatin_image(path: Path, n_domains: int, seed: int):
+    """SYNTHETIC 2 channels, 260 x 120: DAPI-like nuclei in channel 1 and a marker with
+    n_domains bright domains per nucleus in channel 2. 4 nuclei."""
+    rng = np.random.default_rng(seed)
+    yy, xx = np.mgrid[0:120, 0:260]
+    dna = np.full((120, 260), 100.0); mark = np.full((120, 260), 120.0)
+    for cx in (40, 100, 160, 220):
+        inside = (yy - 60) ** 2 + (xx - cx) ** 2 <= 24**2
+        dna[inside] = 1500; mark[inside] = 600
+        for k in range(n_domains):
+            a = 2 * np.pi * k / n_domains + rng.uniform(0, 0.3); r = 13 + rng.uniform(-2, 2)
+            mark[(yy - 60 - r * np.sin(a)) ** 2 + (xx - cx - r * np.cos(a)) ** 2 <= 3.2**2] += 1400
+    data = np.stack([rng.poisson(dna), rng.poisson(mark)]).astype(np.uint16)[None, None]
+    tifffile.imwrite(path, data, imagej=True, resolution=(5, 5), metadata={"axes": "TZCYX", "unit": "um", "Labels": ["DAPI", "H3K9me3"]})
+
+
+def test_chromatin_and_group_comparison(server, browser, tmp_path):
+    page = browser.new_page(viewport={"width": 1280, "height": 900}, accept_downloads=True)
+    errors = []
+    page.on("pageerror", lambda e: errors.append(str(e)))
+    page.on("console", lambda m: m.type == "error" and errors.append(m.text))
+    page.goto(f"{server}/bionuclei-studio.html")
+    plan = [("Control", "1", 3, 1), ("Control", "2", 3, 2), ("Treated", "1", 7, 3), ("Treated", "2", 7, 4)]
+    for cond, rep, nd, seed in plan:
+        img = tmp_path / f"{cond}_{rep}.tif"
+        chromatin_image(img, nd, seed)
+        page.set_input_files("#studioFile", str(img))
+        page.wait_for_function(f"/{img.name}/.test(document.getElementById('studioMsg').textContent)")
+        if cond == "Control" and rep == "1":
+            try:
+                page.wait_for_selector("#chEmpty", state="visible", timeout=5000)  # the module loads after the page
+            except Exception:
+                state = page.evaluate("({e: document.getElementById('chEmpty')?.hidden, b: document.getElementById('chBody')?.hidden, work: document.getElementById('studioWork')?.hidden, card: getComputedStyle(document.getElementById('chromatinCard')).display, objs: !!window.BioNucleiStudio.objects, stack: !!window.BioNucleiStudio.stack})")
+                raise AssertionError(f"chromatin must ask for nuclei first: {state}")
+        page.click("#morphRun")
+        page.wait_for_function("/^4 object/.test(document.getElementById('studioMsg').textContent)")
+        page.wait_for_selector("#chBody:not([hidden])")
+        page.select_option("#chChannel", "1"); page.fill("#chMarker", "H3K9me3")
+        page.click("#chRun")
+        page.wait_for_function("/^Analysed 4 nuclei/.test(document.getElementById('studioMsg').textContent)")
+        counts = page.evaluate("document.getElementById('chSummary').textContent")
+        assert f"Domains per nucleus{nd} (IQR {nd} to {nd})" in counts, counts
+        page.fill("#cmpCond", cond); page.fill("#cmpRep", rep); page.click("#cmpAdd")
+    assert page.eval_on_selector_all("#cmpSets tbody tr", "r => r.length") == 4
+    page.select_option("#cmpMetric", "domain_count")
+    assert (page.input_value("#cmpA"), page.input_value("#cmpB")) == ("Control", "Treated"), "two groups should be preselected"
+    assert "0.0" not in page.inner_text("#cmpPlot")
+    tests = page.inner_text("#cmpTests")
+    assert "Replicate level (2 vs 2 biological replicates)" in tests, tests
+    assert "descriptive only" in tests
+    assert page.locator("#cmpPlot svg").count() == 1
+
+    with page.expect_download() as d:
+        page.click("#cmpSave")
+    saved = Path(d.value.path()); data = json.loads(saved.read_text())
+    assert data["kind"] == "chromatin_comparison" and len(data["sets"]) == 4
+    with page.expect_download() as d:
+        page.click("#cmpCsv")
+    import csv as _csv
+    rows = list(_csv.DictReader(open(d.value.path())))
+    assert len(rows) == 16 and {"condition", "biological_replicate", "concentration_index", "glcm_contrast", "peripheral_enrichment", "marker_to_dna_ratio"} <= set(rows[0])
+    with page.expect_download() as d:
+        page.click("#cmpSummaryCsv")
+    summary = Path(d.value.path()).read_text()
+    assert "welch_p_replicates" in summary
+
+    # Remove a Treated replicate: the test between conditions is withheld.
+    page.click("#cmpSets tbody tr:nth-child(4) [data-rm]")
+    assert "needs at least 2 biological replicates" in page.inner_text("#cmpTests")
+    # Reload the saved comparison in a fresh page.
+    page2 = browser.new_page(viewport={"width": 1280, "height": 900})
+    page2.goto(f"{server}/bionuclei-studio.html")
+    page2.set_input_files("#cmpLoad", str(saved))
+    page2.wait_for_function("document.querySelectorAll('#cmpSets tbody tr').length === 4")
+    assert "Replicate level" in page2.inner_text("#cmpTests")
+    page2.close()
+
+    with page.expect_download() as d:
+        page.click("#chNucCsv")
+    assert len(Path(d.value.path()).read_text().strip().splitlines()) == 5
+    assert not errors, errors
+    page.close()
