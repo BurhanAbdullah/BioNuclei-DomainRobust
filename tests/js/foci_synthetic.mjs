@@ -48,6 +48,12 @@ export const SCENARIOS = [
   { name: 'Mixed spot sizes, sigma 0.8 to 2.0 px (synthetic)', image: { n: 80, sigmaRange: [0.8, 2.0], amp: 400 }, detect: { method: 'log', diameter: 3.4, sensitivity: 5 } },
   { name: 'DoG on well separated spots (synthetic)', image: { n: 80, amp: 400 }, detect: { method: 'dog', diameter: 3.4, sensitivity: 5 } },
   { name: 'Threshold method, large separated puncta (synthetic)', image: { n: 40, sigma: 2.5, amp: 600, minSep: 16 }, detect: { method: 'threshold', diameter: 6, sensitivity: 8 } },
+  { name: 'Threshold without watershed, touching puncta 6 px apart (synthetic)', image: { n: 30, sigma: 2.2, amp: 600, minSep: 22, pairs: 20, pairDist: 6 }, detect: { method: 'threshold', diameter: 5, sensitivity: 8 } },
+  { name: 'Threshold with watershed, touching puncta 6 px apart (synthetic)', image: { n: 30, sigma: 2.2, amp: 600, minSep: 22, pairs: 20, pairDist: 6 }, detect: { method: 'threshold', diameter: 5, sensitivity: 8, split: true } },
+  { name: 'Adaptive threshold on a steep gradient (synthetic)', image: { n: 40, sigma: 2.5, amp: 400, bg: 200, ramp: 4000, minSep: 16 }, detect: { method: 'adaptive', diameter: 6, sensitivity: 6, split: true } },
+  { name: 'Global threshold on the same steep gradient (synthetic)', image: { n: 40, sigma: 2.5, amp: 400, bg: 200, ramp: 4000, minSep: 16 }, detect: { method: 'threshold', diameter: 6, sensitivity: 6, split: true } },
+  { name: 'Blob detection, spot sigma 0.8 to 3.0 px (synthetic)', image: { n: 60, sigmaRange: [0.8, 3.0], amp: 500, minSep: 14 }, detect: { method: 'blob', diameter: 3.4, minDiameter: 2, maxDiameter: 8.5, sensitivity: 5 } },
+  { name: 'Single-scale LoG on the same mixed sizes (synthetic)', image: { n: 60, sigmaRange: [0.8, 3.0], amp: 500, minSep: 14 }, detect: { method: 'log', diameter: 3.4, sensitivity: 5 } },
 ];
 
 // Peak amplitude divided by the noise standard deviation at the mean background.

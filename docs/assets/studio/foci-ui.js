@@ -1,14 +1,15 @@
 // Foci and puncta panel for Image Studio. Detection, nucleus assignment,
 // manual review and export. Everything runs in this browser tab.
 
-import { FOCI_METHODS, detect, measureSpot, assign, perNucleus, summarize } from './foci.js?v=f135fb1d27';
-import { label, otsu, cleanMask } from './labels.js?v=7b2de461f9';
+import { detect3d, measureSpot3d } from './foci3d.js?v=27dc3accf0';
+import { FOCI_METHODS, detect, measureSpot, assign, perNucleus, summarize } from './foci.js?v=6ae7f13640';
+import { label, otsu, cleanMask } from './labels.js?v=069e3be880';
 import { readTiff } from './tiff.js?v=553c74d135';
 import { getPlane, SOFTWARE, StudioError } from './stack.js?v=8ccf33ec96';
 import { toCsv } from './export.js?v=6f4770cdca';
 
-const SPOT_COLUMNS = ['id', 'source', 'x', 'y', 'x_um', 'y_um', 'peak_x', 'peak_y', 'nucleus_id', 'area_px', 'area_um2', 'equivalent_diameter_px', 'equivalent_diameter_um', 'mean_intensity', 'max_intensity', 'integrated_intensity', 'integrated_intensity_bg_corrected', 'local_background', 'signal_to_noise', 'eccentricity', 'response'];
-const NUCLEUS_COLUMNS = ['nucleus_id', 'centroid_x', 'centroid_y', 'nucleus_area_px', 'nucleus_area_um2', 'spot_count', 'spots_per_100_px2', 'spots_per_um2', 'mean_spot_intensity', 'total_spot_integrated_intensity_bg_corrected'];
+const SPOT_COLUMNS = ['id', 'source', 'x', 'y', 'z', 'x_um', 'y_um', 'z_um', 'peak_x', 'peak_y', 'peak_z', 'nucleus_id', 'assignment', 'radial_position', 'volume_voxels', 'volume_um3', 'scale_diameter_px', 'area_px', 'area_um2', 'equivalent_diameter_px', 'equivalent_diameter_um', 'mean_intensity', 'max_intensity', 'integrated_intensity', 'integrated_intensity_bg_corrected', 'local_background', 'signal_to_noise', 'eccentricity', 'response'];
+const NUCLEUS_COLUMNS = ['nucleus_id', 'centroid_x', 'centroid_y', 'nucleus_area_px', 'nucleus_area_um2', 'spot_count', 'spots_per_100_px2', 'spots_per_um2', 'mean_spot_intensity', 'total_spot_integrated_intensity_bg_corrected', 'mean_spot_radial_position'];
 
 const html = String.raw;
 
@@ -17,7 +18,7 @@ export function mount(studio, root) {
   const q = sel => root.querySelector(sel);
 
   root.innerHTML = html`
-    <p class="ws-muted">Finds bright spots such as DNA damage foci, smFISH spots or endocytic puncta on the plane shown in the viewer. Detection runs in 2-D on one plane at a time. For a Z stack, make a maximum projection first or pick the plane you want. 3-D spot detection is not available yet.</p>
+    <p class="ws-muted">Finds bright spots such as DNA damage foci, smFISH spots or endocytic puncta. Detection runs in 2-D on the plane shown in the viewer, or in 3-D across the whole Z-stack with the Laplacian of Gaussian method.</p>
     <div id="fociEmpty" class="st-note">Open an image first.</div>
     <div id="fociBody" hidden>
       <div class="st-ops">
@@ -33,6 +34,17 @@ export function mount(studio, root) {
             <label title="Typical spot diameter in pixels. Sets the filter scale.">Spot diameter (px) <input id="fociDiam" type="number" min="1" max="40" step="0.5" value="3.5"></label>
             <label title="Threshold in robust noise units of the filter response. Lower finds more and dimmer spots.">Sensitivity <input id="fociSens" type="number" min="1" max="30" step="0.5" value="5"></label>
             <label title="Two spots closer than this are counted once. Empty means half the diameter.">Min distance (px) <input id="fociDist" type="number" min="1" max="40" step="1" placeholder="auto"></label>
+          </div>
+          <div class="st-row" id="fociSplitRow" hidden>
+            <label><input type="checkbox" id="fociSplit"> Split touching objects (watershed)</label>
+          </div>
+          <div class="st-row" id="fociBlobRow" hidden>
+            <label>Smallest diameter (px) <input id="fociDmin" type="number" min="1" max="40" step="0.5" value="2"></label>
+            <label>Largest diameter (px) <input id="fociDmax" type="number" min="1" max="80" step="0.5" value="8"></label>
+          </div>
+          <div class="st-row" id="foci3dRow" hidden>
+            <label><input type="checkbox" id="foci3d"> Detect in 3-D across all Z planes</label>
+            <label>Spot depth (Z planes) <input id="fociDz" type="number" min="1" max="40" step="0.5" value="3"></label>
           </div>
           <div class="st-row">
             <label>Min area (px) <input id="fociMinA" type="number" min="1" step="1" value="1"></label>
@@ -69,8 +81,21 @@ export function mount(studio, root) {
 
       <div id="fociResults" hidden>
         <div class="st-row">
-          <button class="ws-btn ghost small" type="button" id="fociEdit" aria-pressed="false">Review spots by clicking</button>
-          <span class="ws-muted" id="fociEditHelp">Turn on review, then click empty image to add a spot or click a spot to remove it. Every change is listed in the results file.</span>
+          <label>Clicking the image <select id="fociClick">
+            <option value="none">does nothing</option>
+            <option value="inspect">inspects a spot</option>
+            <option value="edit">adds or removes a spot</option>
+          </select></label>
+          <span class="ws-muted">Every add, remove and reassignment is listed in the results file.</span>
+        </div>
+        <div class="st-op" id="spotInspector" hidden>
+          <h3 id="inspTitle">Spot</h3>
+          <dl class="st-meta" id="inspList"></dl>
+          <div class="st-row">
+            <label>Nucleus <input id="inspNucleus" type="number" min="0" step="1" title="0 means outside any nucleus"></label>
+            <button class="ws-btn ghost small" type="button" id="inspAssign">Assign to this nucleus</button>
+            <button class="ws-btn ghost small" type="button" id="inspRemove">Remove spot</button>
+          </div>
         </div>
         <p class="st-note" id="fociStale" hidden>The image or plane changed after detection. Run detection again before exporting.</p>
         <h3>Summary</h3>
@@ -128,6 +153,7 @@ export function mount(studio, root) {
     r.spots.forEach((s, i) => { s.id = i + 1; });
     const c = cal();
     for (const s of r.spots) {
+      if (r.is3d) continue; // 3-D measurements carry their own calibrated coordinates
       s.x_um = c?.x ? +(s.x * c.x).toFixed(4) : null;
       s.y_um = c?.x ? +(s.y * (c.y || c.x)).toFixed(4) : null;
     }
@@ -153,7 +179,9 @@ export function mount(studio, root) {
       ['Spot area px, median', s.spot_area_px ? fmt(s.spot_area_px.median) : 'n/a'],
       ['Nearest neighbour px, median', s.nearest_neighbour_distance_px ? fmt(s.nearest_neighbour_distance_px.median) : 'n/a'],
       ['Density', s.image_density_per_um2 != null ? `${fmt(s.image_density_per_um2)} per µm²` : `${fmt(s.image_density_per_100_px2)} per 100 px²`],
-      ['Plane', `channel ${r.channel + 1}, Z ${r.z + 1}, T ${r.t + 1}`],
+      ['Plane', r.is3d ? `channel ${r.channel + 1}, all ${studio.stack.sizeZ} Z planes (3-D), T ${r.t + 1}` : `channel ${r.channel + 1}, Z ${r.z + 1}, T ${r.t + 1}`],
+      ['Reassigned by hand', r.spots.filter(x => x.assignment === 'manual').length],
+      ['Mean radial position', (() => { const v = r.spots.filter(x => x.radial_position != null); return v.length ? fmt(v.reduce((a, x) => a + x.radial_position, 0) / v.length) : 'n/a'; })()],
       ['Run time', `${r.ms.toFixed(0)} ms`],
     ];
     q('#fociSummary').innerHTML = rows.map(([k, v]) => `<dt>${k}</dt><dd>${escapeHtml(String(v))}</dd>`).join('');
@@ -169,16 +197,21 @@ export function mount(studio, root) {
   function run() {
     const s = studio.stack; if (!s) return;
     const c = +q('#fociChannel').value, method = q('#fociMethod').value;
-    const opts = { method, diameter: num('#fociDiam', 3.5), sensitivity: num('#fociSens', 5), minDistance: num('#fociDist'), minArea: num('#fociMinA', 1), maxArea: num('#fociMaxA', Infinity), calibration: cal() };
+    const opts = { method, diameter: num('#fociDiam', 3.5), sensitivity: num('#fociSens', 5), minDistance: num('#fociDist'), minArea: num('#fociMinA', 1), maxArea: num('#fociMaxA', Infinity), calibration: cal(),
+      split: q('#fociSplit').checked, minDiameter: num('#fociDmin', 2), maxDiameter: num('#fociDmax', 8) };
+    const is3d = use3d();
     if (!(opts.diameter > 0) || !(opts.sensitivity > 0)) { studio.message('Spot diameter and sensitivity must be positive numbers.', 'error'); return; }
     studio.message('Detecting spots.', 'busy');
     setTimeout(() => {
       try {
         const t0 = performance.now();
-        const out = detect(plane(c), s.width, s.height, opts);
+        const out = is3d
+          ? detect3d(Array.from({ length: s.sizeZ }, (_, z) => getPlane(s, { c, z, t: studio.t })), s.width, s.height, { diameter: opts.diameter, zDiameter: num('#fociDz', 3), sensitivity: opts.sensitivity, minDistance: opts.minDistance, calibration: opts.calibration })
+          : detect(plane(c), s.width, s.height, opts);
         const ms = performance.now() - t0;
         out.spots.forEach(sp => { sp.source = 'detected'; });
-        st.result = { ...out, channel: c, channel_name: s.channels[c].name, z: studio.z, t: studio.t, ms, stackId: s, detectedAt: new Date().toISOString() };
+        st.result = { ...out, is3d, channel: c, channel_name: s.channels[c].name, z: studio.z, t: studio.t, ms, stackId: s, detectedAt: new Date().toISOString() };
+        st.selected = null; showInspector();
         st.edits = []; st.stale = false;
         recompute();
         const warn = channelWarning();
@@ -232,21 +265,48 @@ export function mount(studio, root) {
   }
 
   // ---------- manual review ----------
-  function onCanvasClick(ev) {
-    if (!st.editing || !st.result || !studio.stack) return;
-    const { x, y } = studio.canvasToImage(ev), r = st.result;
-    const reach = Math.max(2, (r.parameters.diameter_px || 3));
+  function nearestSpot(x, y) {
+    const r = st.result, reach = Math.max(2, (r.parameters.diameter_px || 3));
     let best = -1, bestD = Infinity;
-    r.spots.forEach((s, i) => { const d = Math.hypot(s.x - x, s.y - y); if (d < bestD) { bestD = d; best = i; } });
-    if (best >= 0 && bestD <= reach) {
-      const [gone] = r.spots.splice(best, 1);
-      st.edits.push({ action: 'remove', x: gone.x, y: gone.y, source: gone.source, at: new Date().toISOString() });
-    } else {
-      const m = measureSpot(plane(r.channel), studio.stack.width, studio.stack.height, x, y, r.parameters.sigma_px, cal());
+    r.spots.forEach((s, i) => {
+      if (r.is3d && Math.abs(s.z - studio.z) > 1.5) return; // only spots drawn on this plane
+      const d = Math.hypot(s.x - x, s.y - y); if (d < bestD) { bestD = d; best = i; }
+    });
+    return bestD <= reach ? best : -1;
+  }
+
+  function removeSpot(i) {
+    const [gone] = st.result.spots.splice(i, 1);
+    st.edits.push({ action: 'remove', x: gone.x, y: gone.y, ...(gone.z != null ? { z: gone.z } : {}), source: gone.source, at: new Date().toISOString() });
+    if (st.selected === gone) { st.selected = null; showInspector(); }
+  }
+
+  function onCanvasClick(ev) {
+    const mode = q('#fociClick').value;
+    if (mode === 'none' || !st.result || !studio.stack) return;
+    const { x, y } = studio.canvasToImage(ev), r = st.result, hit = nearestSpot(x, y);
+    if (mode === 'inspect') { st.selected = hit >= 0 ? r.spots[hit] : null; showInspector(); studio.redraw(); return; }
+    if (hit >= 0) removeSpot(hit);
+    else {
+      const s = studio.stack;
+      const m = r.is3d
+        ? measureSpot3d(Array.from({ length: s.sizeZ }, (_, z) => getPlane(s, { c: r.channel, z, t: r.t })), s.width, s.height, x, y, studio.z, r.parameters.sigma_xy_px, r.parameters.sigma_z_planes, cal())
+        : measureSpot(plane(r.channel), s.width, s.height, x, y, r.parameters.sigma_px, cal());
       r.spots.push({ ...m, response: null, source: 'manual' });
-      st.edits.push({ action: 'add', x: m.x, y: m.y, at: new Date().toISOString() });
+      st.edits.push({ action: 'add', x: m.x, y: m.y, ...(m.z != null ? { z: m.z } : {}), at: new Date().toISOString() });
     }
     recompute();
+  }
+
+  const INSPECT_FIELDS = [['id', 'Spot'], ['source', 'Source'], ['x', 'x (px)'], ['y', 'y (px)'], ['z', 'z (plane)'], ['nucleus_id', 'Nucleus'], ['assignment', 'Assignment'], ['radial_position', 'Radial position'], ['area_px', 'Area (px)'], ['volume_voxels', 'Volume (voxels)'], ['scale_diameter_px', 'Estimated diameter (px)'], ['mean_intensity', 'Mean intensity'], ['max_intensity', 'Max intensity'], ['integrated_intensity_bg_corrected', 'Integrated, background corrected'], ['local_background', 'Local background'], ['signal_to_noise', 'Signal to noise'], ['eccentricity', 'Eccentricity']];
+  function showInspector() {
+    const sp = st.selected, box = q('#spotInspector');
+    box.hidden = !sp;
+    if (!sp) return;
+    q('#inspTitle').textContent = `Spot ${sp.id}`;
+    q('#inspList').innerHTML = INSPECT_FIELDS.filter(([k]) => sp[k] != null).map(([k, l]) => `<dt>${l}</dt><dd>${escapeHtml(fmt(sp[k]))}</dd>`).join('');
+    q('#inspNucleus').value = sp.nucleus_id ?? 0;
+    q('#inspAssign').disabled = !st.nuclei;
   }
 
   // ---------- overlay ----------
@@ -264,12 +324,18 @@ export function mount(studio, root) {
       }
       const tmp = new OffscreenCanvas(w, h); tmp.getContext('2d').putImageData(img, 0, 0); ctx.drawImage(tmp, 0, 0);
     }
-    if (st.showSpots && st.result && studio.z === st.result.z && studio.t === st.result.t) {
-      const rad = Math.max(2.5, st.result.parameters.diameter_px * 0.9);
+    const r = st.result;
+    if (st.showSpots && r && studio.t === r.t && (r.is3d || studio.z === r.z)) {
+      const rad = Math.max(2.5, r.parameters.diameter_px * 0.9);
       ctx.save(); ctx.lineWidth = lw;
-      for (const sp of st.result.spots) {
-        ctx.strokeStyle = sp.source === 'manual' ? '#3df2ff' : '#ff3df5';
-        ctx.beginPath(); ctx.arc(sp.x + 0.5, sp.y + 0.5, rad, 0, Math.PI * 2); ctx.stroke();
+      for (const sp of r.spots) {
+        // In 3-D, a solid ring marks a spot centred on this plane and a dashed ring one centred on a neighbour.
+        const dz = r.is3d ? Math.abs(sp.z - studio.z) : 0;
+        if (dz > 1.5) continue;
+        ctx.setLineDash(dz > 0.5 ? [3 * lw, 2 * lw] : []);
+        ctx.strokeStyle = sp === st.selected ? '#ffffff' : sp.source === 'manual' ? '#3df2ff' : '#ff3df5';
+        ctx.lineWidth = sp === st.selected ? 2 * lw : lw;
+        ctx.beginPath(); ctx.arc(sp.x + 0.5, sp.y + 0.5, sp.scale_diameter_px ? Math.max(2.5, sp.scale_diameter_px * 0.9) : rad, 0, Math.PI * 2); ctx.stroke();
       }
       ctx.restore();
     }
@@ -286,10 +352,10 @@ export function mount(studio, root) {
     return JSON.stringify({
       software: SOFTWARE, kind: 'foci_detection', created: new Date().toISOString(),
       image: { name: s.source?.name, sha256: s.source?.sha256, width: s.width, height: s.height, dtype: s.dtype, calibration: s.calibration, processing_steps: s.history.map(h => h.operation) },
-      plane: { channel: r.channel, channel_name: r.channel_name, z: r.z, t: r.t },
+      plane: r.is3d ? { channel: r.channel, channel_name: r.channel_name, z: 'all', t: r.t } : { channel: r.channel, channel_name: r.channel_name, z: r.z, t: r.t },
       parameters: r.parameters, detected_at: r.detectedAt, run_time_ms: +r.ms.toFixed(1),
       nuclei_source: st.nucleiSource, manual_edits: st.edits, summary: r.summary,
-      limitations: ['2-D detection on one plane.', 'A spot is a local intensity peak, not a molecule count.', st.nucleiSource && /Otsu/.test(st.nucleiSource) ? 'Nuclei come from a simple threshold, not the trained model. Touching nuclei stay merged.' : null].filter(Boolean),
+      limitations: [r.is3d ? '3-D detection. Nuclei are a 2-D mask applied at each spot x and y.' : '2-D detection on one plane.', 'A spot is a local intensity peak, not a molecule count.', st.nucleiSource && /Otsu/.test(st.nucleiSource) ? 'Nuclei come from a simple threshold, not the trained model. Touching nuclei stay merged.' : null].filter(Boolean),
     }, null, 2) + '\n';
   }
   q('#fociCsv').addEventListener('click', () => guard() && studio.download(`${base()}_c${st.result.channel + 1}_z${st.result.z + 1}_spots.csv`, toCsv(st.result.spots, SPOT_COLUMNS), 'text/csv'));
@@ -308,7 +374,14 @@ export function mount(studio, root) {
   });
 
   // ---------- wiring ----------
-  const help = () => { q('#fociHelp').textContent = FOCI_METHODS[q('#fociMethod').value].help; };
+  const use3d = () => q('#foci3d').checked && !q('#foci3dRow').hidden;
+  const help = () => {
+    const m = q('#fociMethod').value;
+    q('#fociHelp').textContent = FOCI_METHODS[m].help;
+    q('#fociSplitRow').hidden = !(m === 'threshold' || m === 'adaptive');
+    q('#fociBlobRow').hidden = m !== 'blob';
+    q('#foci3dRow').hidden = !(studio.stack && studio.stack.sizeZ > 1 && m === 'log');
+  };
   q('#fociMethod').addEventListener('change', help); help();
   q('#fociChannel').addEventListener('change', e => { e.target.dataset.touched = '1'; showChannelWarning(); });
   q('#nucChannel').addEventListener('change', e => { e.target.dataset.touched = '1'; showChannelWarning(); });
@@ -324,12 +397,19 @@ export function mount(studio, root) {
   q('#nucFile').addEventListener('change', e => { const f = e.target.files[0]; if (f) loadMaskFile(f); e.target.value = ''; });
   q('#showSpots').addEventListener('change', e => { st.showSpots = e.target.checked; studio.redraw(); });
   q('#showNuclei').addEventListener('change', e => { st.showNuclei = e.target.checked; studio.redraw(); });
-  q('#fociEdit').addEventListener('click', e => {
-    st.editing = !st.editing;
-    e.target.setAttribute('aria-pressed', String(st.editing));
-    e.target.textContent = st.editing ? 'Stop reviewing' : 'Review spots by clicking';
-    studio.canvas().parentElement.classList.toggle('is-reviewing', st.editing);
+  q('#fociClick').addEventListener('change', e => {
+    studio.canvas().parentElement.classList.toggle('is-reviewing', e.target.value !== 'none');
+    if (e.target.value !== 'inspect') { st.selected = null; showInspector(); studio.redraw(); }
   });
+  q('#inspAssign').addEventListener('click', () => {
+    const sp = st.selected; if (!sp) return;
+    const id = Math.max(0, Math.round(num('#inspNucleus', 0)));
+    if (id && !st.result.nucleusRows.some(n => n.nucleus_id === id)) { studio.message(`There is no nucleus ${id}. Nucleus numbers are in the per nucleus table.`, 'error'); return; }
+    st.edits.push({ action: 'reassign', spot_x: sp.x, spot_y: sp.y, from_nucleus: sp.nucleus_id ?? null, to_nucleus: id || null, at: new Date().toISOString() });
+    sp.nucleus_id = id || null; sp.assignment = 'manual';
+    recompute(); showInspector();
+  });
+  q('#inspRemove').addEventListener('click', () => { const i = st.result.spots.indexOf(st.selected); if (i >= 0) { removeSpot(i); recompute(); } });
   studio.canvas().addEventListener('click', onCanvasClick);
 
   let lastStack = null;
@@ -340,11 +420,12 @@ export function mount(studio, root) {
       const sizeChanged = !lastStack || lastStack.width !== stack.width || lastStack.height !== stack.height;
       fillChannels();
       showChannelWarning();
+      help();
       if (sizeChanged && st.nuclei) { q('#nucSource').value = 'none'; q('#nucThresholdRow').hidden = q('#nucThresholdNote').hidden = q('#nucFileRow').hidden = true; setNuclei(null, 0, null); }
       lastStack = stack;
     }
     if (st.result) {
-      st.stale = st.result.stackId !== stack || st.result.z !== studio.z || st.result.t !== studio.t;
+      st.stale = st.result.stackId !== stack || st.result.t !== studio.t || (!st.result.is3d && st.result.z !== studio.z);
       renderResults();
     }
   });

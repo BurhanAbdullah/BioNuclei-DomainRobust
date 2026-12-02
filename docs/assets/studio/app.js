@@ -3,7 +3,7 @@
 
 import { readTiff } from './tiff.js?v=553c74d135';
 import { getPlane, planeStats, describe, StudioError, typeRange, SOFTWARE } from './stack.js?v=8ccf33ec96';
-import { crop, cropZT, splitChannel, mergeChannels, reinterpretPages, project, subtractBackground, backgroundPreview, BACKGROUND_METHODS, estimateSeconds } from './ops.js?v=9b7c18aa6f';
+import { crop, cropZT, splitChannel, mergeChannels, reinterpretPages, project, subtractBackground, backgroundPreview, BACKGROUND_METHODS, estimateSeconds } from './ops.js?v=5cea3f5113';
 import { renderComposite, histogram, autoRange, windowFromBC, bcFromWindow } from './display.js?v=62d025bec9';
 import { renderFigure } from './figure.js?v=e120c97f7a';
 import { writeTiff, provenanceJson } from './export.js?v=6f4770cdca';
@@ -524,7 +524,7 @@ function wire() {
 wire();
 setStep('open');
 document.documentElement.dataset.studio = SOFTWARE;
-import('./foci-ui.js?v=de32fd2368').then(m => m.mount(studio, $('fociMount'))).catch(e => {
+import('./foci-ui.js?v=e5f86d3de9').then(m => m.mount(studio, $('fociMount'))).catch(e => {
   $('fociMount').innerHTML = '<p class="st-note">The foci module could not be loaded. Reload the page to try again.</p>';
   console.error(e);
 });

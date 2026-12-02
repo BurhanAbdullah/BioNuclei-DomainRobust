@@ -274,3 +274,41 @@ def test_otsu_matches_skimage_within_one_bin(tmp_path, rng):
     ours = json.loads(run("otsu", str(p)))["threshold"]
     bin_width = (img.max() - img.min()) / 256
     assert abs(ours - threshold_otsu(img, nbins=256)) <= 1.5 * bin_width
+
+
+# ---------- 3-D filter and watershed ----------
+
+@pytest.mark.parametrize("sxy,sz", [(1.2, 0.9), (2.0, 1.5)])
+def test_log3d_matches_scipy(tmp_path, rng, sxy, sz):
+    vol = rng.normal(100, 10, (7, 20, 24)).astype(np.float32)
+    vol[3, 10, 12] += 500
+    raw = tmp_path / "vol.f32"
+    raw.write_bytes(vol.astype("<f4").tobytes())
+    run("log3d", str(raw), "24", "20", "7", str(sxy), str(sz))
+    ours = np.frombuffer((tmp_path / "vol.f32.out").read_bytes(), dtype="<f8").reshape(vol.shape)
+    v = vol.astype(np.float64)
+    g = lambda order: ndimage.gaussian_filter(v, (sz, sxy, sxy), order=order, mode="reflect", truncate=4.0)  # noqa: E731
+    ref = -(sxy**2 * g((0, 0, 2)) + sxy**2 * g((0, 2, 0)) + sz**2 * g((2, 0, 0)))
+    np.testing.assert_allclose(ours, ref, rtol=1e-6, atol=1e-6)
+
+
+def test_watershed_matches_skimage(tmp_path, rng):
+    from skimage.segmentation import watershed as sk_watershed
+
+    yy, xx = np.mgrid[0:60, 0:80]
+    img = sum(np.exp(-((yy - cy) ** 2 + (xx - cx) ** 2) / (2 * 7.0**2)) for cy, cx in [(30, 25), (30, 41), (20, 60)])
+    img = img + rng.normal(0, 1e-4, img.shape)  # breaks exact ties so both orders agree
+    mask = (img > 0.2).astype(np.uint8)
+    markers = np.zeros(img.shape, np.int32)
+    for k, (cy, cx) in enumerate([(30, 25), (30, 41), (20, 60)], 1):
+        markers[cy, cx] = k
+    elev = (-img).astype("<f8")
+    (tmp_path / "e.f64").write_bytes(elev.tobytes())
+    (tmp_path / "m.i32").write_bytes(markers.astype("<i4").tobytes())
+    (tmp_path / "k.u8").write_bytes(mask.tobytes())
+    run("watershed", str(tmp_path / "e.f64"), str(tmp_path / "m.i32"), str(tmp_path / "k.u8"), "80", "60")
+    ours = np.frombuffer((tmp_path / "e.f64.out").read_bytes(), dtype="<i4").reshape(img.shape)
+    ref = sk_watershed(-img, markers, mask=mask.astype(bool), connectivity=2)
+    agree = (ours == ref).mean()
+    assert agree > 0.999, f"agreement {agree:.5f}"
+    assert set(np.unique(ours)) == {0, 1, 2, 3}

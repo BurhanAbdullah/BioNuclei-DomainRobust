@@ -11,13 +11,15 @@
 // set in robust noise units: median + k * 1.4826 * MAD of the response.
 // Spots are not assumed to be single molecules or single particles.
 
-import { label, regions } from './labels.js?v=7b2de461f9';
+import { label, regions, watershed } from './labels.js?v=069e3be880';
 import { SOFTWARE } from './stack.js?v=8ccf33ec96';
 
 export const FOCI_METHODS = {
   log: { label: 'Laplacian of Gaussian (recommended for small spots)', help: 'Best for round, diffraction-limited spots such as smFISH or uptake puncta. Set the spot diameter to the typical spot size.' },
   dog: { label: 'Difference of Gaussians (faster, similar to LoG)', help: 'Approximates LoG. Use when images are large and spots are round.' },
-  threshold: { label: 'Intensity threshold and connected components', help: 'For larger, well-separated puncta on a clean background. Touching spots merge into one object.' },
+  threshold: { label: 'Intensity threshold and connected components', help: 'For larger, well-separated puncta on a clean background. Touching spots merge unless you split them with the watershed.' },
+  adaptive: { label: 'Adaptive (local) threshold and connected components', help: 'Like the threshold method, but each pixel is compared with its local mean background, so it copes with uneven illumination and dim regions. Use watershed splitting for touching puncta.' },
+  blob: { label: 'Multi-scale blob detection (LoG over a size range)', help: 'Searches Laplacian of Gaussian responses across a range of spot diameters and keeps the best scale for each spot. Use when spot sizes vary. Each spot reports its estimated diameter.' },
 };
 
 // ---------- filters (scipy.ndimage conventions: mode "reflect", truncate 4) ----------
@@ -218,20 +220,62 @@ export function measureSpot(plane, w, h, x, y, sigma, calibration = null) {
 
 // ---------- detection ----------
 
-export function detect(plane, w, h, { method = 'log', diameter = 3, sensitivity = 5, minDistance = null, minArea = 1, maxArea = Infinity, absoluteThreshold = null, calibration = null } = {}) {
+// Blob scales: n diameters spaced evenly in log between minDiameter and maxDiameter.
+export function blobScales(minDiameter, maxDiameter, n = 6) {
+  if (!(minDiameter > 0) || !(maxDiameter >= minDiameter)) throw new Error('Choose a diameter range with 0 < min <= max.');
+  if (maxDiameter === minDiameter) return [minDiameter];
+  return Array.from({ length: n }, (_, i) => minDiameter * (maxDiameter / minDiameter) ** (i / (n - 1)));
+}
+
+export function detect(plane, w, h, { method = 'log', diameter = 3, sensitivity = 5, minDistance = null, minArea = 1, maxArea = Infinity, absoluteThreshold = null, calibration = null, split = false, minDiameter = null, maxDiameter = null } = {}) {
   if (!FOCI_METHODS[method]) throw new Error(`Unknown detection method ${method}`);
   if (!(diameter > 0)) throw new Error('Spot diameter must be positive.');
-  const sigma = method === 'threshold' ? diameter / 2 : diameter / (2 * Math.SQRT2);
-  const r = response(plane, w, h, method, sigma);
+  const segmenting = method === 'threshold' || method === 'adaptive';
+  const sigma = segmenting ? diameter / 2 : diameter / (2 * Math.SQRT2);
+  let r, scaleOf = null, scales = null;
+  if (method === 'blob') {
+    scales = blobScales(minDiameter ?? diameter * 0.6, maxDiameter ?? diameter * 2);
+    // Each scale's LoG response is first put in its own robust noise units, because small scales
+    // respond far more to pixel noise than large ones. Then keep, for every pixel, the strongest
+    // scale and its index. The threshold is therefore in noise units at the winning scale.
+    r = null; scaleOf = new Uint8Array(w * h);
+    scales.forEach((d, k) => {
+      const rk = response(plane, w, h, 'log', d / (2 * Math.SQRT2));
+      const nk = robustNoise(rk);
+      for (let i = 0; i < rk.length; i++) rk[i] = (rk[i] - nk.median) / nk.sigma;
+      if (!r) { r = rk; return; }
+      for (let i = 0; i < rk.length; i++) if (rk[i] > r[i]) { r[i] = rk[i]; scaleOf[i] = k; }
+    });
+  } else if (method === 'adaptive') {
+    // Response is a local z-score: the smoothed image minus its local mean, divided by the local
+    // standard deviation of the residual. Both use a Gaussian window of sigma 4 x the spot diameter,
+    // so the threshold adapts to local background and to local noise (shot noise grows with signal).
+    const smooth = response(plane, w, h, 'threshold', sigma), bgSigma = Math.max(5, 4 * diameter);
+    const local = gaussianFilter(plane, w, h, bgSigma);
+    const sq = new Float64Array(w * h);
+    for (let i = 0; i < sq.length; i++) sq[i] = (plane[i] - local[i]) ** 2;
+    const localVar = gaussianFilter(sq, w, h, bgSigma);
+    r = new Float64Array(w * h);
+    for (let i = 0; i < r.length; i++) r[i] = (smooth[i] - local[i]) / Math.sqrt(localVar[i] + 1e-12);
+  } else {
+    r = response(plane, w, h, method, sigma);
+  }
   const noise = robustNoise(r);
   const threshold = absoluteThreshold != null ? absoluteThreshold : noise.median + sensitivity * noise.sigma;
-  const md = minDistance != null ? minDistance : Math.max(1, Math.round(diameter / 2));
+  const md = minDistance != null ? minDistance : Math.max(1, Math.round((method === 'blob' ? Math.min(...scales) : diameter) / 2));
   let peaks;
-  if (method === 'threshold') {
+  if (segmenting) {
     const mask = new Uint8Array(w * h);
     for (let i = 0; i < mask.length; i++) mask[i] = r[i] > threshold ? 1 : 0;
-    const { labels, count } = label(mask, w, h);
-    peaks = regions(labels, w, count).map(reg => {
+    let { labels, count } = label(mask, w, h);
+    if (split) {
+      // Watershed from the local maxima of the response, so touching puncta separate along their saddle.
+      const seeds = localMaxima(r, w, h, threshold, md), markers = new Int32Array(w * h);
+      seeds.forEach((p, k) => { markers[p.y * w + p.x] = k + 1; });
+      const neg = new Float64Array(r.length); for (let i = 0; i < r.length; i++) neg[i] = -r[i];
+      labels = watershed(neg, markers, mask, w, h); count = seeds.length;
+    }
+    peaks = regions(labels, w, count).filter(reg => reg.area > 0).map(reg => {
       let best = -Infinity, bx = Math.round(reg.cx), by = Math.round(reg.cy);
       for (let y = reg.bbox[1]; y <= reg.bbox[3]; y++) for (let x = reg.bbox[0]; x <= reg.bbox[2]; x++) {
         const i = y * w + x; if (labels[i] === reg.id && plane[i] > best) { best = plane[i]; bx = x; by = y; }
@@ -240,18 +284,33 @@ export function detect(plane, w, h, { method = 'log', diameter = 3, sensitivity 
     });
   } else {
     peaks = localMaxima(r, w, h, threshold, md);
+    if (scaleOf) {
+      // Blob pruning: drop a weaker peak inside the radius of a stronger one, as blob methods do.
+      const kept = [];
+      for (const p of peaks) {
+        const rp = scales[scaleOf[p.y * w + p.x]] / 2;
+        if (kept.some(k => Math.hypot(k.x - p.x, k.y - p.y) < Math.max(rp, k.rad))) continue;
+        kept.push({ ...p, rad: rp });
+      }
+      peaks = kept;
+    }
   }
   const spots = [];
   for (const p of peaks) {
-    const m = measureSpot(plane, w, h, p.x, p.y, sigma, calibration);
-    if (method === 'threshold' && p.region_area != null) { m.area_px = p.region_area; }
+    const d = scaleOf ? scales[scaleOf[p.y * w + p.x]] : null;
+    const m = measureSpot(plane, w, h, p.x, p.y, d ? d / (2 * Math.SQRT2) : sigma, calibration);
+    if (segmenting && p.region_area != null) { m.area_px = p.region_area; }
     if (m.area_px < minArea || m.area_px > maxArea) continue;
-    spots.push({ ...m, response: +p.response.toFixed(4) });
+    spots.push({ ...m, ...(d ? { scale_diameter_px: +d.toFixed(3) } : {}), response: +p.response.toFixed(4) });
   }
   spots.forEach((s, i) => { s.id = i + 1; });
   return {
     spots,
-    parameters: { method, diameter_px: diameter, sigma_px: +sigma.toFixed(4), sensitivity, threshold: +threshold.toFixed(6), threshold_rule: absoluteThreshold != null ? 'absolute' : 'median + sensitivity x 1.4826 x MAD of the filter response', response_median: noise.median, response_noise: noise.sigma, min_distance_px: md, min_area_px: minArea, max_area_px: Number.isFinite(maxArea) ? maxArea : null, filter_boundary: 'reflect' },
+    parameters: { method, diameter_px: diameter, sigma_px: +sigma.toFixed(4), sensitivity, threshold: +threshold.toFixed(6), threshold_rule: absoluteThreshold != null ? 'absolute' : 'median + sensitivity x 1.4826 x MAD of the filter response', response_median: noise.median, response_noise: noise.sigma, min_distance_px: md, min_area_px: minArea, max_area_px: Number.isFinite(maxArea) ? maxArea : null, filter_boundary: 'reflect',
+      ...(segmenting ? { watershed_split: !!split } : {}),
+      ...(method === 'adaptive' ? { local_background_sigma_px: Math.max(5, 4 * diameter), response_units: 'local z-score' } : {}),
+      ...(scales ? { blob_pruning: 'weaker peak inside the radius of a stronger one is dropped', response_units: 'robust noise units per scale' } : {}),
+      ...(scales ? { blob_diameters_px: scales.map(d => +d.toFixed(3)) } : {}) },
     software: SOFTWARE,
   };
 }
@@ -260,6 +319,7 @@ export function detect(plane, w, h, { method = 'log', diameter = 3, sensitivity 
 
 export function assign(spots, nucleusLabels, w) {
   for (const s of spots) {
+    if (s.assignment === 'manual') continue; // kept as the user set it
     const l = nucleusLabels ? nucleusLabels[Math.round(s.y) * w + Math.round(s.x)] : 0;
     s.nucleus_id = l || null;
   }
@@ -274,6 +334,12 @@ export function perNucleus(spots, nucleusLabels, w, h, calibration = null) {
     area.set(l, (area.get(l) || 0) + 1); sx.set(l, (sx.get(l) || 0) + (i % w)); sy.set(l, (sy.get(l) || 0) + Math.floor(i / w));
   }
   const px2 = calibration && calibration.x ? calibration.x * (calibration.y || calibration.x) : null;
+  // Radial position: distance from the nucleus centroid divided by the radius of a circle of equal
+  // area. 0 is the centre. About 1 is the edge of a round nucleus. Elongated nuclei reach above 1.
+  for (const s of spots) {
+    const a = area.get(s.nucleus_id);
+    s.radial_position = a ? +(Math.hypot(s.x - sx.get(s.nucleus_id) / a, s.y - sy.get(s.nucleus_id) / a) / Math.sqrt(a / Math.PI)).toFixed(4) : null;
+  }
   const rows = [...area.keys()].sort((a, b) => a - b).map(id => {
     const mine = spots.filter(s => s.nucleus_id === id);
     const a = area.get(id);
@@ -285,6 +351,7 @@ export function perNucleus(spots, nucleusLabels, w, h, calibration = null) {
       spots_per_um2: px2 ? +(mine.length / (a * px2)).toFixed(5) : null,
       mean_spot_intensity: mine.length ? mine.reduce((t, s) => t + s.mean_intensity, 0) / mine.length : null,
       total_spot_integrated_intensity_bg_corrected: mine.reduce((t, s) => t + s.integrated_intensity_bg_corrected, 0),
+      mean_spot_radial_position: mine.length ? +(mine.reduce((t, s) => t + s.radial_position, 0) / mine.length).toFixed(4) : null,
     };
   });
   return rows;

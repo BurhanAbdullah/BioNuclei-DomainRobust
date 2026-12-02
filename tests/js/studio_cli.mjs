@@ -10,7 +10,8 @@ import { readTiff } from '../../docs/assets/studio/tiff.js';
 import { backgroundPreview, project } from '../../docs/assets/studio/ops.js';
 import { writeTiff } from '../../docs/assets/studio/export.js';
 import { gaussianLaplace, gaussianFilter } from '../../docs/assets/studio/foci.js';
-import { label, otsu } from '../../docs/assets/studio/labels.js';
+import { label, otsu, watershed } from '../../docs/assets/studio/labels.js';
+import { log3d } from '../../docs/assets/studio/foci3d.js';
 
 const [cmd, ...args] = process.argv.slice(2);
 const UTIF = loadUTIF();
@@ -52,4 +53,19 @@ if (cmd === 'read') {
   const s = await open(args[0]);
   const p = await project(s, { method: args[1], z0: args[2] ? +args[2] : 0, z1: args[3] ? +args[3] : null });
   console.log(JSON.stringify({ dtype: p.dtype, sizeZ: p.sizeZ, sizeC: p.sizeC, sizeT: p.sizeT, planes: p.planes.map(digest), sums: p.planes.map(x => x.reduce((a, b) => a + b, 0)), history: p.history.map(h => h.operation) }));
+}
+else if (cmd === 'log3d') {
+  // node studio_cli.mjs log3d <vol.f32> <w> <h> <d> <sigma_xy> <sigma_z>  -> <vol.f32>.out as float64
+  const [path, w, h, d, sxy, sz] = args;
+  const raw = readFileSync(path), all = new Float32Array(raw.buffer.slice(raw.byteOffset, raw.byteOffset + raw.byteLength));
+  const vol = Array.from({ length: +d }, (_, z) => all.subarray(z * w * h, (z + 1) * w * h));
+  const R = log3d(vol, +w, +h, +sxy, +sz), out = new Float64Array(+d * w * h);
+  R.forEach((p, z) => out.set(p, z * w * h));
+  writeFileSync(path + '.out', Buffer.from(out.buffer));
+} else if (cmd === 'watershed') {
+  // node studio_cli.mjs watershed <elev.f64> <markers.i32> <mask.u8> <w> <h>  -> <elev.f64>.out as int32
+  const [ep, mp, kp, w, h] = args;
+  const rd = p => { const b = readFileSync(p); return b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength); };
+  const out = watershed(new Float64Array(rd(ep)), new Int32Array(rd(mp)), new Uint8Array(rd(kp)), +w, +h);
+  writeFileSync(ep + '.out', Buffer.from(out.buffer));
 }

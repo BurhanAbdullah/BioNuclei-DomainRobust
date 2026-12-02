@@ -115,7 +115,7 @@ def test_studio_full_workflow(server, browser, tmp_path):
     assert rows == truth, f"per nucleus counts {rows} expected {truth}"
 
     # Manual review: add a spot in empty background, then remove it again.
-    page.click("#fociEdit")
+    page.select_option("#fociClick", "edit")
     canvas = page.locator("#studioCanvas")
     box = canvas.bounding_box()
     spot = {"x": box["width"] * 0.5, "y": box["height"] * 0.95}  # empty background below the nuclei
@@ -123,12 +123,12 @@ def test_studio_full_workflow(server, browser, tmp_path):
     page.wait_for_function("[...document.querySelectorAll('#fociSummary dd')][1].textContent === '1'")
     canvas.click(position=spot)
     page.wait_for_function("[...document.querySelectorAll('#fociSummary dd')][2].textContent === '1'")
-    page.click("#fociEdit")
+    page.select_option("#fociClick", "none")
 
     with page.expect_download() as d:
         page.click("#fociCsv")
     csv = Path(d.value.path()).read_text().splitlines()
-    assert csv[0].startswith("id,source,x,y,x_um")
+    assert {"id", "source", "x", "y", "z", "x_um", "nucleus_id", "radial_position", "area_px"} <= set(csv[0].split(","))
     assert len(csv) - 1 == sum(truth)
     with page.expect_download() as d:
         page.click("#fociJson")
@@ -277,5 +277,76 @@ def test_preprocessing_controls(server, browser, tmp_path):
     assert (w, h) == (256, 192)
     assert "µm" in page.inner_text("#figNote")
 
+    assert not errors, errors
+    page.close()
+
+
+def spot_volume(path: Path):
+    """SYNTHETIC 2 channels x 9 Z, 96 x 80 px. Channel 1 has two round nuclei, channel 2 has
+    Gaussian spots at known x, y, z: 3 in the left nucleus, 2 in the right one."""
+    rng = np.random.default_rng(7)
+    z, y, x = np.mgrid[0:9, 0:80, 0:96]
+    nuc = np.full((9, 80, 96), 100.0)
+    for cy, cx in [(40, 26), (40, 70)]:
+        nuc[:, (y[0] - cy) ** 2 + (x[0] - cx) ** 2 <= 18**2] = 1500
+    spots = [(2, 34, 20), (4, 46, 30), (6, 38, 24), (3, 40, 66), (5, 44, 74)]
+    sig = np.full((9, 80, 96), 110.0)
+    for sz_, sy_, sx_ in spots:
+        sig += 900 * np.exp(-((x - sx_) ** 2 + (y - sy_) ** 2) / (2 * 1.2**2) - (z - sz_) ** 2 / (2 * 1.3**2))
+    data = np.stack([rng.poisson(nuc), rng.poisson(sig)], axis=1).astype(np.uint16)  # Z C Y X
+    tifffile.imwrite(path, data[None], imagej=True, resolution=(10, 10), metadata={"axes": "TZCYX", "unit": "um", "spacing": 0.3})
+    return spots
+
+
+def test_foci_3d_inspect_and_reassign(server, browser, tmp_path):
+    img = tmp_path / "spots3d.tif"
+    truth = spot_volume(img)
+    page = browser.new_page(viewport={"width": 1280, "height": 900}, accept_downloads=True)
+    errors = []
+    page.on("pageerror", lambda e: errors.append(str(e)))
+    page.on("console", lambda m: m.type == "error" and errors.append(m.text))
+    page.goto(f"{server}/bionuclei-studio.html")
+    page.set_input_files("#studioFile", str(img))
+    page.wait_for_function("document.getElementById('channelList').children.length === 2")
+    page.wait_for_selector("#foci3dRow:not([hidden])")
+    page.select_option("#nucSource", "threshold")
+    page.click("#nucMake")
+    page.wait_for_function("/^2 nuclei/.test(document.getElementById('nucStatus').textContent)")
+    page.check("#foci3d"); page.fill("#fociDiam", "3.4"); page.fill("#fociDz", "3.6")
+    page.click("#fociRun")
+    page.wait_for_selector("#fociResults:not([hidden])")
+    counts = page.eval_on_selector_all("#nucTable tbody tr", "rs => rs.map(r => +r.children[2].textContent)")
+    assert counts == [3, 2], counts
+    assert "3-D" in page.inner_text("#fociSummary")
+
+    with page.expect_download() as d:
+        page.click("#fociCsv")
+    import csv as _csv
+    rows = list(_csv.DictReader(open(d.value.path())))
+    found = sorted((round(float(r["z"])), round(float(r["y"])), round(float(r["x"]))) for r in rows)
+    assert found == sorted(truth), found
+    assert all(r["z_um"] and r["volume_um3"] for r in rows)
+
+    # Inspect the spot nearest to (66, 40) on plane 4 and move it to nucleus 1.
+    page.evaluate("v => { const s = document.getElementById('zSlider'); s.value = v; s.dispatchEvent(new Event('input')); }", 3)
+    page.select_option("#fociClick", "inspect")
+    canvas = page.locator("#studioCanvas"); box = canvas.bounding_box()
+    canvas.click(position={"x": (66.5 / 96) * box["width"], "y": (40.5 / 80) * box["height"]})
+    page.wait_for_selector("#spotInspector:not([hidden])")
+    assert page.input_value("#inspNucleus") == "2"
+    page.fill("#inspNucleus", "1"); page.click("#inspAssign")
+    page.wait_for_function("[...document.querySelectorAll('#nucTable tbody tr')].map(r => r.children[2].textContent).join() === '4,1'")
+    page.fill("#inspNucleus", "9"); page.click("#inspAssign")
+    assert "no nucleus 9" in page.inner_text("#studioMsg")
+
+    with page.expect_download() as d:
+        page.click("#fociJson")
+    res = json.loads(Path(d.value.path()).read_text())
+    assert res["parameters"]["method"] == "log3d" and res["plane"]["z"] == "all"
+    assert [e["action"] for e in res["manual_edits"]] == ["reassign"]
+    assert res["manual_edits"][0]["from_nucleus"] == 2 and res["manual_edits"][0]["to_nucleus"] == 1
+
+    # Changing Z does not make a 3-D result stale.
+    assert not page.is_visible("#fociStale")
     assert not errors, errors
     page.close()
