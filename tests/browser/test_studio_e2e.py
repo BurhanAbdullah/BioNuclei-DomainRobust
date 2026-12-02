@@ -711,7 +711,8 @@ def test_view3d_animation_and_recording(server, browser, tmp_path):
     page.eval_on_selector('.v3-ch[data-i="1"] input[data-k="visible"]', "el => { el.checked = false; el.dispatchEvent(new Event('input')); }")
     page.click("#anKey")
     page.fill("#anKeyS", "0.5"); page.click("#anPlayKeys")
-    page.wait_for_function("window.BioNucleiStudio.view3d.state.anim === null", timeout=10000)
+    # Software rendering on CI takes seconds per frame, so allow far more than the 0.5 s of animation.
+    page.wait_for_function("window.BioNucleiStudio.view3d.state.anim === null", timeout=60000)
     st = page.evaluate("(() => { const s = window.BioNucleiStudio.view3d.state; return [s.cam.distance, s.channels[1].visible]; })()")
     assert abs(st[0] - 1.2) < 1e-6 and st[1] is False
 
@@ -731,7 +732,7 @@ def test_view3d_animation_and_recording(server, browser, tmp_path):
     for fmt in [f for f in formats if f.startswith("video/mp4") or f == "video/webm;codecs=vp9"] + ["gif"]:
         page.select_option("#recFmt", fmt)
         page.click("#recStart"); page.fill("#anSweepS", "2"); page.click("#anSweep")
-        page.wait_for_selector("#recResult:not([hidden])", timeout=30000)
+        page.wait_for_selector("#recResult:not([hidden])", timeout=90000)
         with page.expect_download() as d:
             page.click("#recSave")
         data = Path(d.value.path()).read_bytes()
