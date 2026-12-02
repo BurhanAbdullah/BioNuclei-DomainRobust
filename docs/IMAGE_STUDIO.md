@@ -40,6 +40,61 @@ Background subtraction returns 32-bit float data so negative values are not clip
 
 The current image as an ImageJ TIFF, the visible channels as one TIFF, each channel as its own TIFF, the composite view as PNG, and a figure PNG. The figure PNG scales every image pixel to a clean block at 1x, 2x or 4x with no smoothing and adds a white scale bar of 1, 2 or 5 x 10^k µm, picked from the pixel size. Files without a pixel size get no scale bar and the page says so. PNG files are renderings for figures, not data for measurement.
 
+## Morphology
+
+The Morphology step outlines each nucleus or cell, measures its size and shape, and lets you correct the outlines by hand. The objects then become the nuclei for per-nucleus foci counts.
+
+### Segmentation methods
+
+| Method | What it is | Where it runs |
+|---|---|---|
+| Classical: threshold and watershed | Gaussian smoothing, Otsu threshold, holes filled, small objects removed, touching objects split by a watershed on the Euclidean distance transform. Not machine learning. Also available in 3-D (26-connected objects in a Z-stack). | In the browser |
+| BioNuclei trained nuclei model | The domain-robust U-Net used by the Lab, with its seeded decoder. Trained for fluorescent nuclear stains such as DAPI and Hoechst. | BioNuclei server, CPU |
+| Your own label image | Any label TIFF or binary mask of the same size, for example from the Lab, Cellpose, StarDist or ImageJ | In the browser |
+| Cellpose, StarDist | Listed so you know they are not available. They need a Python server with those packages, and ideally a GPU. Neither is installed on the BioNuclei server. | Not installed |
+
+**Uploads for the trained model.** The trained model runs on the server, so this method sends one plane, the channel and plane chosen, as a 16-bit TIFF. It happens only after you tick the consent box, and the box clears after every run. The page first asks the server whether the model is loaded, without sending any image. After the run the page downloads the label image and deletes the job. The server keeps inputs transiently and results for at most 1 hour. Everything else in Image Studio stays in the browser.
+
+### Measurements per object
+
+| Column | Definition |
+|---|---|
+| `area_px`, `area_um2` | Pixel count, and µm² with calibration |
+| `perimeter_px`, `perimeter_um` | Boundary length as `skimage.measure.perimeter` with 4-connectivity |
+| `equivalent_diameter_px`, `_um` | Diameter of a circle with the same area |
+| `major_axis_length_px`, `minor_axis_length_px` | Axes of the ellipse with the same second moments |
+| `aspect_ratio` | Major axis divided by minor axis. 1 is round. |
+| `eccentricity` | Of that ellipse. 0 is a circle. |
+| `orientation_deg` | Angle of the major axis from the image x axis, counter-clockwise with y pointing up |
+| `circularity` | 4π area / perimeter². 1 for a perfect circle. A digital disc of radius 20 px scores about 0.91. |
+| `compactness` | perimeter² / (4π area), the inverse of circularity |
+| `solidity` | Area divided by convex hull area |
+| `extent` | Area divided by bounding box area |
+| `shape_irregularity` | Perimeter divided by convex hull perimeter, minus 1. 0 for a convex outline. |
+| `touching_neighbours`, `neighbour_ids` | Other objects sharing a boundary (8-connected) |
+| `nearest_neighbour_distance_px`, `_um` | Centroid distance to the closest other object |
+| `mean_`, `integrated_`, `max_`, `std_` per channel | Intensity inside the object in every channel |
+| 3-D: `volume_voxels`, `volume_um3`, `equivalent_sphere_diameter_um` | Voxel count and calibrated volume |
+| 3-D: `surface_area_faces_um2`, `sphericity_from_faces` | Exposed voxel faces. This overestimates a smooth surface by up to about 50%, so sphericity from it reads low. |
+
+Area, centroid, perimeter, axis lengths, eccentricity, extent and equivalent diameter equal scikit-image `regionprops` on a test set of ellipses at several angles, a rectangle, a lobed blob and a cross. Solidity agrees within 0.005. The distance transform equals `scipy.ndimage.distance_transform_edt`.
+
+### Corrections
+
+Select an object by clicking it or its row in the table. Delete removes it. Merge joins it with the next object you click. Split separates it along the distance transform, and says so when the object has a single centre. Every edit is listed in the settings file and the foci counts follow the edited objects. Editing by hand works on 2-D segmentations.
+
+### Exports
+
+Objects CSV with every measurement, the label image as a 16-bit TIFF with calibration (open it in Fiji or load it back here), and a JSON file with the method, model, parameters, edits, definitions and limitations.
+
+### Checks
+
+- Synthetic image with 7 nuclei, two touching pairs: without splitting the classical method finds 5, with splitting 7, with areas within 12% of the drawn discs. Every nucleus then gets its 2 spots in the foci step.
+- The same image through the trained model on the live server, driven by the page itself: 7 nuclei, areas within about 5% of the drawn discs, one 77 KB plane uploaded, job deleted afterwards, 12 to 14 s.
+- Speed (Node 22, one thread): classical segmentation 0.3 s at 512 × 512, 1.0 s at 1024 × 1024, 4.9 s at 2048 × 2048 with about 2000 objects. Measuring them takes under 1 s. 3-D on 256 × 256 × 30 takes 0.35 s.
+
+These checks use synthetic images. Accuracy on real tissue or cell images is not measured here.
+
 ## Foci and puncta
 
 Detection runs in 2-D on the plane shown in the viewer, or in 3-D across the whole Z-stack (Laplacian of Gaussian only).
@@ -83,7 +138,7 @@ A detected spot is a local intensity peak. It is not assumed to be one molecule 
 
 ### Nuclei
 
-Per-nucleus counts need nuclei. There are two sources.
+Per-nucleus counts need nuclei. The objects from the Morphology step are used automatically once you segment them there. There are two more sources.
 
 1. Load a label or mask TIFF, for example `segmentation_mask.tif` from the Lab. A label image is used as it is. A binary mask is split into connected objects.
 2. A simple threshold of a nuclear channel. This is an Otsu threshold with holes filled and small objects removed. It is not the trained segmentation model, and touching nuclei stay merged.

@@ -12,6 +12,7 @@ import { writeTiff } from '../../docs/assets/studio/export.js';
 import { gaussianLaplace, gaussianFilter } from '../../docs/assets/studio/foci.js';
 import { label, otsu, watershed } from '../../docs/assets/studio/labels.js';
 import { log3d } from '../../docs/assets/studio/foci3d.js';
+import { measureObjects, distanceTransform } from '../../docs/assets/studio/morphology.js';
 
 const [cmd, ...args] = process.argv.slice(2);
 const UTIF = loadUTIF();
@@ -68,4 +69,13 @@ else if (cmd === 'log3d') {
   const rd = p => { const b = readFileSync(p); return b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength); };
   const out = watershed(new Float64Array(rd(ep)), new Int32Array(rd(mp)), new Uint8Array(rd(kp)), +w, +h);
   writeFileSync(ep + '.out', Buffer.from(out.buffer));
+}
+else if (cmd === 'measure') {
+  // node studio_cli.mjs measure <labels.i32> <w> <h> <count>  -> JSON rows
+  const [path, w, h, count] = args; const b = readFileSync(path);
+  console.log(JSON.stringify(measureObjects(new Int32Array(b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength)), +count, +w, +h)));
+} else if (cmd === 'edt') {
+  // node studio_cli.mjs edt <mask.u8> <w> <h>  -> <mask.u8>.out as float64
+  const [path, w, h] = args;
+  writeFileSync(path + '.out', Buffer.from(distanceTransform(new Uint8Array(readFileSync(path)), +w, +h).buffer));
 }

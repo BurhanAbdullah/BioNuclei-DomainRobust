@@ -80,3 +80,10 @@ body.studio h3{font-size:.95rem;margin:14px 0 6px}
 .st-row label{max-width:100%;flex-wrap:wrap}
 .st-row select{min-width:0}
 .st-canvas-wrap.is-comparing{outline:3px solid #ffd23d;outline-offset:-3px}
+.st-consent{display:flex;gap:8px;align-items:flex-start;font-size:.86rem;line-height:1.45;padding:10px 12px;border:1px solid var(--border-subtle);border-radius:10px;background:var(--surface-2,#f7f8fa)}
+.st-consent input{margin-top:3px}
+.st-table tr.is-selected td{background:#fff6d6}
+.st-table tbody tr[data-id]{cursor:pointer}
+.st-defs{margin:8px 0;font-size:.84rem}
+.st-defs dl{display:grid;grid-template-columns:minmax(120px,auto) 1fr;gap:4px 12px;margin:8px 0}
+.st-defs dt{font-weight:600}

@@ -8,7 +8,7 @@
 <link rel="preload" href="assets/fonts/inter-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="assets/site.css?v=6790813e91">
 <link rel="stylesheet" href="assets/workstation.css?v=a9b9efa535">
-<link rel="stylesheet" href="assets/studio.css?v=b98c1423d2">
+<link rel="stylesheet" href="assets/studio.css?v=98f60f75b0">
 </head>
 <body class="ws studio">
 <a class="ws-skip" href="#studioMain">Skip to workspace</a>
@@ -31,8 +31,9 @@
       <li data-step="open"><span>1</span><div><b>Open</b><small>TIFF or OME-TIFF</small></div></li>
       <li data-step="inspect"><span>2</span><div><b>Inspect</b><small>Axes, channels, calibration</small></div></li>
       <li data-step="process"><span>3</span><div><b>Preprocess</b><small>Channels, crop, background, projection</small></div></li>
-      <li data-step="foci"><span>4</span><div><b>Foci</b><small>Spot detection and counts</small></div></li>
-      <li data-step="export"><span>5</span><div><b>Export</b><small>Images, tables, provenance</small></div></li>
+      <li data-step="morph"><span>4</span><div><b>Morphology</b><small>Segment objects, measure shape</small></div></li>
+      <li data-step="foci"><span>5</span><div><b>Foci</b><small>Spot detection and counts</small></div></li>
+      <li data-step="export"><span>6</span><div><b>Export</b><small>Images, tables, provenance</small></div></li>
     </ol>
     <div class="ws-rail-note">
       <p class="ws-label">Private by design</p>
@@ -173,14 +174,20 @@
         <ol id="historyList" class="st-history"><li class="ws-muted">No operations applied. This is the original image.</li></ol>
       </section>
 
+      <section class="ws-card" aria-labelledby="morphTitle" id="morphCard">
+        <p class="ws-label">Step 4 · Morphology</p>
+        <h2 id="morphTitle">Segment objects and measure their shape</h2>
+        <div id="morphMount"><p class="ws-muted">Loading the morphology module.</p></div>
+      </section>
+
       <section class="ws-card" aria-labelledby="fociTitle" id="fociCard">
-        <p class="ws-label">Step 4 · Foci and puncta</p>
+        <p class="ws-label">Step 5 · Foci and puncta</p>
         <h2 id="fociTitle">Foci and puncta counting</h2>
         <div id="fociMount"><p class="ws-muted">Loading the foci module.</p></div>
       </section>
 
       <section class="ws-card" aria-labelledby="expTitle" id="exportCard">
-        <p class="ws-label">Step 5 · Export</p>
+        <p class="ws-label">Step 6 · Export</p>
         <h2 id="expTitle">Export</h2>
         <p class="ws-muted">Exports are new files. The original file is never changed.</p>
         <div class="st-row">
@@ -203,7 +210,9 @@
 </div>
 
 <script src="assets/vendor/pako_inflate-1.0.11.min.js?v=2ca27e9a8d"></script>
+<script>window.__BIONUCLEI_PROGRESS_BOOTED = true; /* the studio has its own progress messages, so skip the Lab's progress layer */</script>
+<script src="assets/bionuclei-config.js"></script>
 <script src="assets/vendor/UTIF-3.1.0.js?v=e3e76115f4"></script>
-<script type="module" src="assets/studio/app.js?v=e21a6594ff"></script>
+<script type="module" src="assets/studio/app.js?v=b97f6db7ea"></script>
 </body>
 </html>

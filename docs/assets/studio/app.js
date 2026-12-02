@@ -18,6 +18,15 @@ export const studio = {
   onChange(fn) { state.listeners.push(fn); },
   redraw: () => draw(),
   overlay: null, // set by the foci module to draw on top of the image
+  overlays: [], // further drawing functions, in order (the morphology module adds one)
+  // Segmented objects shared between modules: { labels, count, width, height, source }.
+  objects: null,
+  objectListeners: [],
+  setObjects(o) { this.objects = o; this.objectListeners.forEach(fn => fn(o)); },
+  onObjects(fn) { this.objectListeners.push(fn); },
+  // Only one module acts on image clicks at a time.
+  clickOwner: null,
+  claimClick(name) { this.clickOwner = name; document.dispatchEvent(new CustomEvent('studio-click-owner', { detail: name })); },
   message: (text, kind) => message(text, kind),
   download: (name, data, type) => download(name, data, type),
   canvasToImage: (ev) => canvasToImage(ev),
@@ -51,7 +60,7 @@ async function busy(label, work) {
 
 function setStep(step) {
   document.querySelectorAll('#studioSteps li').forEach(li => {
-    const order = ['open', 'inspect', 'process', 'foci', 'export'];
+    const order = ['open', 'inspect', 'process', 'morph', 'foci', 'export'];
     li.classList.toggle('is-active', li.dataset.step === step);
     li.classList.toggle('is-done', order.indexOf(li.dataset.step) < order.indexOf(step));
   });
@@ -212,7 +221,10 @@ function syncOverlay() {
 function drawOverlay() {
   const ctx = $('overlayCanvas').getContext('2d');
   ctx.clearRect(0, 0, ctx.canvas.width, ctx.canvas.height);
-  if (typeof studio.overlay === 'function' && !state.compare) studio.overlay(ctx);
+  if (!state.compare) {
+    for (const fn of studio.overlays) fn(ctx);
+    if (typeof studio.overlay === 'function') studio.overlay(ctx);
+  }
   if (state.sel) {
     const { x, y, width, height } = state.sel;
     ctx.save(); ctx.strokeStyle = '#ffd23d'; ctx.lineWidth = Math.max(1, state.current.width / 400); ctx.setLineDash([6, 4]);
@@ -524,7 +536,11 @@ function wire() {
 wire();
 setStep('open');
 document.documentElement.dataset.studio = SOFTWARE;
-import('./foci-ui.js?v=e5f86d3de9').then(m => m.mount(studio, $('fociMount'))).catch(e => {
+// Morphology mounts first so that its objects can feed the foci panel.
+import('./morph-ui.js?v=6a766436ae').then(m => m.mount(studio, $('morphMount'))).catch(e => {
+  $('morphMount').innerHTML = '<p class="st-note">The morphology module could not be loaded. Reload the page to try again.</p>';
+  console.error(e);
+}).finally(() => import('./foci-ui.js?v=da05712d67').then(m => m.mount(studio, $('fociMount'))).catch(e => {
   $('fociMount').innerHTML = '<p class="st-note">The foci module could not be loaded. Reload the page to try again.</p>';
   console.error(e);
-});
+}));
