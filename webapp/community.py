@@ -1,3 +1,4 @@
+# CI baseline check: no functional change, to compare memory with the hardening branch.
 """Public community-analysis job service for BioNuclei.
 
 The service processes uploaded images transiently. The original input is deleted
