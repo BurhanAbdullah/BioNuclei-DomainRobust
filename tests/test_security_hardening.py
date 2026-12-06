@@ -87,8 +87,20 @@ def test_token_bucket_refills_over_time_and_keys_are_independent():
     assert buckets.take(key_a, rule, now=1.01) == 0, "one second later a token is back"
 
 
+def test_on_render_visitors_are_told_apart_without_extra_settings(monkeypatch):
+    monkeypatch.delenv("BIONUCLEI_TRUST_PROXY", raising=False)
+    monkeypatch.setenv("RENDER", "true")
+    client = _limited_app(Rule(capacity=1, per_minute=1), TokenBuckets())
+    assert client.post("/analyze", headers={"X-Forwarded-For": "203.0.113.20"}).status_code == 200
+    assert client.post("/analyze", headers={"X-Forwarded-For": "203.0.113.21"}).status_code == 200, "a second visitor has its own budget"
+    assert client.post("/analyze", headers={"X-Forwarded-For": "203.0.113.20"}).status_code == 429
+    monkeypatch.setenv("BIONUCLEI_TRUST_PROXY", "0")
+    assert _limited_app(Rule(1, 1), TokenBuckets()).post("/analyze", headers={"X-Forwarded-For": "203.0.113.30"}).status_code == 200
+
+
 def test_forwarded_header_is_ignored_unless_the_proxy_is_trusted(monkeypatch):
     monkeypatch.delenv("BIONUCLEI_TRUST_PROXY", raising=False)
+    monkeypatch.delenv("RENDER", raising=False)
     client = _limited_app(Rule(capacity=1, per_minute=1), TokenBuckets())
     assert client.post("/analyze", headers={"X-Forwarded-For": "192.0.2.1"}).status_code == 200
     # A client that changes the header on every request must not get a fresh budget.

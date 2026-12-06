@@ -101,8 +101,20 @@ class TokenBuckets:
         return allowed
 
 
+def _trust_proxy() -> bool:
+    """Trust X-Forwarded-For when told to, or on Render, where every request passes Render's proxy.
+
+    Without this on Render, every visitor would share the proxy's address and one rate-limit budget.
+    Set BIONUCLEI_TRUST_PROXY=0 to turn it off explicitly.
+    """
+    setting = os.getenv("BIONUCLEI_TRUST_PROXY")
+    if setting is not None:
+        return setting == "1"
+    return os.getenv("RENDER") == "true"
+
+
 def client_address(request: Request) -> str:
-    if os.getenv("BIONUCLEI_TRUST_PROXY") == "1":
+    if _trust_proxy():
         forwarded = request.headers.get("x-forwarded-for", "")
         last = forwarded.split(",")[-1].strip()
         if last:
