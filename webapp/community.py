@@ -36,38 +36,6 @@ JOB_ROOT = Path(os.getenv("BIONUCLEI_JOB_DIR", "/tmp/bionuclei-community-jobs"))
 DB_PATH = JOB_ROOT / "jobs.sqlite3"
 JOB_ROOT.mkdir(parents=True, exist_ok=True)
 MAX_UPLOAD_BYTES = int(os.getenv("BIONUCLEI_MAX_UPLOAD_BYTES", str(25 * 1024 * 1024)))
-# Protection for a small shared server:
-#  - at most MAX_CONCURRENT_JOBS analyses run at once, the rest wait in the queue,
-#  - at most MAX_ACTIVE_JOBS jobs are queued or running in total, MAX_ACTIVE_JOBS_PER_USER per guest or account,
-#  - a TIFF whose pixels would decode to more than MAX_DECODED_BYTES is refused before decoding,
-#    so a small compressed file cannot expand to fill the server's memory.
-MAX_CONCURRENT_JOBS = max(1, int(os.getenv("BIONUCLEI_MAX_CONCURRENT_JOBS", "2")))
-MAX_ACTIVE_JOBS = max(1, int(os.getenv("BIONUCLEI_MAX_ACTIVE_JOBS", "8")))
-MAX_ACTIVE_JOBS_PER_USER = max(1, int(os.getenv("BIONUCLEI_MAX_ACTIVE_JOBS_PER_USER", "2")))
-MAX_DECODED_BYTES = int(os.getenv("BIONUCLEI_MAX_DECODED_BYTES", str(512 * 1024 * 1024)))
-ACTIVE_STATUSES = ("queued", "planning", "running", "measuring", "expert_review", "packaging")
-_RUN_SLOTS = threading.BoundedSemaphore(MAX_CONCURRENT_JOBS)
-
-
-class ServerBusyError(Exception):
-    """Too many analyses are queued. The caller should retry later (HTTP 429)."""
-
-
-def _active_job_counts(user_id: str) -> tuple[int, int]:
-    placeholders = ",".join("?" for _ in ACTIVE_STATUSES)
-    with DB_LOCK, _db() as conn:
-        total = conn.execute(f"SELECT COUNT(*) FROM jobs WHERE status IN ({placeholders})", ACTIVE_STATUSES).fetchone()[0]
-        mine = conn.execute(f"SELECT COUNT(*) FROM jobs WHERE status IN ({placeholders}) AND user_id = ?", (*ACTIVE_STATUSES, user_id)).fetchone()[0]
-    return int(total), int(mine)
-
-
-def _decoded_tiff_bytes(data: bytes) -> int:
-    """Bytes the largest image series would need once decoded, read from the TIFF header only."""
-    import io
-
-    with tifffile.TiffFile(io.BytesIO(data)) as tif:
-        sizes = [int(np.prod(series.shape)) * np.dtype(series.dtype).itemsize for series in tif.series]
-    return max(sizes or [0])
 DEFAULT_RESULT_RETENTION_HOURS = int(os.getenv("BIONUCLEI_RESULT_RETENTION_HOURS", "1"))
 ENABLED_MODULES = {"nuclei", "morphology", "intensity"}
 ALLOWED_UPLOAD_SUFFIXES = {".tif", ".tiff", ".nd2"}
@@ -590,12 +558,6 @@ def _extended_reports(inference_input: Path, output: Path, modules: set[str]) ->
     return summary
 
 
-def _run_in_slot(*args, **kwargs) -> None:
-    """Wait for a free run slot, so only MAX_CONCURRENT_JOBS analyses use the CPU and memory at once."""
-    with _RUN_SLOTS:
-        _run(*args, **kwargs)
-
-
 def _run(job_id: str, user_id: str, image_path: Path, original_name: str, research_consent: bool, algorithm_profile: str, analysis_modules: set[str], *, channel: int, time: int, z: int, field: int) -> None:
     root = _job_dir(job_id)
     output = root / "results"
@@ -700,18 +662,6 @@ def create_job(data: bytes, original_name: str, user_id: str, research_consent: 
         raise ValueError(f"Unsupported analysis modules: {', '.join(sorted(unknown))}")
     if any(value < 0 for value in (channel, time, z, field)):
         raise ValueError("ND2 indices must be non-negative")
-    if kind.kind in ("tiff", "bigtiff"):
-        try:
-            decoded = _decoded_tiff_bytes(data)
-        except Exception as exc:
-            raise ValueError("The TIFF could not be read. Check that the file is complete and not damaged.") from exc
-        if decoded > MAX_DECODED_BYTES:
-            raise ValueError(f"The image would need {decoded / 2**20:.0f} MiB once decoded, more than this server allows ({MAX_DECODED_BYTES / 2**20:.0f} MiB). Crop it or send one channel and plane.")
-    total, mine = _active_job_counts(user_id)
-    if mine >= MAX_ACTIVE_JOBS_PER_USER:
-        raise ServerBusyError(f"You already have {mine} analyses waiting or running. Wait for one to finish, then try again.")
-    if total >= MAX_ACTIVE_JOBS:
-        raise ServerBusyError("The server is busy with other analyses. Try again in a minute.")
     job_id = uuid.uuid4().hex
     root = _job_dir(job_id)
     root.mkdir(parents=True, exist_ok=True)
@@ -722,7 +672,7 @@ def create_job(data: bytes, original_name: str, user_id: str, research_consent: 
         conn.execute("INSERT INTO jobs(id,status,created_at,updated_at,expires_at,user_id,input_name,retained_copy,research_consent,algorithm_profile,analysis_modules) VALUES(?,?,?,?,?,?,?,?,?,?,?)", (job_id,"queued",_now().isoformat(),_now().isoformat(),expires.isoformat(),user_id,original_name,0,0,algorithm_profile,",".join(sorted(modules))))
         conn.commit()
     worker = threading.Thread(
-        target=_run_in_slot,
+        target=_run,
         args=(job_id, user_id, input_path, original_name, False, algorithm_profile, modules),
         kwargs={"channel": channel, "time": time, "z": z, "field": field},
         name=f"bionuclei-job-{job_id[:8]}",
@@ -1025,3 +975,4 @@ def _cleanup_loop() -> None:
 
 
 threading.Thread(target=_cleanup_loop, name="bionuclei-expiry-cleaner", daemon=True).start()
+# CI bisect C
