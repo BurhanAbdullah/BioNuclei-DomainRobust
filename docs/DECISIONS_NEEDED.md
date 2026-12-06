@@ -17,6 +17,8 @@ The default `pip install` on Linux pulls CUDA PyTorch (5.5 GB environment). The 
 - [ ] Required reviews: at least one approving review once a second maintainer has write access.
 - [ ] Signed commits: optional. Recommended once both maintainers have signing keys.
 - [ ] Admin rights: list who has admin on the GitHub repository and the Render account. Keep it to the two founders.
+- [ ] Turn on the Dependency graph (Settings, Code security). The new Dependency review check needs it.
+- [ ] In Supabase, confirm row-level security is on for every table. The site's publishable key is public by design, so row-level security is what protects the data.
 - [ ] Turn on GitHub private vulnerability reporting (SECURITY.md relies on it), secret scanning and push protection (Settings, Code security).
 - [ ] Delete the stale branches `ci/baseline-memory-check`, `ci/bisect-a`, `ci/bisect-b`, `ci/bisect-c` (diagnostic only, their PRs are closed).
 
