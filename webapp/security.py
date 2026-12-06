@@ -1,0 +1,160 @@
+"""HTTP hardening shared by the BioNuclei web services.
+
+Two pieces:
+
+* ``SecurityHeadersMiddleware`` adds strict response headers. The API returns JSON
+  and files, never pages, so its Content-Security-Policy forbids everything.
+* ``RateLimitMiddleware`` limits requests per client address with a token bucket
+  kept in memory. It is a first line against bots and resource exhaustion on a
+  single small instance. It is not shared between instances.
+
+Client addresses come from the TCP peer. When the service runs behind a proxy that
+appends to ``X-Forwarded-For`` (Render does), set ``BIONUCLEI_TRUST_PROXY=1`` so the
+last address in that header, the one the proxy itself added, is used instead. Earlier
+entries are ignored because a client can write them. Without that setting the whole
+header is ignored.
+"""
+from __future__ import annotations
+
+import math
+import os
+import threading
+import time
+from dataclasses import dataclass
+
+from starlette.middleware.base import BaseHTTPMiddleware
+from starlette.requests import Request
+from starlette.responses import JSONResponse, Response
+
+SECURITY_HEADERS = {
+    "Strict-Transport-Security": "max-age=31536000; includeSubDomains",
+    "X-Content-Type-Options": "nosniff",
+    "Referrer-Policy": "no-referrer",
+    "X-Frame-Options": "DENY",
+    "Content-Security-Policy": "default-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'",
+    "Permissions-Policy": "camera=(), microphone=(), geolocation=(), payment=(), usb=(), interest-cohort=()",
+    "Cross-Origin-Opener-Policy": "same-origin",
+    "Cross-Origin-Resource-Policy": "cross-origin",
+    "Cache-Control": "no-store",
+}
+
+
+class SecurityHeadersMiddleware(BaseHTTPMiddleware):
+    async def dispatch(self, request: Request, call_next) -> Response:
+        response = await call_next(request)
+        for name, value in SECURITY_HEADERS.items():
+            response.headers.setdefault(name, value)
+        return response
+
+
+@dataclass(frozen=True)
+class Rule:
+    """``capacity`` requests at once, refilled at ``per_minute`` requests per minute."""
+
+    capacity: int
+    per_minute: float
+
+
+def _env_int(name: str, default: int) -> int:
+    try:
+        return max(1, int(os.getenv(name, str(default))))
+    except ValueError:
+        return default
+
+
+DEFAULT_RULES: dict[str, Rule] = {
+    # New guest identities are cheap to request and let a client dodge per-user quotas.
+    "/guest-session": Rule(_env_int("BIONUCLEI_RATE_GUEST_BURST", 5), _env_int("BIONUCLEI_RATE_GUEST_PER_MIN", 10)),
+    # Each upload starts CPU work.
+    "/analyze": Rule(_env_int("BIONUCLEI_RATE_ANALYZE_BURST", 4), _env_int("BIONUCLEI_RATE_ANALYZE_PER_MIN", 6)),
+    "/predict": Rule(_env_int("BIONUCLEI_RATE_ANALYZE_BURST", 4), _env_int("BIONUCLEI_RATE_ANALYZE_PER_MIN", 6)),
+    "/evaluate": Rule(_env_int("BIONUCLEI_RATE_ANALYZE_BURST", 4), _env_int("BIONUCLEI_RATE_ANALYZE_PER_MIN", 6)),
+    # Everything else, including progress polling.
+    "*": Rule(_env_int("BIONUCLEI_RATE_DEFAULT_BURST", 120), _env_int("BIONUCLEI_RATE_DEFAULT_PER_MIN", 240)),
+}
+EXEMPT_PATHS = {"/health", "/"}
+
+
+class TokenBuckets:
+    def __init__(self, max_keys: int = 50_000) -> None:
+        self._buckets: dict[tuple[str, str], tuple[float, float]] = {}
+        self._lock = threading.Lock()
+        self._max_keys = max_keys
+
+    def take(self, key: tuple[str, str], rule: Rule, now: float | None = None) -> float:
+        """Spend one token. Returns 0 when allowed, else seconds until a token is free."""
+        now = time.monotonic() if now is None else now
+        rate = rule.per_minute / 60.0
+        with self._lock:
+            tokens, last = self._buckets.get(key, (float(rule.capacity), now))
+            tokens = min(float(rule.capacity), tokens + (now - last) * rate)
+            if tokens >= 1.0:
+                self._buckets[key] = (tokens - 1.0, now)
+                allowed = 0.0
+            else:
+                self._buckets[key] = (tokens, now)
+                allowed = (1.0 - tokens) / rate
+            if len(self._buckets) > self._max_keys:
+                # Drop the oldest half. Full buckets carry no state worth keeping.
+                for stale in sorted(self._buckets, key=lambda k: self._buckets[k][1])[: self._max_keys // 2]:
+                    self._buckets.pop(stale, None)
+        return allowed
+
+
+def client_address(request: Request) -> str:
+    if os.getenv("BIONUCLEI_TRUST_PROXY") == "1":
+        forwarded = request.headers.get("x-forwarded-for", "")
+        last = forwarded.split(",")[-1].strip()
+        if last:
+            return last
+    return request.client.host if request.client else "unknown"
+
+
+class RateLimitMiddleware(BaseHTTPMiddleware):
+    def __init__(self, app, rules: dict[str, Rule] | None = None, buckets: TokenBuckets | None = None) -> None:
+        super().__init__(app)
+        self.rules = rules or DEFAULT_RULES
+        self.buckets = buckets or TokenBuckets()
+
+    async def dispatch(self, request: Request, call_next) -> Response:
+        path = request.url.path
+        if request.method == "OPTIONS" or path in EXEMPT_PATHS or os.getenv("BIONUCLEI_RATE_LIMIT") == "off":
+            return await call_next(request)
+        name = path if path in self.rules else "*"
+        wait = self.buckets.take((client_address(request), name), self.rules[name])
+        if wait > 0:
+            return JSONResponse(
+                {"detail": "Too many requests from this address. Wait a moment and try again."},
+                status_code=429,
+                headers={"Retry-After": str(max(1, math.ceil(wait)))},
+            )
+        return await call_next(request)
+
+
+class BodySizeLimitMiddleware(BaseHTTPMiddleware):
+    """Refuse a request whose declared body is larger than the limit, before reading it."""
+
+    def __init__(self, app, max_bytes: int) -> None:
+        super().__init__(app)
+        self.max_bytes = max_bytes
+
+    async def dispatch(self, request: Request, call_next) -> Response:
+        declared = request.headers.get("content-length")
+        if declared is not None:
+            try:
+                too_big = int(declared) > self.max_bytes
+            except ValueError:
+                return JSONResponse({"detail": "Invalid Content-Length header."}, status_code=400)
+            if too_big:
+                return JSONResponse(
+                    {"detail": f"The upload is larger than this server accepts ({self.max_bytes // 2**20} MiB)."},
+                    status_code=413,
+                )
+        return await call_next(request)
+
+
+def harden(app, max_body_bytes: int) -> None:
+    """Install the middlewares. Starlette runs the last added first, so size and rate checks run before the app."""
+    app.add_middleware(SecurityHeadersMiddleware)
+    app.add_middleware(BodySizeLimitMiddleware, max_bytes=max_body_bytes)
+    app.add_middleware(RateLimitMiddleware)

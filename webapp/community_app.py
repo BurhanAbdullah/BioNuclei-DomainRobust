@@ -11,6 +11,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, Response
 
 from .app import _checkpoint, _png_data_url
+from .security import harden
 from .auth import authenticate_backup, authenticate_optional, create_guest_token
 from . import community as community_service
 from .community import DEFAULT_RESULT_RETENTION_HOURS, MAX_UPLOAD_BYTES, ServerBusyError, create_job, delete_job, delete_research_copy, get_archive, get_file, get_job, get_jobs_for_user
@@ -37,6 +38,8 @@ def _configured_origins(value: str | None) -> list[str]:
 
 
 allowed_origins = _configured_origins(os.getenv("BIONUCLEI_ALLOWED_ORIGINS"))
+# Security headers, body size and rate limits run inside CORS, so even a refusal carries CORS headers the page can read.
+harden(app, max_body_bytes=MAX_UPLOAD_BYTES + 1024 * 1024)
 app.add_middleware(CORSMiddleware,allow_origins=allowed_origins or ["*"],allow_credentials=False,allow_methods=["GET","POST","DELETE"],allow_headers=["*"])
 
 @app.get("/")

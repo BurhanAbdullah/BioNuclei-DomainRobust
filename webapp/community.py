@@ -61,13 +61,24 @@ def _active_job_counts(user_id: str) -> tuple[int, int]:
     return int(total), int(mine)
 
 
-def _decoded_tiff_bytes(data: bytes) -> int:
-    """Bytes the largest image series would need once decoded, read from the TIFF header only."""
+MAX_TIFF_PAGES = int(os.getenv("BIONUCLEI_MAX_TIFF_PAGES", "2000"))
+MAX_PLANE_PIXELS = int(os.getenv("BIONUCLEI_MAX_PLANE_PIXELS", str(100_000_000)))
+
+
+def _tiff_header_summary(data: bytes) -> tuple[int, int, int]:
+    """Decoded bytes of the largest series, page count and largest plane in pixels, from the TIFF header only."""
     import io
 
     with tifffile.TiffFile(io.BytesIO(data)) as tif:
         sizes = [int(np.prod(series.shape)) * np.dtype(series.dtype).itemsize for series in tif.series]
-    return max(sizes or [0])
+        pages = len(tif.pages)
+        plane = max((int(page.imagewidth) * int(page.imagelength) for page in tif.pages[:MAX_TIFF_PAGES + 1] if hasattr(page, "imagewidth")), default=0)
+    return max(sizes or [0]), pages, plane
+
+
+def _decoded_tiff_bytes(data: bytes) -> int:
+    """Bytes the largest image series would need once decoded, read from the TIFF header only."""
+    return _tiff_header_summary(data)[0]
 DEFAULT_RESULT_RETENTION_HOURS = int(os.getenv("BIONUCLEI_RESULT_RETENTION_HOURS", "1"))
 ENABLED_MODULES = {"nuclei", "morphology", "intensity"}
 ALLOWED_UPLOAD_SUFFIXES = {".tif", ".tiff", ".nd2"}
@@ -702,9 +713,13 @@ def create_job(data: bytes, original_name: str, user_id: str, research_consent: 
         raise ValueError("ND2 indices must be non-negative")
     if kind.kind in ("tiff", "bigtiff"):
         try:
-            decoded = _decoded_tiff_bytes(data)
+            decoded, pages, plane = _tiff_header_summary(data)
         except Exception as exc:
             raise ValueError("The TIFF could not be read. Check that the file is complete and not damaged.") from exc
+        if pages > MAX_TIFF_PAGES:
+            raise ValueError(f"The TIFF has {pages} pages, more than this server accepts ({MAX_TIFF_PAGES}). Send fewer planes, for example one channel or a Z projection.")
+        if plane > MAX_PLANE_PIXELS:
+            raise ValueError(f"One plane has {plane} pixels, more than this server accepts ({MAX_PLANE_PIXELS}). Crop the image first.")
         if decoded > MAX_DECODED_BYTES:
             raise ValueError(f"The image would need {decoded / 2**20:.0f} MiB once decoded, more than this server allows ({MAX_DECODED_BYTES / 2**20:.0f} MiB). Crop it or send one channel and plane.")
     total, mine = _active_job_counts(user_id)

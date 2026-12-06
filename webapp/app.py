@@ -24,6 +24,8 @@ from scipy import ndimage
 from PIL import Image
 
 from bionuclei.data import decode_instance_mask
+
+from .security import harden
 from bionuclei.inference import evaluate, predict
 from bionuclei.metrics import aji_score, boundary_f1, dice_coefficient, iou_score
 
@@ -33,6 +35,8 @@ app = FastAPI(
     description="HTTP adapter for deterministic BioNuclei bioimage-analysis operations.",
 )
 
+# Security headers, body size and rate limits run inside CORS, so refusals stay readable by the page.
+harden(app, max_body_bytes=int(os.getenv("BIONUCLEI_MAX_UPLOAD_BYTES", str(25 * 1024 * 1024))) + 1024 * 1024)
 allowed_origins = [origin.strip() for origin in os.getenv("BIONUCLEI_ALLOWED_ORIGINS", "*").split(",") if origin.strip()]
 app.add_middleware(
     CORSMiddleware,
