@@ -22,11 +22,17 @@ jobs:
           python-version: "3.11"
       - name: Install the project with every runtime extra
         run: |
-          python -m pip install --upgrade pip
+          python -m pip install --upgrade pip setuptools
           python -m pip install torch torchvision --index-url https://download.pytorch.org/whl/cpu
           python -m pip install -e '.[web,mcp]' pip-audit
       - name: Fail on any known vulnerability
         run: pip-audit --progress-spinner off --skip-editable
+      - name: Audit the CPU PyTorch builds by their PyPI version
+        # pip-audit cannot look up local versions such as 2.15.0+cpu, so check the same versions as published on PyPI.
+        run: |
+          python -m pip freeze | grep -E '^(torch|torchvision)==' | sed 's/+cpu//' > torch-requirements.txt
+          cat torch-requirements.txt
+          pip-audit --progress-spinner off --no-deps --disable-pip -r torch-requirements.txt
 
   codeql:
     name: CodeQL
@@ -50,6 +56,9 @@ jobs:
     name: Dependency review
     if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
+    # Needs the repository's Dependency graph setting. Until the maintainer turns it on
+    # (docs/DECISIONS_NEEDED.md, D3) this job reports but does not block.
+    continue-on-error: true
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
       - uses: actions/dependency-review-action@2031cfc080254a8a887f58cffee85186f0e49e48 # v4.9.0
@@ -75,4 +84,11 @@ jobs:
           grep " $file\$" checksums.txt | sha256sum --check --strict
           tar xzf "$file" gitleaks
       - name: Scan every commit
-        run: ./gitleaks git --redact --exit-code 1 .
+        run: ./gitleaks git --redact --verbose --exit-code 1 --report-format json --report-path gitleaks-report.json .
+      - name: Keep the redacted report
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: gitleaks-report
+          path: gitleaks-report.json
+          if-no-files-found: ignore
