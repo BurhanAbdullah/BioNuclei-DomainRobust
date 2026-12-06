@@ -722,7 +722,7 @@ def create_job(data: bytes, original_name: str, user_id: str, research_consent: 
         conn.execute("INSERT INTO jobs(id,status,created_at,updated_at,expires_at,user_id,input_name,retained_copy,research_consent,algorithm_profile,analysis_modules) VALUES(?,?,?,?,?,?,?,?,?,?,?)", (job_id,"queued",_now().isoformat(),_now().isoformat(),expires.isoformat(),user_id,original_name,0,0,algorithm_profile,",".join(sorted(modules))))
         conn.commit()
     worker = threading.Thread(
-        target=_run_in_slot,
+        target=_run,
         args=(job_id, user_id, input_path, original_name, False, algorithm_profile, modules),
         kwargs={"channel": channel, "time": time, "z": z, "field": field},
         name=f"bionuclei-job-{job_id[:8]}",
