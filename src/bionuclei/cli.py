@@ -26,13 +26,36 @@ def main() -> None:
     p_eval.add_argument("--ground-truth", type=Path, required=True, help="Ground-truth instance mask")
     p_eval.set_defaults(handler="evaluate")
 
+    p_verify = sub.add_parser("verify", help="Check the signature of a result bundle (zip or folder)")
+    p_verify.add_argument("bundle", type=Path, help="Result zip or folder that contains signature.json")
+    p_verify.add_argument("--public-key", required=True, help="Public key (base64) or a file that contains it")
+    p_verify.set_defaults(handler="verify")
+
     args = parser.parse_args()
+    if args.handler == "verify":
+        raise SystemExit(_verify(args.bundle, args.public_key))
     if args.handler == "predict":
         result = predict(args.input, args.checkpoint, args.output, args.device)
     else:
         result = evaluate(args.input, args.ground_truth, args.checkpoint, args.output, args.device)
     for key, value in result.items():
         print(f"{key}: {value}")
+
+
+def _verify(bundle: Path, public_key: str) -> int:
+    from .signing import verify_bundle
+
+    key_path = Path(public_key)
+    key = key_path.read_text().strip() if key_path.is_file() else public_key
+    report = verify_bundle(bundle, key)
+    if report.valid:
+        print(f"VALID: {len(report.files)} files signed by key {report.key_id} at {report.signed_at}.")
+        print("This proves the files are unchanged since the server signed them. It does not prove the measurements are correct.")
+        return 0
+    print("NOT VALID:")
+    for problem in report.problems:
+        print(f"  - {problem}")
+    return 1
 
 
 if __name__ == "__main__":
