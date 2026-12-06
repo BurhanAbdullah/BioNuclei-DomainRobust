@@ -52,11 +52,11 @@ jobs:
             fraction: 0.25
     steps:
       - name: Checkout exact E4 source revision
-        uses: actions/checkout@v6
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           ref: ${{ github.event.workflow_run.head_sha || github.sha }}
       - name: Set up Python
-        uses: actions/setup-python@v6
+        uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
         with:
           python-version: "3.11"
       - name: Install CPU PyTorch runtime
@@ -233,7 +233,7 @@ jobs:
           PY
       - name: Upload fraction evidence and diagnostics
         if: ${{ always() }}
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: e6-fraction-${{ matrix.label }}-${{ github.run_id }}
           path: |
@@ -251,9 +251,9 @@ jobs:
     timeout-minutes: 15
     steps:
       - name: Checkout
-        uses: actions/checkout@v6
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
       - name: Download fraction evidence
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
           pattern: e6-fraction-*-${{ github.run_id }}
           path: outputs/e6_fraction_evidence
@@ -264,7 +264,7 @@ jobs:
             --root outputs/e6_fraction_evidence \
             --output outputs/e6_external_few_shot_final/aggregate_results.json
       - name: Upload final E6 evidence
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: e6-external-few-shot-${{ github.run_id }}
           path: outputs/e6_external_few_shot_final/**

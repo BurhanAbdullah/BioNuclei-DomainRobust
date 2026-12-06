@@ -20,6 +20,10 @@ on:
         description: 'Completed BBBC039 baseline workflow run ID (optional; latest successful run is used when omitted)'
         required: false
 
+permissions:
+  contents: read
+  actions: read
+
 jobs:
   zero-shot:
     if: ${{ github.event_name == 'workflow_dispatch' || github.event_name == 'push' || github.event.workflow_run.conclusion == 'success' }}
@@ -29,8 +33,8 @@ jobs:
       actions: read
       contents: read
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
         with:
           python-version: '3.11'
       - name: Install CPU PyTorch and evaluation dependencies
@@ -61,7 +65,7 @@ jobs:
           echo "run_id=$RUN_ID" >> "$GITHUB_OUTPUT"
           echo "Using baseline run $RUN_ID"
       - name: Download baseline artifact
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
           github-token: ${{ secrets.GITHUB_TOKEN }}
           run-id: ${{ steps.run.outputs.run_id }}
@@ -112,7 +116,7 @@ jobs:
           PY
       - name: Upload zero-shot results
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: s-biad634-zero-shot-${{ github.run_id }}
           path: |
