@@ -327,7 +327,23 @@ _RESULT_ARTIFACTS = frozenset({
     "analysis_report.pdf",
     "analysis_report.json",
     "analysis_report.html",
+    "signature.json",
 })
+
+
+def _sign_results(output: Path) -> bool:
+    """Sign every result artifact when the server has a signing key. Returns True when signed.
+
+    The key comes from BIONUCLEI_SIGNING_KEY (raw Ed25519 private key, URL-safe base64),
+    set only in the server environment. Without it, bundles are produced unsigned.
+    """
+    key = os.getenv("BIONUCLEI_SIGNING_KEY", "").strip()
+    if not key:
+        return False
+    from bionuclei.signing import sign_files
+
+    sign_files(output, _RESULT_ARTIFACTS, key)
+    return True
 
 
 def _archive(job_id: str) -> Path:
@@ -642,6 +658,7 @@ def _run(job_id: str, user_id: str, image_path: Path, original_name: str, resear
         (output / "community_input.json").write_text(json.dumps({"source_filename":original_name,"source_sha256":input_sha256,**input_metadata}, indent=2) + "\n")
         _set_job(job_id, status="packaging")
         build_report(result, output)
+        _sign_results(output)
         _archive(job_id)
         expiry = _now() + timedelta(hours=DEFAULT_RESULT_RETENTION_HOURS)
         _set_job(job_id,status="completed",expires_at=expiry.isoformat(),input_sha256=input_sha256,input_name=original_name,retained_copy=0,research_consent=0)
