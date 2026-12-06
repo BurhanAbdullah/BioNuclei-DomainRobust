@@ -1,0 +1,6 @@
+# Reviewed findings, 6 December 2026. Both are the Supabase *publishable* key, which is
+# meant to be public in browser code. Access is controlled by row-level security in
+# Supabase (see docs/DECISIONS_NEEDED.md, D3). Any other key, including a Supabase
+# secret or service-role key, still fails the scan.
+3ae760bd01f1dfb8a2bd710125f05482b0ccece0:.github/workflows/keep_alive.yml:generic-api-key:32
+9405e34c9ed25c053a7c2c9682ffac7773c005a3:docs/assets/bionuclei-config.js:generic-api-key:8
