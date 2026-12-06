@@ -31,3 +31,15 @@ Drafts are in `docs/legal/`. They state facts about the service and are marked a
 ## D6. Independent security test
 
 Recommended before any paid or heavily advertised launch. Published guides give USD 5,000 to 30,000 for one web application. This costs money, so it is your call.
+
+## D7. IP model, ownership and trademark
+
+Options and a recommendation are in `docs/IP_STRATEGY.md` (recommendation: open core, after ownership is settled in writing and employer IP rules are checked, plus a DCO for contributions now). Trademark registration for "BioNuclei" is optional and costs money.
+
+## D8. Affiliation in CITATION.cff
+
+The brief describes BioNuclei as independent of any institution, but `CITATION.cff` lists "SRM University Delhi-NCR" as the author's affiliation. Options: (a) keep it, (b) remove it, (c) keep it and add a note that the project is independent. This touches IP (D7), so decide them together. Nothing was changed.
+
+## D9. Signing key for result bundles
+
+Generate it with `scripts/make_signing_key.py`, set `BIONUCLEI_SIGNING_KEY` on Render, commit the public key (`docs/SIGNED_RESULTS.md`). Until then bundles stay unsigned.
