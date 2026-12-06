@@ -21,6 +21,9 @@ dependencies = [
   "torchvision>=0.16",
   "pyyaml>=6.0",
   "tqdm>=4.66",
+  # Not imported directly. The CPU PyTorch index ships filelock 4.2.4, which has
+  # known CVEs fixed in 4.3.0, so this floor makes pip upgrade it.
+  "filelock>=4.3.0",
 ]
 
 [project.optional-dependencies]

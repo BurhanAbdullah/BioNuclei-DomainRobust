@@ -15,6 +15,7 @@ Start with [`docs/USER_GUIDE.md`](docs/USER_GUIDE.md). The package provides a `b
 ```bash
 python -m venv .venv
 . .venv/bin/activate            # Windows: .venv\Scripts\activate
+python -m pip install --upgrade pip setuptools   # the copies bundled with Python can have known CVEs
 # CPU-only PyTorch: about 1 GB instead of 5.5 GB on Linux (same 22 nuclei found on our test image)
 python -m pip install torch torchvision --index-url https://download.pytorch.org/whl/cpu
 python -m pip install -e .
