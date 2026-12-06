@@ -11,9 +11,10 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, Response
 
 from .app import _checkpoint, _png_data_url
+from .security import harden
 from .auth import authenticate_backup, authenticate_optional, create_guest_token
 from . import community as community_service
-from .community import DEFAULT_RESULT_RETENTION_HOURS, MAX_UPLOAD_BYTES, create_job, delete_job, delete_research_copy, get_archive, get_file, get_job, get_jobs_for_user
+from .community import DEFAULT_RESULT_RETENTION_HOURS, MAX_UPLOAD_BYTES, ServerBusyError, create_job, delete_job, delete_research_copy, get_archive, get_file, get_job, get_jobs_for_user
 
 
 app = FastAPI(title="BioNuclei Community Analyzer", version="0.3.3", description="Transient public image analysis service with optional account history.")
@@ -37,6 +38,8 @@ def _configured_origins(value: str | None) -> list[str]:
 
 
 allowed_origins = _configured_origins(os.getenv("BIONUCLEI_ALLOWED_ORIGINS"))
+# Security headers, body size and rate limits run inside CORS, so even a refusal carries CORS headers the page can read.
+harden(app, max_body_bytes=MAX_UPLOAD_BYTES + 1024 * 1024)
 app.add_middleware(CORSMiddleware,allow_origins=allowed_origins or ["*"],allow_credentials=False,allow_methods=["GET","POST","DELETE"],allow_headers=["*"])
 
 @app.get("/")
@@ -69,6 +72,7 @@ async def analyze(request:Request,image:Annotated[UploadFile,File(...)],research
     modules=[x.strip().lower() for x in analysis_modules.split(",") if x.strip()]
     try: job_id=create_job(data,image.filename or "uploaded-image.tif",user.id,False,algorithm_profile,modules,channel=nd2_channel,time=nd2_time,z=nd2_z,field=nd2_field)
     except ValueError as exc: raise HTTPException(status_code=400,detail=str(exc)) from exc
+    except ServerBusyError as exc: raise HTTPException(status_code=429,detail=str(exc),headers={"Retry-After":"60"}) from exc
     return {"job_id":job_id,"status":"queued","poll":f"/jobs/{job_id}","progress":f"/jobs/{job_id}/progress","account":user.email or ("guest" if user.guest else user.id),"guest":user.guest,"research_consent":False,"analysis_modules":modules}
 
 @app.get("/jobs")

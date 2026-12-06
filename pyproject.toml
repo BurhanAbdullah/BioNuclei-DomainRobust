@@ -1,11 +1,12 @@
 [build-system]
-requires = ["setuptools>=68", "wheel"]
+requires = ["setuptools>=77", "wheel"]
 build-backend = "setuptools.build_meta"
 
 [project]
 name = "bionuclei-domainrobust"
 version = "0.1.0"
-license = { text = "MIT" }
+license = "MIT"
+license-files = ["LICENSE"]
 description = "Domain-robust nuclear instance segmentation for fluorescence bioimaging"
 readme = "README.md"
 requires-python = ">=3.10"
@@ -20,6 +21,9 @@ dependencies = [
   "torchvision>=0.16",
   "pyyaml>=6.0",
   "tqdm>=4.66",
+  # Not imported directly. The CPU PyTorch index ships filelock 4.2.4, which has
+  # known CVEs fixed in 4.3.0, so this floor makes pip upgrade it.
+  "filelock>=4.3.0",
 ]
 
 [project.optional-dependencies]
@@ -54,6 +58,9 @@ bionuclei-community = "webapp.community_app:main"
 
 [tool.setuptools.packages.find]
 where = ["src"]
+
+[tool.setuptools.package-data]
+bionuclei = ["model_registry.json"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

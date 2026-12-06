@@ -4,7 +4,7 @@
 import { detect3d, measureSpot3d } from './foci3d.js?v=27dc3accf0';
 import { FOCI_METHODS, detect, measureSpot, assign, perNucleus, summarize } from './foci.js?v=6ae7f13640';
 import { label, otsu, cleanMask } from './labels.js?v=069e3be880';
-import { readTiff } from './tiff.js?v=553c74d135';
+import { readTiff } from './tiff.js?v=5875baecf9';
 import { getPlane, SOFTWARE, StudioError } from './stack.js?v=8ccf33ec96';
 import { toCsv } from './export.js?v=6f4770cdca';
 

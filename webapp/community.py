@@ -36,6 +36,49 @@ JOB_ROOT = Path(os.getenv("BIONUCLEI_JOB_DIR", "/tmp/bionuclei-community-jobs"))
 DB_PATH = JOB_ROOT / "jobs.sqlite3"
 JOB_ROOT.mkdir(parents=True, exist_ok=True)
 MAX_UPLOAD_BYTES = int(os.getenv("BIONUCLEI_MAX_UPLOAD_BYTES", str(25 * 1024 * 1024)))
+# Protection for a small shared server:
+#  - at most MAX_CONCURRENT_JOBS analyses run at once, the rest wait in the queue,
+#  - at most MAX_ACTIVE_JOBS jobs are queued or running in total, MAX_ACTIVE_JOBS_PER_USER per guest or account,
+#  - a TIFF whose pixels would decode to more than MAX_DECODED_BYTES is refused before decoding,
+#    so a small compressed file cannot expand to fill the server's memory.
+MAX_CONCURRENT_JOBS = max(1, int(os.getenv("BIONUCLEI_MAX_CONCURRENT_JOBS", "2")))
+MAX_ACTIVE_JOBS = max(1, int(os.getenv("BIONUCLEI_MAX_ACTIVE_JOBS", "8")))
+MAX_ACTIVE_JOBS_PER_USER = max(1, int(os.getenv("BIONUCLEI_MAX_ACTIVE_JOBS_PER_USER", "2")))
+MAX_DECODED_BYTES = int(os.getenv("BIONUCLEI_MAX_DECODED_BYTES", str(512 * 1024 * 1024)))
+ACTIVE_STATUSES = ("queued", "planning", "running", "measuring", "expert_review", "packaging")
+_RUN_SLOTS = threading.BoundedSemaphore(MAX_CONCURRENT_JOBS)
+
+
+class ServerBusyError(Exception):
+    """Too many analyses are queued. The caller should retry later (HTTP 429)."""
+
+
+def _active_job_counts(user_id: str) -> tuple[int, int]:
+    placeholders = ",".join("?" for _ in ACTIVE_STATUSES)
+    with DB_LOCK, _db() as conn:
+        total = conn.execute(f"SELECT COUNT(*) FROM jobs WHERE status IN ({placeholders})", ACTIVE_STATUSES).fetchone()[0]
+        mine = conn.execute(f"SELECT COUNT(*) FROM jobs WHERE status IN ({placeholders}) AND user_id = ?", (*ACTIVE_STATUSES, user_id)).fetchone()[0]
+    return int(total), int(mine)
+
+
+MAX_TIFF_PAGES = int(os.getenv("BIONUCLEI_MAX_TIFF_PAGES", "2000"))
+MAX_PLANE_PIXELS = int(os.getenv("BIONUCLEI_MAX_PLANE_PIXELS", str(100_000_000)))
+
+
+def _tiff_header_summary(data: bytes) -> tuple[int, int, int]:
+    """Decoded bytes of the largest series, page count and largest plane in pixels, from the TIFF header only."""
+    import io
+
+    with tifffile.TiffFile(io.BytesIO(data)) as tif:
+        sizes = [int(np.prod(series.shape)) * np.dtype(series.dtype).itemsize for series in tif.series]
+        pages = len(tif.pages)
+        plane = max((int(page.imagewidth) * int(page.imagelength) for page in tif.pages[:MAX_TIFF_PAGES + 1] if hasattr(page, "imagewidth")), default=0)
+    return max(sizes or [0]), pages, plane
+
+
+def _decoded_tiff_bytes(data: bytes) -> int:
+    """Bytes the largest image series would need once decoded, read from the TIFF header only."""
+    return _tiff_header_summary(data)[0]
 DEFAULT_RESULT_RETENTION_HOURS = int(os.getenv("BIONUCLEI_RESULT_RETENTION_HOURS", "1"))
 ENABLED_MODULES = {"nuclei", "morphology", "intensity"}
 ALLOWED_UPLOAD_SUFFIXES = {".tif", ".tiff", ".nd2"}
@@ -284,7 +327,23 @@ _RESULT_ARTIFACTS = frozenset({
     "analysis_report.pdf",
     "analysis_report.json",
     "analysis_report.html",
+    "signature.json",
 })
+
+
+def _sign_results(output: Path) -> bool:
+    """Sign every result artifact when the server has a signing key. Returns True when signed.
+
+    The key comes from BIONUCLEI_SIGNING_KEY (raw Ed25519 private key, URL-safe base64),
+    set only in the server environment. Without it, bundles are produced unsigned.
+    """
+    key = os.getenv("BIONUCLEI_SIGNING_KEY", "").strip()
+    if not key:
+        return False
+    from bionuclei.signing import sign_files
+
+    sign_files(output, _RESULT_ARTIFACTS, key)
+    return True
 
 
 def _archive(job_id: str) -> Path:
@@ -558,6 +617,12 @@ def _extended_reports(inference_input: Path, output: Path, modules: set[str]) ->
     return summary
 
 
+def _run_in_slot(*args, **kwargs) -> None:
+    """Wait for a free run slot, so only MAX_CONCURRENT_JOBS analyses use the CPU and memory at once."""
+    with _RUN_SLOTS:
+        _run(*args, **kwargs)
+
+
 def _run(job_id: str, user_id: str, image_path: Path, original_name: str, research_consent: bool, algorithm_profile: str, analysis_modules: set[str], *, channel: int, time: int, z: int, field: int) -> None:
     root = _job_dir(job_id)
     output = root / "results"
@@ -593,6 +658,7 @@ def _run(job_id: str, user_id: str, image_path: Path, original_name: str, resear
         (output / "community_input.json").write_text(json.dumps({"source_filename":original_name,"source_sha256":input_sha256,**input_metadata}, indent=2) + "\n")
         _set_job(job_id, status="packaging")
         build_report(result, output)
+        _sign_results(output)
         _archive(job_id)
         expiry = _now() + timedelta(hours=DEFAULT_RESULT_RETENTION_HOURS)
         _set_job(job_id,status="completed",expires_at=expiry.isoformat(),input_sha256=input_sha256,input_name=original_name,retained_copy=0,research_consent=0)
@@ -662,6 +728,22 @@ def create_job(data: bytes, original_name: str, user_id: str, research_consent: 
         raise ValueError(f"Unsupported analysis modules: {', '.join(sorted(unknown))}")
     if any(value < 0 for value in (channel, time, z, field)):
         raise ValueError("ND2 indices must be non-negative")
+    if kind.kind in ("tiff", "bigtiff"):
+        try:
+            decoded, pages, plane = _tiff_header_summary(data)
+        except Exception as exc:
+            raise ValueError("The TIFF could not be read. Check that the file is complete and not damaged.") from exc
+        if pages > MAX_TIFF_PAGES:
+            raise ValueError(f"The TIFF has {pages} pages, more than this server accepts ({MAX_TIFF_PAGES}). Send fewer planes, for example one channel or a Z projection.")
+        if plane > MAX_PLANE_PIXELS:
+            raise ValueError(f"One plane has {plane} pixels, more than this server accepts ({MAX_PLANE_PIXELS}). Crop the image first.")
+        if decoded > MAX_DECODED_BYTES:
+            raise ValueError(f"The image would need {decoded / 2**20:.0f} MiB once decoded, more than this server allows ({MAX_DECODED_BYTES / 2**20:.0f} MiB). Crop it or send one channel and plane.")
+    total, mine = _active_job_counts(user_id)
+    if mine >= MAX_ACTIVE_JOBS_PER_USER:
+        raise ServerBusyError(f"You already have {mine} analyses waiting or running. Wait for one to finish, then try again.")
+    if total >= MAX_ACTIVE_JOBS:
+        raise ServerBusyError("The server is busy with other analyses. Try again in a minute.")
     job_id = uuid.uuid4().hex
     root = _job_dir(job_id)
     root.mkdir(parents=True, exist_ok=True)
@@ -672,7 +754,7 @@ def create_job(data: bytes, original_name: str, user_id: str, research_consent: 
         conn.execute("INSERT INTO jobs(id,status,created_at,updated_at,expires_at,user_id,input_name,retained_copy,research_consent,algorithm_profile,analysis_modules) VALUES(?,?,?,?,?,?,?,?,?,?,?)", (job_id,"queued",_now().isoformat(),_now().isoformat(),expires.isoformat(),user_id,original_name,0,0,algorithm_profile,",".join(sorted(modules))))
         conn.commit()
     worker = threading.Thread(
-        target=_run,
+        target=_run_in_slot,
         args=(job_id, user_id, input_path, original_name, False, algorithm_profile, modules),
         kwargs={"channel": channel, "time": time, "z": z, "field": field},
         name=f"bionuclei-job-{job_id[:8]}",

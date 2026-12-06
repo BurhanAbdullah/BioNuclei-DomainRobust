@@ -14,18 +14,21 @@ Start with [`docs/USER_GUIDE.md`](docs/USER_GUIDE.md). The package provides a `b
 
 ```bash
 python -m venv .venv
+. .venv/bin/activate            # Windows: .venv\Scripts\activate
+python -m pip install --upgrade pip setuptools   # the copies bundled with Python can have known CVEs
+# CPU-only PyTorch: about 1 GB instead of 5.5 GB on Linux (same 22 nuclei found on our test image)
+python -m pip install torch torchvision --index-url https://download.pytorch.org/whl/cpu
 python -m pip install -e .
-bionuclei --help
-bionuclei --version
+bionuclei doctor                # checks Python, packages, CPU, memory, disk and the model
+bionuclei demo                  # segments a synthetic sample image end to end
 ```
 
-Prediction requires a compatible `.pt` checkpoint:
+No GPU is needed. On a 2-core Linux machine, installing with the CPU wheel and running a first prediction took 28 seconds (measured 6 December 2026, `docs/COMPUTE_BUDGET.md`), not counting the one-time model download.
+
+Prediction downloads the released checkpoint on first use and checks its SHA-256 (`src/bionuclei/model_registry.json`). Pass `--checkpoint` to use your own copy:
 
 ```bash
-bionuclei predict \
-  --input my_fluorescence_image.tif \
-  --checkpoint model.pt \
-  --output results/
+bionuclei predict --input my_fluorescence_image.tif --output results/
 ```
 
 Evaluation requires ground truth:

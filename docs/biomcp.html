@@ -7,7 +7,7 @@
 <meta name="description" content="BioMCP connects AI agents and scientific software through validated Model Context Protocol interfaces, controlled execution, and reproducible scientific artifacts.">
 <link rel="icon" href="assets/logo-mark.svg" type="image/svg+xml">
 <link rel="preload" href="assets/fonts/inter-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="assets/site.css?v=6790813e91">
+<link rel="stylesheet" href="assets/site.css?v=2eca421bd2">
 </head>
 <body>
 <nav class="site-nav"><div class="wrap nav-inner">
@@ -36,7 +36,7 @@
 
 <section class="biomcp-section alt"><div class="wrap">
 <div class="section-head"><div class="kicker">Available capabilities</div><h2>What can be used now?</h2><p class="intro">The following describes the current default branch and the separately identified external server. Experimental means the implementation is executable but has not passed every scientific validation gate.</p></div>
-<table class="biomcp-table"><thead><tr><th>Integration</th><th>Available operations</th><th>Status</th></tr></thead><tbody>
+<div class="table-scroll" role="region" aria-label="BioMCP integrations" tabindex="0"><table class="biomcp-table"><thead><tr><th>Integration</th><th>Available operations</th><th>Status</th></tr></thead><tbody>
 <tr><td><strong>BioImage</strong></td><td>TIFF image inspection, intensity summaries, and Otsu threshold summaries through MCP.</td><td>Experimental · installable</td></tr>
 <tr><td><strong>ImageJ / Fiji</strong></td><td>Runtime status and controlled macro invocation for an explicitly configured local ImageJ/Fiji executable.</td><td>Experimental · installable</td></tr>
 <tr><td><strong>LLM Gateway</strong></td><td>Model discovery, completion, chat, tool-calling, and allowlisted downstream MCP discovery/invocation for configured compatible providers.</td><td>Experimental · installable</td></tr>
@@ -45,7 +45,7 @@
 <tr><td><strong>OME microscopy metadata</strong></td><td>Image axes, dimensions, channel labels, physical calibration, OME-TIFF and declared OME-Zarr v2 metadata layout.</td><td>Milestone 2 · PR under review</td></tr>
 <tr><td><strong>Sequence and annotation</strong></td><td>FASTA/FASTQ parsing with Biopython; GFF3/GTF feature summaries; VCF header and variant summaries; SHA-256 source identity; BLAST+ executable discovery only.</td><td>Milestone 3 · PR ready for review</td></tr>
 <tr><td><strong>PyMOL, CellProfiler, BLAST+</strong></td><td>Structural biology, image-analysis pipeline, and sequence-search adapters.</td><td>Planned · not yet implemented</td></tr>
-</tbody></table>
+</tbody></table></div>
 <p class="note">A server marked external is not bundled into the BioMCP distribution. Optional scientific software and external executables must be installed and configured separately. Planned integrations are not callable tools.</p>
 </div></section>
 
