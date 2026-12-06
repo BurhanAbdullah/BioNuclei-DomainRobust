@@ -1,0 +1,19 @@
+{
+  "format": "bionuclei-model-registry/1",
+  "default": "bbbc039-v1",
+  "models": {
+    "bbbc039-v1": {
+      "name": "BioNuclei Boundary U-Net, BBBC039",
+      "url": "https://github.com/BurhanAbdullah/BioNuclei-DomainRobust/releases/download/checkpoint-bbbc039-v1/bionuclei_bbbc039.pt",
+      "sha256": "7209a6990514380804210292ac208b0f3b0b0a054338a145e1916044762d7c92",
+      "filename": "bionuclei_bbbc039.pt",
+      "licence": "MIT (weights). Training data BBBC039, see docs/DATASETS.md for its terms",
+      "intended_domain": "2-D fluorescence images of nuclei (DAPI or Hoechst), similar to U2OS cells in BBBC039",
+      "known_limits": [
+        "Trained on one source domain. Accuracy on other microscopes, stains or cell types is not guaranteed (see the E3 to E7 results).",
+        "2-D only. 3-D stacks must be projected or processed plane by plane.",
+        "Research use only, not for clinical diagnosis."
+      ]
+    }
+  }
+}
