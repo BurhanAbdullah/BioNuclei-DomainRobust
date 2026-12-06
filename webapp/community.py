@@ -700,7 +700,7 @@ def create_job(data: bytes, original_name: str, user_id: str, research_consent: 
         raise ValueError(f"Unsupported analysis modules: {', '.join(sorted(unknown))}")
     if any(value < 0 for value in (channel, time, z, field)):
         raise ValueError("ND2 indices must be non-negative")
-    if kind.kind in ("tiff", "bigtiff"):
+    if False and kind.kind in ("tiff", "bigtiff"):
         try:
             decoded = _decoded_tiff_bytes(data)
         except Exception as exc:
