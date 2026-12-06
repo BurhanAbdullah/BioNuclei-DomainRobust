@@ -45,9 +45,20 @@ export function parseImageJ(desc) {
   };
 }
 
+// XML allows either quote style around attribute values.
 function attr(xml, el, name) {
-  const m = xml.match(new RegExp(`<(?:\\w+:)?${el}\\b[^>]*\\s${name}="([^"]*)"`));
-  return m ? m[1] : null;
+  const m = xml.match(new RegExp(`<(?:\\w+:)?${el}\\b[^>]*?\\s${name}=(?:"([^"]*)"|'([^']*)')`));
+  return m ? decodeXml(m[1] ?? m[2]) : null;
+}
+
+// XML character references in attribute values, as an OME writer produces them ("H3K9me3 &amp; DAPI").
+// Decoded text is shown with textContent or escaped again on output, never inserted as HTML.
+export function decodeXml(v) {
+  return v.replace(/&(#x[0-9a-f]+|#\d+|amp|lt|gt|quot|apos);/gi, (m, e) => {
+    const k = e.toLowerCase();
+    if (k[0] === '#') { const cp = k[1] === 'x' ? parseInt(k.slice(2), 16) : parseInt(k.slice(1), 10); return cp > 0 && cp <= 0x10ffff ? String.fromCodePoint(cp) : ''; }
+    return { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'" }[k];
+  });
 }
 
 export function parseOme(desc) {
@@ -55,7 +66,8 @@ export function parseOme(desc) {
   const sizeOf = n => { const v = attr(desc, 'Pixels', n); return v == null ? 1 : parseInt(v, 10); };
   const order = attr(desc, 'Pixels', 'DimensionOrder') || 'XYZCT';
   const phys = (n) => { const v = attr(desc, 'Pixels', n); return v == null ? null : parseFloat(v); };
-  const channelNames = [...desc.matchAll(/<(?:\w+:)?Channel\b[^>]*>/g)].map(m => { const n = m[0].match(/\sName="([^"]*)"/); return n ? n[1] : null; });
+  // A Channel start tag, allowing ">" inside quoted attribute values.
+  const channelNames = [...desc.matchAll(/<(?:\w+:)?Channel\b(?:[^>"']|"[^"]*"|'[^']*')*>/g)].map(m => { const n = m[0].match(/\sName=(?:"([^"]*)"|'([^']*)')/); return n ? decodeXml(n[1] ?? n[2]) : null; });
   const imageCount = (desc.match(/<(?:\w+:)?Image\b/g) || []).length;
   return {
     order, sizeC: sizeOf('SizeC'), sizeZ: sizeOf('SizeZ'), sizeT: sizeOf('SizeT'),
