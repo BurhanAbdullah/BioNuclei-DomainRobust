@@ -9,7 +9,6 @@ from __future__ import annotations
 
 import io
 import json
-from pathlib import Path
 
 import numpy as np
 import pytest
@@ -17,7 +16,7 @@ import pytest
 tifffile = pytest.importorskip("tifffile")
 pytest.importorskip("playwright.sync_api")
 
-from test_studio_e2e import browser, server, spot_volume  # noqa: F401  (fixtures)
+from test_studio_e2e import browser, server, spot_volume  # noqa: E402, F401  (fixtures)
 
 HOOK = "window.__xss=(window.__xss||0)+1"
 PAYLOADS = [

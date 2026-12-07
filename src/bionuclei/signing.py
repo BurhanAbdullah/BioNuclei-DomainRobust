@@ -58,10 +58,12 @@ def generate_keypair() -> tuple[str, str]:
 
 
 def key_id(public_key_b64: str) -> str:
+    """Short fingerprint of a public key: the first 16 hex digits of its SHA-256."""
     return hashlib.sha256(_b64decode(public_key_b64)).hexdigest()[:16]
 
 
 def public_key_from_private(private_key_b64: str) -> str:
+    """Derive the public key that matches a private key."""
     Ed25519PrivateKey, _, serialization, _ = _crypto()
     private = Ed25519PrivateKey.from_private_bytes(_b64decode(private_key_b64))
     return _b64encode(private.public_key().public_bytes(serialization.Encoding.Raw, serialization.PublicFormat.Raw))
@@ -100,6 +102,8 @@ def sign_files(directory: Path, names: Iterable[str], private_key_b64: str, *, s
 
 @dataclass
 class Verification:
+    """Outcome of verify_bundle: valid only when the problem list is empty."""
+
     valid: bool
     key_id: str | None = None
     signed_at: str | None = None
