@@ -33,8 +33,9 @@ jobs:
         run: |
           docker image ls bionuclei:cpu --format '{{.Size}}'
           if docker run --rm --entrypoint sh bionuclei:cpu -c "pip list 2>/dev/null | grep -i nvidia"; then echo "CUDA packages found in the CPU image" >&2; exit 1; fi
-      - name: List every setuptools copy in the image (diagnostic)
-        run: docker run --rm --entrypoint sh bionuclei:cpu -c "find / -xdev \( -name 'setuptools-*' -o -name 'setuptools' \) 2>/dev/null | grep -v '^/proc'" || true
+      - name: Locate metadata that reports setuptools 70.3.0 (diagnostic)
+        run: |
+          docker run --rm --entrypoint sh bionuclei:cpu -c "grep -rlE '^Version: 70[.]3[.]0' / --include=METADATA --include=PKG-INFO 2>/dev/null; find / -xdev -name '*.whl' 2>/dev/null | grep -v '^/proc'" || true
       - name: bionuclei doctor inside the image
         run: docker run --rm bionuclei:cpu doctor
       - name: bionuclei demo inside the image, offline
