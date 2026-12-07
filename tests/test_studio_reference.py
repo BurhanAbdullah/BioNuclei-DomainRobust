@@ -23,7 +23,7 @@ pytestmark = pytest.mark.skipif(NODE is None, reason="Node.js is required for Im
 
 
 def run(*args: str) -> str:
-    done = subprocess.run([NODE, "--import", str(ROOT / "tests" / "js" / "register.mjs"), str(CLI), *args], capture_output=True, text=True, timeout=300)
+    done = subprocess.run([NODE, "--import", (ROOT / "tests" / "js" / "register.mjs").as_uri(), str(CLI), *args], capture_output=True, text=True, timeout=300)
     assert done.returncode == 0, done.stderr
     return done.stdout
 
