@@ -2,7 +2,8 @@
 #   docker build -f docker/Dockerfile.cpu -t bionuclei:cpu .
 #   docker run --rm bionuclei:cpu doctor
 #   docker run --rm -v "$PWD:/data" bionuclei:cpu predict --input /data/image.tif --output /data/results
-FROM python:3.11-slim
+# Python 3.12: its base image no longer bundles an old setuptools wheel for ensurepip.
+FROM python:3.12-slim
 
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
