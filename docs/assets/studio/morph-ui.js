@@ -151,20 +151,18 @@ export function mount(studio, root) {
       } catch (e) { studio.message(e.message, 'error'); } finally { q('#morphRun').disabled = false; q('#morphConsent').checked = false; }
       return;
     }
-    studio.message('Segmenting.', 'busy');
-    setTimeout(() => {
-      try {
-        const t0 = performance.now();
-        if (q('#morph3d').checked && s.sizeZ > 1) {
-          const vol = Array.from({ length: s.sizeZ }, (_, z) => getPlane(s, { c, z, t: studio.t }));
-          const out = segment3d(vol, s.width, s.height, { smooth: num('#morphSmooth', 1), minVolume: num('#morphMinVol', 200) });
-          finish({ ...out, parameters: { ...out.parameters, channel: c, seconds: +((performance.now() - t0) / 1000).toFixed(2) } }, 'classical 3-D segmentation (not machine learning)', true);
-        } else {
-          const out = segmentClassical(planeOf(c), s.width, s.height, { smooth: num('#morphSmooth', 1), minArea: num('#morphMinArea', 80), split: q('#morphSplit').checked, minDistance: num('#morphSeed', 8), excludeBorder: q('#morphBorder').checked });
-          finish({ ...out, parameters: { ...out.parameters, channel: c, seconds: +((performance.now() - t0) / 1000).toFixed(2) } }, 'classical segmentation (not machine learning)');
-        }
-      } catch (e) { studio.message(`Segmentation failed: ${e.message}`, 'error'); }
-    }, 20);
+    // Runs in a Web Worker with a Cancel button. null means cancelled or failed, and the status line says which.
+    const t0 = performance.now();
+    if (q('#morph3d').checked && s.sizeZ > 1) {
+      const vol = Array.from({ length: s.sizeZ }, (_, z) => getPlane(s, { c, z, t: studio.t }));
+      const out = await studio.task('Segmenting in 3-D…', 'segment3d', [vol, s.width, s.height, { smooth: num('#morphSmooth', 1), minVolume: num('#morphMinVol', 200) }]);
+      if (!out) return;
+      try { finish({ ...out, parameters: { ...out.parameters, channel: c, seconds: +((performance.now() - t0) / 1000).toFixed(2) } }, 'classical 3-D segmentation (not machine learning)', true); } catch (e) { studio.message(`Segmentation failed: ${e.message}`, 'error'); }
+    } else {
+      const out = await studio.task('Segmenting…', 'segmentClassical', [planeOf(c), s.width, s.height, { smooth: num('#morphSmooth', 1), minArea: num('#morphMinArea', 80), split: q('#morphSplit').checked, minDistance: num('#morphSeed', 8), excludeBorder: q('#morphBorder').checked }]);
+      if (!out) return;
+      try { finish({ ...out, parameters: { ...out.parameters, channel: c, seconds: +((performance.now() - t0) / 1000).toFixed(2) } }, 'classical segmentation (not machine learning)'); } catch (e) { studio.message(`Segmentation failed: ${e.message}`, 'error'); }
+    }
   }
 
   async function loadFile(file) {

@@ -195,20 +195,21 @@ export function mount(studio, root) {
   }
 
   // ---------- detection ----------
-  function run() {
+  async function run() {
     const s = studio.stack; if (!s) return;
     const c = +q('#fociChannel').value, method = q('#fociMethod').value;
     const opts = { method, diameter: num('#fociDiam', 3.5), sensitivity: num('#fociSens', 5), minDistance: num('#fociDist'), minArea: num('#fociMinA', 1), maxArea: num('#fociMaxA', Infinity), calibration: cal(),
       split: q('#fociSplit').checked, minDiameter: num('#fociDmin', 2), maxDiameter: num('#fociDmax', 8) };
     const is3d = use3d();
     if (!(opts.diameter > 0) || !(opts.sensitivity > 0)) { studio.message('Spot diameter and sensitivity must be positive numbers.', 'error'); return; }
-    studio.message('Detecting spots.', 'busy');
-    setTimeout(() => {
+    const t0 = performance.now();
+    // Runs in a Web Worker with a Cancel button. null means cancelled or failed, and the status line says which.
+    const out = is3d
+      ? await studio.task('Detecting spots in 3-D…', 'detect3d', [Array.from({ length: s.sizeZ }, (_, z) => getPlane(s, { c, z, t: studio.t })), s.width, s.height, { diameter: opts.diameter, zDiameter: num('#fociDz', 3), sensitivity: opts.sensitivity, minDistance: opts.minDistance, calibration: opts.calibration }])
+      : await studio.task('Detecting spots…', 'detect', [plane(c), s.width, s.height, opts]);
+    if (!out) return;
+    {
       try {
-        const t0 = performance.now();
-        const out = is3d
-          ? detect3d(Array.from({ length: s.sizeZ }, (_, z) => getPlane(s, { c, z, t: studio.t })), s.width, s.height, { diameter: opts.diameter, zDiameter: num('#fociDz', 3), sensitivity: opts.sensitivity, minDistance: opts.minDistance, calibration: opts.calibration })
-          : detect(plane(c), s.width, s.height, opts);
         const ms = performance.now() - t0;
         out.spots.forEach(sp => { sp.source = 'detected'; });
         st.result = { ...out, is3d, channel: c, channel_name: s.channels[c].name, z: studio.z, t: studio.t, ms, stackId: s, detectedAt: new Date().toISOString() };
@@ -221,7 +222,7 @@ export function mount(studio, root) {
       } catch (e) {
         studio.message(`Detection failed: ${e.message}`, 'error');
       }
-    }, 20);
+    }
   }
 
   // ---------- nuclei ----------
