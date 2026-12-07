@@ -1,0 +1,27 @@
+# BioNuclei command-line image, CPU only. No GPU, no CUDA libraries.
+#   docker build -f docker/Dockerfile.cpu -t bionuclei:cpu .
+#   docker run --rm bionuclei:cpu doctor
+#   docker run --rm -v "$PWD:/data" bionuclei:cpu predict --input /data/image.tif --output /data/results
+FROM python:3.11-slim
+
+ENV PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1 \
+    BIONUCLEI_CACHE=/opt/bionuclei-cache
+
+RUN useradd --create-home --uid 10001 bionuclei
+WORKDIR /opt/bionuclei
+COPY pyproject.toml README.md LICENSE ./
+COPY src ./src
+
+RUN python -m pip install --no-cache-dir --upgrade pip setuptools \
+    && python -m pip install --no-cache-dir --index-url https://download.pytorch.org/whl/cpu torch torchvision \
+    && python -m pip install --no-cache-dir . \
+    && mkdir -p "$BIONUCLEI_CACHE" && chown bionuclei "$BIONUCLEI_CACHE"
+
+# Bake the released checkpoint in, hash-checked, so the image works offline.
+USER bionuclei
+RUN python -c "from bionuclei.firstrun import ensure_checkpoint; print(ensure_checkpoint())"
+
+WORKDIR /data
+ENTRYPOINT ["bionuclei"]
+CMD ["--help"]
