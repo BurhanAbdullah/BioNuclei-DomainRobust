@@ -9,6 +9,8 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
     BIONUCLEI_CACHE=/opt/bionuclei-cache
 
+# Pick up Debian security fixes released after the base image was built.
+RUN apt-get update && apt-get upgrade -y && rm -rf /var/lib/apt/lists/*
 RUN useradd --create-home --uid 10001 bionuclei
 WORKDIR /opt/bionuclei
 COPY pyproject.toml README.md LICENSE ./
