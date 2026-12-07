@@ -90,7 +90,11 @@ def test_run_local_serves_site_and_api_and_saves_results_locally(tmp_path, check
             # Windows has no POSIX mode bits. There the key inherits the ACL of the user's own folder (docs/LIMITATIONS.md).
             assert oct(key_file.stat().st_mode & 0o777) == "0o600"
     finally:
-        proc.send_signal(signal.SIGINT)
+        # Windows cannot deliver SIGINT to a child process. terminate() stops it there.
+        if os.name == "posix":
+            proc.send_signal(signal.SIGINT)
+        else:
+            proc.terminate()
         try:
             proc.wait(timeout=20)
         except subprocess.TimeoutExpired:
