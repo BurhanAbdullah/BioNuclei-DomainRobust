@@ -85,7 +85,10 @@ def test_run_local_serves_site_and_api_and_saves_results_locally(tmp_path, check
             time.sleep(0.5)
         assert state == "completed"
         assert (data / "jobs").is_dir() and any((data / "jobs").rglob("analysis_report.pdf"))
-        assert key_file.is_file() and oct(key_file.stat().st_mode & 0o777) == "0o600"
+        assert key_file.is_file()
+        if os.name == "posix":
+            # Windows has no POSIX mode bits. There the key inherits the ACL of the user's own folder (docs/LIMITATIONS.md).
+            assert oct(key_file.stat().st_mode & 0o777) == "0o600"
     finally:
         proc.send_signal(signal.SIGINT)
         try:
