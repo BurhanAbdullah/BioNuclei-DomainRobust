@@ -83,6 +83,8 @@ ignore = ["D203", "D213", "D105", "D107", "UP006", "UP007", "UP035", "UP045"]
 # every new module from now on. Add a module to this exception only when it predates that.
 "!{src/bionuclei/signing.py,src/bionuclei/firstrun.py,webapp/security.py}" = ["D"]
 "tests/**" = ["D", "S"]
+# Pytest fixtures are imported from test_studio_e2e and then named as test parameters.
+"tests/browser/**" = ["D", "S", "F811"]
 "tests/test_signing.py" = ["D"]
 # E-stage research scripts are part of the frozen evidence chain and are not edited for style.
 "scripts/analyze_e3_e4_statistics.py" = ["F", "E", "UP", "B"]
