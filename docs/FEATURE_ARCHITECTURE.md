@@ -28,6 +28,7 @@ All new code is native ES modules in `docs/assets/studio/`. Browsers load them w
 | `labels.js` | Connected-component labelling and region measurements shared by foci and masks. |
 | `export.js` | CSV, JSON provenance and TIFF writing for processed images. |
 | `history.js` | Processing history records and software version. |
+| `tasks.js`, `worker.js`, `offload.js` | Heavy operations (background, spot detection, classical segmentation) run in a Web Worker with a Cancel button. Same code inline where workers are missing. |
 
 Third-party code is kept locally in `docs/assets/vendor/`: UTIF.js 3.1.0 and pako 1.0.11 inflate (both MIT).
 
