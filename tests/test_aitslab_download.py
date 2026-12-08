@@ -21,7 +21,7 @@ class FakeResponse:
         for key, value in (headers or {}).items():
             self.headers[key] = value
 
-    def __enter__(self) -> "FakeResponse":
+    def __enter__(self) -> FakeResponse:
         return self
 
     def __exit__(self, *_args) -> None:

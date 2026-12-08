@@ -71,7 +71,7 @@ class Owner:
     ident: str
 
     @classmethod
-    def from_auth_id(cls, auth_id: str) -> "Owner":
+    def from_auth_id(cls, auth_id: str) -> Owner:
         if auth_id.startswith("guest:"):
             return cls("guest", auth_id.removeprefix("guest:"))
         return cls("user", auth_id)
@@ -114,7 +114,7 @@ class SecureStore:
         self.encrypted = key is not None
 
     @classmethod
-    def from_env(cls) -> "SecureStore":
+    def from_env(cls) -> SecureStore:
         raw = os.getenv("BIONUCLEI_DATA_KEY", "")
         key = _decode_key(raw) if raw else None
         allow = os.getenv("BIONUCLEI_ALLOW_UNENCRYPTED_STORAGE", "") == "1"

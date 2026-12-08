@@ -40,7 +40,10 @@ SECURITY_HEADERS = {
 
 
 class SecurityHeadersMiddleware(BaseHTTPMiddleware):
+    """Add the strict headers in SECURITY_HEADERS to every response."""
+
     async def dispatch(self, request: Request, call_next) -> Response:
+        """Run the request, then add any missing security header."""
         response = await call_next(request)
         for name, value in SECURITY_HEADERS.items():
             response.headers.setdefault(name, value)
@@ -76,6 +79,8 @@ EXEMPT_PATHS = {"/health", "/"}
 
 
 class TokenBuckets:
+    """Token buckets per (client address, rule) kept in memory, with an upper bound on keys."""
+
     def __init__(self, max_keys: int = 50_000) -> None:
         self._buckets: dict[tuple[str, str], tuple[float, float]] = {}
         self._lock = threading.Lock()
@@ -114,6 +119,7 @@ def _trust_proxy() -> bool:
 
 
 def client_address(request: Request) -> str:
+    """Address used for rate limiting. See the module docstring for proxy handling."""
     if _trust_proxy():
         forwarded = request.headers.get("x-forwarded-for", "")
         last = forwarded.split(",")[-1].strip()
@@ -123,12 +129,15 @@ def client_address(request: Request) -> str:
 
 
 class RateLimitMiddleware(BaseHTTPMiddleware):
+    """Refuse requests over the per-address budget with HTTP 429 and Retry-After."""
+
     def __init__(self, app, rules: dict[str, Rule] | None = None, buckets: TokenBuckets | None = None) -> None:
         super().__init__(app)
         self.rules = rules or DEFAULT_RULES
         self.buckets = buckets or TokenBuckets()
 
     async def dispatch(self, request: Request, call_next) -> Response:
+        """Spend a token for this address and rule, or answer 429."""
         path = request.url.path
         if request.method == "OPTIONS" or path in EXEMPT_PATHS or os.getenv("BIONUCLEI_RATE_LIMIT") == "off":
             return await call_next(request)
@@ -151,6 +160,7 @@ class BodySizeLimitMiddleware(BaseHTTPMiddleware):
         self.max_bytes = max_bytes
 
     async def dispatch(self, request: Request, call_next) -> Response:
+        """Answer 413 when Content-Length is over the limit, 400 when it is not a number."""
         declared = request.headers.get("content-length")
         if declared is not None:
             try:

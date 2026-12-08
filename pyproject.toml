@@ -22,8 +22,9 @@ dependencies = [
   "pyyaml>=6.0",
   "tqdm>=4.66",
   # Not imported directly. The CPU PyTorch index ships filelock 4.2.4, which has
-  # known CVEs fixed in 4.3.0, so this floor makes pip upgrade it.
-  "filelock>=4.3.0",
+  # known CVEs fixed in 4.3.0, so this floor makes pip upgrade it. Fixed versions
+  # need Python 3.11, so Python 3.10 keeps an older filelock (docs/LIMITATIONS.md).
+  "filelock>=4.3.0; python_version >= '3.11'",
 ]
 
 [project.optional-dependencies]
@@ -65,3 +66,32 @@ bionuclei = ["model_registry.json"]
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 pythonpath = ["."]
+
+[tool.ruff]
+target-version = "py310"
+line-length = 160
+extend-exclude = ["docs", "outputs", "results", "data"]
+
+[tool.ruff.lint]
+# Correctness rules the whole codebase passes. Style rules (one statement per line, import
+# order) are not enforced yet because existing modules would need large mechanical edits.
+select = ["F", "E9", "E4", "E741", "B006", "B008", "S102", "S307", "UP", "D"]
+ignore = ["D203", "D213", "D105", "D107", "UP006", "UP007", "UP035", "UP045"]
+
+[tool.ruff.lint.per-file-ignores]
+# Docstrings are required in modules written since the December 2026 security work and in
+# every new module from now on. Add a module to this exception only when it predates that.
+"!{src/bionuclei/signing.py,src/bionuclei/firstrun.py,webapp/security.py}" = ["D"]
+"tests/**" = ["D", "S"]
+"tests/test_signing.py" = ["D"]
+# E-stage research scripts are part of the frozen evidence chain and are not edited for style.
+"scripts/analyze_e3_e4_statistics.py" = ["F", "E", "UP", "B"]
+"scripts/build_bbbc039_split.py" = ["F", "E", "UP", "B"]
+"scripts/download_aitslab_bioimaging1.py" = ["F", "E", "UP", "B"]
+"scripts/download_bbbc038.py" = ["F", "E", "UP", "B"]
+"scripts/download_bbbc039.py" = ["F", "E", "UP", "B"]
+"scripts/download_s_biad634.py" = ["F", "E", "UP", "B"]
+"scripts/e5_run_ablation.py" = ["F", "E", "UP", "B"]
+"scripts/evaluate_bbbc038.py" = ["F", "E", "UP", "B"]
+"scripts/evaluate_s_biad634.py" = ["F", "E", "UP", "B"]
+"scripts/train_domain_robust.py" = ["F", "E", "UP", "B"]

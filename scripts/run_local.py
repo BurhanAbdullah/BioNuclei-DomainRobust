@@ -110,7 +110,7 @@ def make_backup(data: Path, key: str, destination: Path) -> Path:
     from bionuclei.storage import SecureStore, _decode_key, verify_backup
     store = SecureStore(data, _decode_key(key))
     archive, digest, manifest = store.build_backup(destination)
-    report = verify_backup(archive, digest, _decode_key(key))
+    verify_backup(archive, digest, _decode_key(key))
     print(f"Backup saved: {archive}\n{manifest['file_count']} files, {manifest['total_bytes']:,} bytes, all verified (sha256 {digest[:16]}…).")
     return archive
 
