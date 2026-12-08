@@ -64,5 +64,26 @@ Test totals on main: `pytest` 299 passed, 1 skipped (`tests/test_mcp_server.py`:
 ## Needed from outside this repository
 
 - Real smFISH and immunofluorescence chromatin TIFFs with hand annotations, to validate counting and domain analysis on real data.
-- A Python server with Cellpose or StarDist, ideally with a GPU, to offer those models.
+- Cellpose or StarDist as optional CPU dependencies (M3), to offer and compare those models. No GPU is required by any plan.
 - A machine where Playwright can install Firefox and WebKit, to run the browser tests there.
+
+## Security, trust and first run (December 2026)
+
+Merged on 7 December 2026 and checked live: #204, #210, #213, #214, #203, #209, #212, #211. Tests at main `a9dde84`: 321 Python passed, 1 skipped (optional MCP SDK), 15 browser tests passed, Node tests included.
+
+| Feature | Code | Tests | Browser or live verified | Real-data evidence | Status |
+|---|---|---|---|---|---|
+| Studio XSS fix (escaped metadata) and CSP without inline script | Yes (#204) | Browser: hostile file, OME and JSON payloads | Live Studio: hostile OME channel name shown as text, no script ran, no console errors, only the site's own host contacted | Not applicable | Tested |
+| Decompression-bomb, page and plane limits from the TIFF header | Yes (#204, #210) | 44 corrupted TIFFs, size, page and plane limits | Live: 0.9 MB file that decodes to a 400-megapixel plane refused with a plain message | Not applicable | Tested |
+| Job queue caps (2 running, 8 waiting, 2 per user, HTTP 429) | Yes (#204) | Yes | Not load-tested live | Not applicable | Tested |
+| Security headers on every API response | Yes (#210) | Yes | Live: HSTS, CSP, X-Frame-Options, nosniff, Referrer-Policy, Permissions-Policy, no-store | Not applicable | Tested |
+| Per-address rate limits behind Render's proxy | Yes (#210) | Yes | Live: refusals appear per client address | Not applicable | Tested |
+| Signed result bundles, `bionuclei verify` | Yes (#213) | 8 tests | Inactive live until the signing key is set (D9) | Not applicable | Tested |
+| `bionuclei doctor`, `demo`, hash-checked model download | Yes (#214) | 8 tests, demo on CPU with the released checkpoint | Live server end to end: 22 nuclei on the synthetic sample, same as local, bundle downloaded, job deleted (404 after) | Synthetic sample only | Tested |
+| Supply-chain CI: pip-audit, CodeQL, gitleaks, dependency review, SHA-pinned actions | Yes (#211) | CI | pip-audit, CodeQL, gitleaks green. Dependency review waits for the Dependency graph setting (D3) | Not applicable | Tested |
+| CI memory gate built like production (CPU PyTorch, one thread) | Yes (#204) | CI | Peak about 444 MB under the 480 MiB limit | Not applicable | Tested |
+| Encryption of transient job results at rest | No | | | | Open (threat model) |
+
+Main CI after the merges: every workflow green, including Live public agent E2E against Render at `a9dde84`. Two release-audit workflows (ECC parallel release audit, Permanent evidence package) fail with HTTP 404 when they look up an earlier artifact. They have failed on every run since 24 November 2026, before this batch, and are left for a separate fix.
+
+Milestone progress: M0 done. M1 done except encryption of transient results at rest. M1b done (signing, IP strategy, brand rules). M2 started: doctor, demo, model registry, CPU install guide. Not started: M2 Studio items (Web Workers, tour, session save), PyPI release, M3 to M6. Decisions for the maintainer are in `docs/DECISIONS_NEEDED.md` (D1 to D9).
