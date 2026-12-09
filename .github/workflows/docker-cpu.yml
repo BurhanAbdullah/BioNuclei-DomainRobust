@@ -41,10 +41,24 @@ jobs:
           docker run --rm --network none -v "$PWD/out:/data" bionuclei:cpu demo --output /data/demo
           test -f out/demo/results/segmentation_mask.tif
           test -f out/demo/results/measurements.csv
-      - name: Scan the image for known vulnerabilities (fails on critical or high with a fix)
+      - name: Scan the image for known vulnerabilities
         uses: aquasecurity/trivy-action@a9c7b0f06e461e9d4b4d1711f154ee024b8d7ab8 # v0.36.0
         with:
           image-ref: bionuclei:cpu
           severity: CRITICAL,HIGH
           ignore-unfixed: true
-          exit-code: "1"
+          format: json
+          output: trivy.json
+          exit-code: "0"
+      - name: Fail on critical or high findings that have a fix, and say where each one is
+        run: |
+          python3 - <<'PY'
+          import json, sys
+          report = json.load(open("trivy.json"))
+          found = []
+          for result in report.get("Results", []):
+              for v in result.get("Vulnerabilities") or []:
+                  found.append(f"{v['Severity']} {v['VulnerabilityID']} {v['PkgName']} {v.get('InstalledVersion')} -> {v.get('FixedVersion')} | target={result.get('Target')} | path={v.get('PkgPath') or result.get('Target')}")
+          print("\n".join(found) or "No critical or high vulnerabilities with a fix.")
+          sys.exit(1 if found else 0)
+          PY
