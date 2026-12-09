@@ -31,6 +31,16 @@ Prediction downloads the released checkpoint on first use and checks its SHA-256
 bionuclei predict --input my_fluorescence_image.tif --output results/
 ```
 
+### Docker (CPU only)
+
+```bash
+docker build -f docker/Dockerfile.cpu -t bionuclei:cpu .
+docker run --rm bionuclei:cpu doctor
+docker run --rm -v "$PWD:/data" bionuclei:cpu predict --input /data/image.tif --output /data/results
+```
+
+The image contains CPU PyTorch only and the hash-checked released checkpoint, so it runs offline and as a non-root user.
+
 Evaluation requires ground truth:
 
 ```bash
