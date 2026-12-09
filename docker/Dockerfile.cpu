@@ -19,7 +19,11 @@ COPY src ./src
 RUN python -m pip install --no-cache-dir --upgrade pip setuptools \
     && python -m pip install --no-cache-dir --index-url https://download.pytorch.org/whl/cpu torch torchvision \
     && python -m pip install --no-cache-dir . \
-    && mkdir -p "$BIONUCLEI_CACHE" && chown bionuclei "$BIONUCLEI_CACHE"
+    && mkdir -p "$BIONUCLEI_CACHE" && chown bionuclei "$BIONUCLEI_CACHE" \
+    # The ensurepip wheel (pip 25.0.1) vendors pkg_resources from setuptools 70.3.0, which
+    # scanners flag (CVE-2025-47273). It only bootstraps pip into new virtual environments,
+    # which this image never creates, so remove it instead of ignoring the finding.
+    && rm -f /usr/local/lib/python3.*/ensurepip/_bundled/*.whl
 
 # Bake the released checkpoint in, hash-checked, so the image works offline.
 USER bionuclei
