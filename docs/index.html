@@ -7,7 +7,7 @@
 <link rel="icon" href="assets/logo-mark.svg" type="image/svg+xml">
 <link rel="preload" href="assets/fonts/inter-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="assets/fonts/source-serif-4-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="assets/site.css?v=2eca421bd2"><link rel="stylesheet" href="assets/landing.css?v=7c75a94809">
+<link rel="stylesheet" href="assets/site.css?v=e0c4e69e35"><link rel="stylesheet" href="assets/landing.css?v=7e994658fb">
 </head>
 <body class="lp">
 <a class="lp-skip" href="#main">Skip to content</a>
@@ -84,10 +84,10 @@
         <figcaption>On this image: Dice 0.975, aggregated Jaccard index (AJI) 0.891. The misses are mostly touching nuclei merged into one, the main remaining error across the benchmark.</figcaption>
       </figure>
       <dl class="lp-ev-stats" data-reveal>
-        <div><dt>Dice</dt><dd>0.970</dd><p>Pixel overlap with expert masks</p></div>
-        <div><dt>AJI</dt><dd>0.873</dd><p>Instance-level agreement, penalizes merges and splits</p></div>
-        <div><dt>Test images</dt><dd>50</dd><p>Official held-out split, never used in training</p></div>
-        <div><dt>Count error</dt><dd>12.7</dd><p>Mean nuclei per image. Dense clusters are undercounted</p></div>
+        <div><dt>Dice</dt><dd>0.970</dd><dd class="lp-ev-note">Pixel overlap with expert masks</dd></div>
+        <div><dt>AJI</dt><dd>0.873</dd><dd class="lp-ev-note">Instance-level agreement, penalizes merges and splits</dd></div>
+        <div><dt>Test images</dt><dd>50</dd><dd class="lp-ev-note">Official held-out split, never used in training</dd></div>
+        <div><dt>Count error</dt><dd>12.7</dd><dd class="lp-ev-note">Mean nuclei per image. Dense clusters are undercounted</dd></div>
       </dl>
       <div class="lp-actions" data-reveal>
         <a class="lp-btn primary" href="bionuclei-app.html?sample=bbbc039">Try this image in the Lab</a>
@@ -201,9 +201,9 @@
 <footer class="lp-footer" data-dark>
   <div class="lp-wrap lp-foot">
     <div><a class="lp-brand" href="index.html"><img src="assets/logo-mark.svg" alt="" width="26" height="26"><span>BioNuclei</span></a><p>Nuclear instance segmentation and quantification for fluorescence microscopy.</p></div>
-    <div><h4>Product</h4><a href="bionuclei-lab.html">BioNuclei Lab</a><a href="bionuclei-analysis.html">Analyses</a><a href="bionuclei-formats.html">Supported formats</a><a href="bionuclei-lab.html#manual">ImageJ.JS manual mode</a></div>
-    <div><h4>Evidence</h4><a href="research.html">Validation record</a><a href="results.html">Verified results</a><a href="datasets.html">Datasets</a></div>
-    <div><h4>Project</h4><a href="biomcp.html">BioMCP</a><a href="https://github.com/BurhanAbdullah/BioNuclei-DomainRobust">GitHub</a><a href="https://doi.org/10.5281/zenodo.6657260">Dataset DOI</a><span>MIT License</span></div>
+    <div><h3>Product</h3><a href="bionuclei-lab.html">BioNuclei Lab</a><a href="bionuclei-analysis.html">Analyses</a><a href="bionuclei-formats.html">Supported formats</a><a href="bionuclei-lab.html#manual">ImageJ.JS manual mode</a></div>
+    <div><h3>Evidence</h3><a href="research.html">Validation record</a><a href="results.html">Verified results</a><a href="datasets.html">Datasets</a></div>
+    <div><h3>Project</h3><a href="biomcp.html">BioMCP</a><a href="https://github.com/BurhanAbdullah/BioNuclei-DomainRobust">GitHub</a><a href="https://doi.org/10.5281/zenodo.6657260">Dataset DOI</a><span>MIT License</span></div>
   </div>
   <div class="lp-wrap lp-foot-bottom"><span>BioNuclei scientific software · <span data-year></span></span><span>Evidence before claims.</span></div>
 </footer>
