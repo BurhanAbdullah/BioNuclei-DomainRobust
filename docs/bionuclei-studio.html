@@ -10,7 +10,7 @@
 <link rel="preload" href="assets/fonts/inter-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="assets/site.css?v=e0c4e69e35">
 <link rel="stylesheet" href="assets/workstation.css?v=a9b9efa535">
-<link rel="stylesheet" href="assets/studio.css?v=9090e12deb">
+<link rel="stylesheet" href="assets/studio.css?v=a82d89d01b">
 </head>
 <body class="ws studio">
 <a class="ws-skip" href="#studioMain">Skip to workspace</a>
@@ -56,12 +56,13 @@
         <span class="ws-muted">The file is read in this tab only.</span>
       </label>
       <p class="ws-sample"><span>No image at hand?</span> <button id="studioSample" class="ws-btn ghost small" type="button">Use a sample image</button> <span class="ws-muted">BBBC039 U2OS nuclei, public domain (CC0), 16-bit.</span></p>
+        <p class="ws-sample"><span>New here?</span> <button id="tourStart" class="ws-btn ghost small" type="button">Take the one-minute tour</button></p>
       <div id="studioMsg" class="st-msg" role="status" aria-live="polite" hidden></div>
       <button id="studioCancel" class="ws-btn ghost small" type="button" hidden>Cancel</button>
     </section>
 
     <div id="studioWork" hidden>
-      <section class="ws-card st-viewer-card" aria-labelledby="viewTitle">
+      <section class="ws-card st-viewer-card" aria-labelledby="viewTitle" id="viewerCard">
         <div class="st-viewer-head">
           <h2 id="viewTitle">Image</h2>
           <div class="st-viewer-tools">
@@ -182,18 +183,24 @@
       <section class="ws-card" aria-labelledby="morphTitle" id="morphCard">
         <p class="ws-label">Step 4 · Morphology</p>
         <h2 id="morphTitle">Segment objects and measure their shape</h2>
+        <p class="st-status-line"><span class="ws-badge is-plane st-exp" title="Validated on synthetic data only">Experimental</span> <span class="ws-muted">Validated on synthetic data only.</span></p>
+        <details class="st-meaning"><summary>What this result does and does not mean</summary><p>Classical thresholding and watershed splitting, not the trained BioNuclei model. The method is checked against scikit-image on synthetic images only. Counts and shapes depend on the threshold and on touching nuclei being split correctly, so check the outline overlay before you use the numbers. Not for clinical use.</p></details>
         <div id="morphMount"><p class="ws-muted">Loading the morphology module.</p></div>
       </section>
 
       <section class="ws-card" aria-labelledby="fociTitle" id="fociCard">
         <p class="ws-label">Step 5 · Foci and puncta</p>
         <h2 id="fociTitle">Foci and puncta counting</h2>
+        <p class="st-status-line"><span class="ws-badge is-plane st-exp" title="Validated on synthetic data only">Experimental</span> <span class="ws-muted">Validated on synthetic data only.</span></p>
+        <details class="st-meaning"><summary>What this result does and does not mean</summary><p>Spot detection (LoG, blob or adaptive threshold), checked on synthetic images with known spot positions. It has not yet been compared with manual counts on real images. A count is the number of local peaks above your threshold, which is not proof that each one is a biological focus. Not for clinical use.</p></details>
         <div id="fociMount"><p class="ws-muted">Loading the foci module.</p></div>
       </section>
 
-      <section class="ws-card" aria-labelledby="chTitle" id="chromatinCard">
+      <section class="ws-card" aria-labelledby="chromatinTitle" id="chromatinCard">
         <p class="ws-label">Step 6 · Chromatin</p>
-        <h2 id="chTitle">Chromatin and DNA domains</h2>
+        <h2 id="chromatinTitle">Chromatin and DNA domains</h2>
+        <p class="st-status-line"><span class="ws-badge is-plane st-exp" title="Validated on synthetic data only">Experimental</span> <span class="ws-muted">Validated on synthetic data only.</span></p>
+        <details class="st-meaning"><summary>What this result does and does not mean</summary><p>Texture, domain and radial measures computed from pixel intensities, checked on synthetic images only. They depend on staining, exposure, pixel size and focus, so compare only images acquired the same way. Group comparisons treat biological replicates, not cells, as the unit. Not for clinical use.</p></details>
         <div id="chromatinMount"><p class="ws-muted">Loading the chromatin module.</p></div>
       </section>
 
@@ -230,6 +237,6 @@
 <script src="assets/studio/boot.js?v=f1e6a9a0a7"></script>
 <script src="assets/bionuclei-config.js"></script>
 <script src="assets/vendor/UTIF-3.1.0.js?v=e3e76115f4"></script>
-<script type="module" src="assets/studio/app.js?v=9b2249c326"></script>
+<script type="module" src="assets/studio/app.js?v=5aea8613bc"></script>
 </body>
 </html>
