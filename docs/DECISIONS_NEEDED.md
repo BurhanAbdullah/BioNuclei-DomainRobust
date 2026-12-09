@@ -45,3 +45,7 @@ The brief describes BioNuclei as independent of any institution, but `CITATION.c
 ## D9. Signing key for result bundles
 
 Generate it with `scripts/make_signing_key.py`, set `BIONUCLEI_SIGNING_KEY` on Render, commit the public key (`docs/SIGNED_RESULTS.md`). Until then bundles stay unsigned.
+
+## D10. First PyPI release
+
+The package is ready to publish as `bionuclei` (the name is free on PyPI and TestPyPI as of 9 December 2026). Publishing is public and permanent for that version number. Steps are in `docs/RELEASING.md`: add the trusted publisher on PyPI, create the `pypi` environment on GitHub, then push tag `v0.1.0`. Recommendation: do it, with yourself as required reviewer on the `pypi` environment. Nothing is published until you do.
