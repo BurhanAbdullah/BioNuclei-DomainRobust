@@ -36,8 +36,9 @@ def _completed_job(community, user="alice", name="patient_042_slide.tif"):
     job_id = community.create_job(_tiff(), name, user, False, "auto")
     results = community.JOB_ROOT / job_id / "results"
     results.mkdir(parents=True, exist_ok=True)
-    (results / "results.json").write_text('{"n_instances": 22, "source_filename": "patient_042_slide.tif"}\n')
-    (results / "nuclei_analysis.csv").write_text("label,area\n1,120\n")
+    # write_bytes, not write_text: text mode would turn \n into \r\n on Windows.
+    (results / "results.json").write_bytes(b'{"n_instances": 22, "source_filename": "patient_042_slide.tif"}\n')
+    (results / "nuclei_analysis.csv").write_bytes(b"label,area\n1,120\n")
     community._seal_results(job_id, results)
     community._set_job(job_id, status="completed")
     return job_id, results
