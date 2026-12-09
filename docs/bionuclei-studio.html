@@ -175,6 +175,12 @@
           <button class="ws-btn ghost small" type="button" id="resetBtn" disabled>Reset to original</button>
           <button class="ws-btn ghost small" type="button" id="compareBtn" aria-pressed="false" disabled>Compare with previous version</button>
         </div>
+        <div class="st-row st-history-actions">
+          <button class="ws-btn ghost small" type="button" id="sessionSave" disabled>Save session</button>
+          <button class="ws-btn ghost small" type="button" id="sessionOpen">Reopen a session</button>
+          <input type="file" id="sessionFile" accept=".json,application/json" hidden>
+          <span class="ws-muted small">A session file keeps the steps and display settings, not the image. Reopen it after opening the same original image.</span>
+        </div>
         <h3>Processing history</h3>
         <ol id="historyList" class="st-history"><li class="ws-muted">No operations applied. This is the original image.</li></ol>
       </section>
@@ -230,6 +236,6 @@
 <script src="assets/studio/boot.js?v=f1e6a9a0a7"></script>
 <script src="assets/bionuclei-config.js"></script>
 <script src="assets/vendor/UTIF-3.1.0.js?v=e3e76115f4"></script>
-<script type="module" src="assets/studio/app.js?v=9b2249c326"></script>
+<script type="module" src="assets/studio/app.js?v=8b3605ed8a"></script>
 </body>
 </html>

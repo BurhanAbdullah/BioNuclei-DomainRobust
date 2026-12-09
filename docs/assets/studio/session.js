@@ -1,0 +1,91 @@
+// Whole-session save and reopen for Image Studio.
+//
+// A session file holds the processing history, the display settings and the SHA-256 of the
+// original file. It never holds image pixels, so it is small and safe to share. To reopen,
+// the user opens the same original image (checked by SHA-256), and every step is replayed and
+// checked against the pixel digest recorded when it was first applied. A session whose replay
+// does not reproduce the same pixels is refused, not shown.
+
+import { SOFTWARE, StudioError, pixelId } from './stack.js?v=8ccf33ec96';
+import { crop, cropZT, splitChannel, reinterpretPages, project, subtractBackground } from './ops.js?v=5cea3f5113';
+
+export const SESSION_FORMAT = 'bionuclei-studio-session/1';
+const MAX_SESSION_BYTES = 5 * 1024 * 1024;
+
+// How each recorded operation is applied again. Parameters come from the history record.
+// background_subtraction uses the runner passed in, so the app can send it to a Web Worker.
+const REPLAY = {
+  reinterpret_pages: (s, p) => reinterpretPages(s, { sizeC: p.sizeC, sizeZ: p.sizeZ, sizeT: p.sizeT, order: p.order_fastest_first }),
+  split_channel: (s, p) => splitChannel(s, p.channel_index),
+  crop_xy: (s, p) => crop(s, { x: p.x, y: p.y, width: p.width, height: p.height }),
+  crop_zt: (s, p) => cropZT(s, { z0: p.z_first, z1: p.z_last, t0: p.t_first, t1: p.t_last }),
+  z_projection: (s, p) => project(s, { method: p.method, z0: p.z_first, z1: p.z_last }),
+  background_subtraction: (s, p, run) => run('subtractBackground', [s, {
+    method: p.method,
+    size: p.radius ?? p.window ?? p.sigma ?? p.size,
+    channels: p.channels,
+    clipNegative: p.clip_negative,
+  }]),
+};
+
+export const REPLAYABLE = Object.keys(REPLAY);
+
+export function buildSession({ original, current, display = [], z = 0, t = 0 }) {
+  if (!original || !current) throw new StudioError('Open an image before saving a session.');
+  return {
+    format: SESSION_FORMAT,
+    software: SOFTWARE,
+    saved_at: new Date().toISOString(),
+    source: { name: original.source?.name, sha256: original.source?.sha256, bytes: original.source?.bytes },
+    image: { width: current.width, height: current.height, sizeZ: current.sizeZ, sizeC: current.sizeC, sizeT: current.sizeT, dtype: current.dtype },
+    history: current.history,
+    display: display.map(d => ({ visible: d.visible, color: d.color, min: d.min, max: d.max, gamma: d.gamma, opacity: d.opacity })),
+    view: { z, t },
+    not_included: 'Image pixels, and results of the analysis panels (segmentation, spots, chromatin). Run those again after reopening.',
+  };
+}
+
+export function parseSession(text) {
+  if (typeof text !== 'string' || text.length > MAX_SESSION_BYTES) throw new StudioError('This is not a BioNuclei session file, or it is too large.');
+  let s;
+  try { s = JSON.parse(text); } catch { throw new StudioError('The session file is not valid JSON.'); }
+  if (!s || s.format !== SESSION_FORMAT) throw new StudioError('This is not a BioNuclei Image Studio session file.');
+  if (!s.source?.sha256 || !Array.isArray(s.history)) throw new StudioError('The session file is incomplete.');
+  for (const step of s.history) {
+    if (!step || typeof step.operation !== 'string' || typeof step.output_id !== 'string') throw new StudioError('The session file has a damaged history.');
+    if (!Object.hasOwn(REPLAY, step.operation)) {
+      throw new StudioError(`The session contains "${step.operation.replace(/_/g, ' ')}", which cannot be replayed automatically.`,
+        step.operation === 'merge_channels' ? 'Merging needs the other files. Merge them again, then apply the later steps by hand.' : '');
+    }
+  }
+  return s;
+}
+
+// Replay the history on the original image. Returns every intermediate version so undo works.
+export async function replaySession(original, session, { run = defaultRun, onStep = () => {} } = {}) {
+  if (original.source?.sha256 !== session.source.sha256) {
+    throw new StudioError(`This image is not the one the session was saved from. Open "${session.source.name}" (SHA-256 ${session.source.sha256.slice(0, 12)}…).`);
+  }
+  const versions = [original];
+  let stack = original;
+  for (let i = 0; i < session.history.length; i++) {
+    const step = session.history[i];
+    onStep(i + 1, session.history.length, step.operation);
+    if (step.input_id && step.input_id !== await pixelId(stack)) {
+      throw new StudioError(`Step ${i + 1} (${step.operation.replace(/_/g, ' ')}) does not start from the expected pixels. The session was not reopened.`);
+    }
+    stack = await REPLAY[step.operation](stack, step.parameters || {}, run);
+    if (!stack) throw new StudioError('Reopening was cancelled. Nothing was changed.');
+    if (await pixelId(stack) !== step.output_id) {
+      throw new StudioError(`Step ${i + 1} (${step.operation.replace(/_/g, ' ')}) did not reproduce the saved result. The session was not reopened.`,
+        'This can happen if the session was saved by a different Studio version.');
+    }
+    versions.push(stack);
+  }
+  return { stack, versions };
+}
+
+async function defaultRun(op, args) {
+  const { TASKS } = await import('./tasks.js?v=02f0910f45');
+  return TASKS[op](...args);
+}
