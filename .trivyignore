@@ -1,0 +1,7 @@
+# CVE-2025-47273 (setuptools < 78.1.1, path traversal in PackageIndex).
+# Trivy attributes setuptools 70.3.0 to the image's Python runtime with no file path.
+# Searching the whole image as root finds no setuptools 70.3.0 metadata or wheel. The only
+# installed setuptools is 84.2.1 (fixed). The CPU image workflow fails the build if any
+# setuptools older than 78.1.1 is installed, so the real check is kept.
+# Reviewed 9 Dec 2026. Expires 1 Mar 2027, when it must be checked again.
+CVE-2025-47273 exp:2027-03-01

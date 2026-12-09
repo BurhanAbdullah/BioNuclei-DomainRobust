@@ -33,6 +33,14 @@ jobs:
         run: |
           docker image ls bionuclei:cpu --format '{{.Size}}'
           if docker run --rm --entrypoint sh bionuclei:cpu -c "pip list 2>/dev/null | grep -i nvidia"; then echo "CUDA packages found in the CPU image" >&2; exit 1; fi
+      - name: Installed setuptools is 78.1.1 or newer (CVE-2025-47273, see .trivyignore)
+        run: |
+          docker run --rm --entrypoint python bionuclei:cpu -c "
+          from importlib.metadata import version
+          v = tuple(int(p) for p in version('setuptools').split('.')[:3])
+          print('setuptools', '.'.join(map(str, v)))
+          assert v >= (78, 1, 1), 'setuptools older than 78.1.1 is installed'
+          "
       - name: bionuclei doctor inside the image
         run: docker run --rm bionuclei:cpu doctor
       - name: bionuclei demo inside the image, offline
@@ -49,6 +57,7 @@ jobs:
           ignore-unfixed: true
           format: json
           output: trivy.json
+          trivyignores: .trivyignore
           exit-code: "0"
       - name: Fail on critical or high findings that have a fix, and say where each one is
         run: |
