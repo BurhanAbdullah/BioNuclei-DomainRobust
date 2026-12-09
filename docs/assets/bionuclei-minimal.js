@@ -96,7 +96,7 @@
       if (window.UTIF) return Promise.resolve(window.UTIF);
       return new Promise(function (resolve, reject) {
         var script = document.createElement('script');
-        script.src = 'https://cdn.jsdelivr.net/npm/utif@3.1.0/UTIF.min.js';
+        script.src = 'assets/vendor/UTIF-3.1.0.js';
         script.onload = function () { window.UTIF ? resolve(window.UTIF) : reject(new Error('TIFF decoder unavailable')); };
         script.onerror = function () { reject(new Error('TIFF decoder could not be loaded')); };
         document.head.appendChild(script);
