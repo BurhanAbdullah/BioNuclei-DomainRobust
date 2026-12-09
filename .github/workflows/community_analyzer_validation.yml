@@ -128,7 +128,7 @@ jobs:
               'report_summary = _extended_reports(inference_input, output, analysis_modules)',
               'expert = run_expert_agents(result)',
               'build_report(result, output)',
-              '_archive(job_id)',
+              '_seal_results(job_id, output)',
           ]
           positions = [src.index(item) for item in required]
           assert positions == sorted(positions), f'pipeline ordering changed: {positions}'

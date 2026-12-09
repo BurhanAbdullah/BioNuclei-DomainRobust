@@ -50,8 +50,8 @@ These features work and are tested, but no real annotated data has been used to 
 | Studio page had no Content Security Policy | Medium | Fixed in PR #204 (CSP without inline script) |
 | A small compressed TIFF could decode to gigabytes on the server (decompression bomb) | High | Fixed in PR #204: the header is checked before decoding |
 | The server ran every job at once with no queue cap, so a few users could exhaust memory | Medium | Fixed in PR #204: two jobs run at a time, eight queued in total, two per user, HTTP 429 beyond that |
-| Transient job results are stored unencrypted on the Render disk until they expire | Medium | Open, M1 |
-| The jobs database keeps the uploaded file name, which can contain personal or patient identifiers | Low to medium | Open, M1 |
+| Transient job results are stored unencrypted on the Render disk until they expire | Medium | Fixed: per-job AES-256-GCM encryption at rest (M1, December 2026) |
+| The jobs database keeps the uploaded file name, which can contain personal or patient identifiers | Low to medium | Fixed: the name is encrypted with the job key |
 | No per-IP rate limit on guest session creation | Medium | Open, M1 |
 | GitHub Actions are pinned to version tags, not commit SHAs | Low | Open, M1 |
 | `files.zip` in the repository root | None | Checked: it holds 8 site files (two logo PNGs, two logo SVGs, a favicon, an Apple touch icon, an `index.html` and `site.css`), 136 KB in total. No secrets. Added in commit `7fa2a23`. It duplicates site assets and can be removed in a normal commit. No history rewrite is needed |
