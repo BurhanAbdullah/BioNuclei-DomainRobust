@@ -24,3 +24,8 @@ This file lists what BioNuclei cannot do, or cannot yet claim. It is updated wit
 
 - `pip install -e .` on Linux pulls the default PyTorch wheel, which includes CUDA libraries and is several gigabytes. The CPU-only wheel is much smaller. The install guide gives the CPU index URL.
 - The package is not yet on PyPI.
+
+## Platforms
+
+- Python 3.10 works, but cannot get the patched `filelock` (4.3.0 and later need Python 3.11). Use Python 3.11 or newer where you can.
+- On Windows, the local server's key file is protected by the access rules of your user folder, not by POSIX `0600` permissions.

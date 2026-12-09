@@ -23,7 +23,7 @@ pytestmark = pytest.mark.skipif(NODE is None, reason="Node.js is required for Im
 
 
 def run(*args: str) -> str:
-    done = subprocess.run([NODE, "--import", str(ROOT / "tests" / "js" / "register.mjs"), str(CLI), *args], capture_output=True, text=True, timeout=300)
+    done = subprocess.run([NODE, "--import", (ROOT / "tests" / "js" / "register.mjs").as_uri(), str(CLI), *args], capture_output=True, text=True, encoding="utf-8", timeout=300)
     assert done.returncode == 0, done.stderr
     return done.stdout
 
@@ -412,7 +412,7 @@ def test_gif_decodes_exactly(tmp_path, kind, w, h, n):
     from PIL import Image
 
     out = tmp_path / "t.gif"
-    done = subprocess.run([NODE, "--import", str(ROOT / "tests" / "js" / "register.mjs"), str(ROOT / "tests" / "js" / "gif_cli.mjs"), str(out), str(w), str(h), str(n), kind], capture_output=True, text=True, timeout=300)
+    done = subprocess.run([NODE, "--import", (ROOT / "tests" / "js" / "register.mjs").as_uri(), str(ROOT / "tests" / "js" / "gif_cli.mjs"), str(out), str(w), str(h), str(n), kind], capture_output=True, text=True, encoding="utf-8", timeout=300)
     assert done.returncode == 0, done.stderr
     expected = np.frombuffer((tmp_path / "t.gif.rgb").read_bytes(), np.uint8).reshape(n, h, w, 3)
     im = Image.open(out)

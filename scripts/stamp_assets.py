@@ -28,7 +28,8 @@ def fingerprint(path: Path) -> str:
 # cached helper module. A module is stamped after the modules it imports, so a
 # change anywhere in the import graph changes every fingerprint above it.
 MODULE_DIR = DOCS / "assets" / "studio"
-IMPORT = re.compile(r"""((?:\bfrom\s*|\bimport\s*\(\s*|^import\s*)['"])(\./[\w./-]+\.js)(?:\?v=[0-9a-f]+)?(['"])""", re.M)
+# Also `new URL('./worker.js', import.meta.url)`, which is how the Studio starts its Web Worker.
+IMPORT = re.compile(r"""((?:\bfrom\s*|\bimport\s*\(\s*|^import\s*|\bnew\s+URL\s*\(\s*)['"])(\./[\w./-]+\.js)(?:\?v=[0-9a-f]+)?(['"])""", re.M)
 
 
 def stamp_module_text(text: str, here: Path) -> str:

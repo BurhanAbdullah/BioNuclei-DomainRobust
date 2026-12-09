@@ -26,10 +26,12 @@ CORE_PACKAGES = ["numpy", "scipy", "pandas", "skimage", "sklearn", "tifffile", "
 
 
 def registry() -> dict:
+    """Return the model registry shipped with the package."""
     return json.loads(resources.files("bionuclei").joinpath("model_registry.json").read_text())
 
 
 def cache_dir() -> Path:
+    """Folder where downloaded checkpoints are kept. BIONUCLEI_CACHE overrides it."""
     override = os.getenv("BIONUCLEI_CACHE")
     if override:
         return Path(override)
@@ -38,6 +40,7 @@ def cache_dir() -> Path:
 
 
 def sha256_of(path: Path) -> str:
+    """SHA-256 of a file, read in 1 MiB blocks."""
     digest = hashlib.sha256()
     with open(path, "rb") as handle:
         for block in iter(lambda: handle.read(1 << 20), b""):
@@ -46,6 +49,8 @@ def sha256_of(path: Path) -> str:
 
 
 class ChecksumError(RuntimeError):
+    """A downloaded file did not match the SHA-256 in the registry."""
+
     pass
 
 
@@ -100,6 +105,8 @@ def _total_ram_gib() -> float | None:
 
 @dataclass
 class Check:
+    """One line of the doctor report."""
+
     name: str
     ok: bool
     detail: str
@@ -107,6 +114,7 @@ class Check:
 
 
 def doctor_checks() -> list[Check]:
+    """Run every doctor check and return the results without printing."""
     checks: list[Check] = []
     py = sys.version_info
     checks.append(Check("Python", py[:2] >= MIN_PYTHON, f"{platform.python_version()} on {platform.system()} {platform.machine()}",
@@ -149,6 +157,7 @@ def doctor_checks() -> list[Check]:
 
 
 def run_doctor() -> int:
+    """Print the doctor report. Returns 0 when every check passed, else 1."""
     checks = doctor_checks()
     width = max(len(c.name) for c in checks)
     for check in checks:
@@ -178,6 +187,7 @@ def synthetic_sample(path: Path, *, size: int = 256, nuclei: int = 25, seed: int
 
 
 def run_demo(output: Path, *, checkpoint: Path | None = None) -> int:
+    """Segment a synthetic sample with the released model. Returns a process exit code."""
     from .inference import predict
 
     output.mkdir(parents=True, exist_ok=True)

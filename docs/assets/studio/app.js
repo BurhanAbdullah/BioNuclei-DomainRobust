@@ -3,7 +3,8 @@
 
 import { readTiff } from './tiff.js?v=5875baecf9';
 import { getPlane, planeStats, describe, StudioError, typeRange, SOFTWARE } from './stack.js?v=8ccf33ec96';
-import { crop, cropZT, splitChannel, mergeChannels, reinterpretPages, project, subtractBackground, backgroundPreview, BACKGROUND_METHODS, estimateSeconds } from './ops.js?v=5cea3f5113';
+import { runTask } from './offload.js?v=c0f6d12c33';
+import { crop, cropZT, splitChannel, mergeChannels, reinterpretPages, project, backgroundPreview, BACKGROUND_METHODS, estimateSeconds } from './ops.js?v=5cea3f5113';
 import { renderComposite, histogram, autoRange, windowFromBC, bcFromWindow } from './display.js?v=62d025bec9';
 import { renderFigure } from './figure.js?v=e120c97f7a';
 import { writeTiff, provenanceJson } from './export.js?v=6f4770cdca';
@@ -18,6 +19,9 @@ export const studio = {
   // A module that loads after an image was opened learns about it straight away.
   onChange(fn) { state.listeners.push(fn); if (state.current) fn(state.current); },
   redraw: () => draw(),
+  // Run a heavy task from tasks.js in a Web Worker with a Cancel button. Resolves to the
+  // result, or to null after a cancel or an error (the status line then says which).
+  task: (label, op, args) => busy(label, signal => runTask(op, args, { signal }), { cancellable: true }),
   overlay: null, // set by the foci module to draw on top of the image
   overlays: [], // further drawing functions, in order (the morphology module adds one)
   // Segmented objects shared between modules: { labels, count, width, height, source }.
@@ -42,19 +46,27 @@ function message(text, kind = '') {
   el.textContent = text || '';
 }
 
-async function busy(label, work) {
+// The operation that the Cancel button stops, if any.
+let activeCancel = null;
+
+async function busy(label, work, { cancellable = false } = {}) {
   message(label, 'busy');
   document.body.setAttribute('aria-busy', 'true');
+  const controller = cancellable ? new AbortController() : null;
+  const cancelBtn = $('studioCancel');
+  if (controller) { activeCancel = controller; if (cancelBtn) cancelBtn.hidden = false; }
   await new Promise(r => setTimeout(r, 30));
   try {
-    const out = await work();
+    const out = await work(controller?.signal);
     message('');
     return out;
   } catch (e) {
+    if (e.name === 'CancelledError') { message(e.message, 'warn'); return null; }
     message(e instanceof StudioError ? `${e.message}${e.advice ? ' ' + e.advice : ''}` : `Something went wrong: ${e.message}`, 'error');
     if (!(e instanceof StudioError)) console.error(e);
     return null;
   } finally {
+    if (controller) { activeCancel = null; if (cancelBtn) cancelBtn.hidden = true; }
     document.body.removeAttribute('aria-busy');
   }
 }
@@ -118,9 +130,9 @@ function setCurrent(stack, resetDisplay = false) {
   state.listeners.forEach(fn => fn(stack));
 }
 
-async function applyOp(label, fn) {
+async function applyOp(label, fn, options) {
   const before = state.current;
-  const out = await busy(label, fn);
+  const out = await busy(label, fn, options);
   if (!out) return;
   state.versions.push(before);
   state.redo = [];
@@ -424,6 +436,7 @@ function wire() {
   ['dragleave', 'drop'].forEach(t => drop.addEventListener(t, () => drop.classList.remove('is-over')));
   drop.addEventListener('drop', e => { e.preventDefault(); const f = e.dataTransfer.files[0]; if (f) openFile(f); });
   $('studioSample').addEventListener('click', openSample);
+  $('studioCancel')?.addEventListener('click', () => activeCancel?.abort());
 
   $('zSlider').addEventListener('input', e => { state.z = +e.target.value; $('zOut').textContent = `${state.z + 1} / ${state.current.sizeZ}`; state.previewCache = null; buildChannels(); draw(); state.listeners.forEach(fn => fn(state.current)); });
   $('tSlider').addEventListener('input', e => { state.t = +e.target.value; $('tOut').textContent = `${state.t + 1} / ${state.current.sizeT}`; state.previewCache = null; buildChannels(); draw(); state.listeners.forEach(fn => fn(state.current)); });
@@ -490,7 +503,7 @@ function wire() {
     $('bgPreview').textContent = state.bgPreview ? 'Show original' : 'Preview on this plane';
     await busy(state.bgPreview ? 'Computing preview…' : '', async () => draw());
   });
-  $('bgApply').addEventListener('click', () => applyOp('Subtracting background…', () => subtractBackground(state.current, { method: $('bgMethod').value, size: +$('bgSize').value, channels: selectedBgChannels() })).then(() => {
+  $('bgApply').addEventListener('click', () => applyOp('Subtracting background…', signal => runTask('subtractBackground', [state.current, { method: $('bgMethod').value, size: +$('bgSize').value, channels: selectedBgChannels() }], { signal }), { cancellable: true }).then(() => {
     state.bgPreview = false; $('bgPreview').setAttribute('aria-pressed', 'false'); $('bgPreview').textContent = 'Preview on this plane';
   }));
 
@@ -538,10 +551,10 @@ wire();
 setStep('open');
 document.documentElement.dataset.studio = SOFTWARE;
 // Morphology mounts first so that its objects can feed the foci panel.
-import('./morph-ui.js?v=364ffa0ee0').then(m => m.mount(studio, $('morphMount'))).catch(e => {
+import('./morph-ui.js?v=1ad5ac9264').then(m => m.mount(studio, $('morphMount'))).catch(e => {
   $('morphMount').innerHTML = '<p class="st-note">The morphology module could not be loaded. Reload the page to try again.</p>';
   console.error(e);
-}).finally(() => import('./foci-ui.js?v=dd942a9376').then(m => m.mount(studio, $('fociMount'))).catch(e => {
+}).finally(() => import('./foci-ui.js?v=59294f2c0f').then(m => m.mount(studio, $('fociMount'))).catch(e => {
   $('fociMount').innerHTML = '<p class="st-note">The foci module could not be loaded. Reload the page to try again.</p>';
   console.error(e);
 }));
