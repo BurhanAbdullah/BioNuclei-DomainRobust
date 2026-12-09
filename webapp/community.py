@@ -30,6 +30,7 @@ from bionuclei.inference import predict
 from bionuclei.input_recognition import InputRejected, recognize_tiff
 from bionuclei.file_types import check_upload
 from bionuclei.report import build_report
+from . import job_crypto
 from .app import _checkpoint
 
 JOB_ROOT = Path(os.getenv("BIONUCLEI_JOB_DIR", "/tmp/bionuclei-community-jobs")).expanduser()
@@ -115,6 +116,9 @@ def _db() -> sqlite3.Connection:
         conn.execute("ALTER TABLE jobs ADD COLUMN user_id TEXT")
     if "analysis_modules" not in columns:
         conn.execute("ALTER TABLE jobs ADD COLUMN analysis_modules TEXT NOT NULL DEFAULT 'nuclei,morphology,intensity'")
+    if "data_key" not in columns:
+        # Per-job AES-256-GCM key, wrapped by the master key (webapp/job_crypto.py).
+        conn.execute("ALTER TABLE jobs ADD COLUMN data_key TEXT")
     conn.commit()
     return conn
 
@@ -346,8 +350,35 @@ def _sign_results(output: Path) -> bool:
     return True
 
 
+def _seal_results(job_id: str, output: Path) -> None:
+    """Encrypt every file in the result folder with the job key, in place."""
+    with DB_LOCK, _db() as conn:
+        row = conn.execute("SELECT data_key FROM jobs WHERE id=?", (job_id,)).fetchone()
+    if row is not None and row["data_key"]:
+        key = job_crypto.unwrap_job_key(job_id, row["data_key"])
+    else:
+        # A job queued before encryption existed has no key yet. Give it one now.
+        key, wrapped = job_crypto.new_job_key(job_id)
+        _set_job(job_id, data_key=wrapped)
+    for path in sorted(output.iterdir()):
+        if path.is_file() and not path.is_symlink():
+            job_crypto.seal_file_in_place(key, job_id, path)
+
+
+def _open_input_name(row: sqlite3.Row) -> str | None:
+    try:
+        key = job_crypto.unwrap_job_key(row["id"], row["data_key"]) if row["data_key"] else None
+    except (job_crypto.SealedDataError, IndexError, KeyError):
+        key = None
+    return job_crypto.open_name(key, row["id"], row["input_name"])
+
+
 def _archive(job_id: str) -> Path:
-    """Package only explicitly approved result artifacts, never the job tree."""
+    """Package only explicitly approved result artifacts, never the job tree.
+
+    Not called by the worker or the API since results are encrypted at rest: the API builds
+    the zip in memory (read_archive). Kept for the cleanup tests that simulate a leftover zip.
+    """
     root = _job_dir(job_id)
     results_root = root / "results"
     archive = JOB_ROOT / f"{job_id}.zip"
@@ -659,9 +690,9 @@ def _run(job_id: str, user_id: str, image_path: Path, original_name: str, resear
         _set_job(job_id, status="packaging")
         build_report(result, output)
         _sign_results(output)
-        _archive(job_id)
+        _seal_results(job_id, output)
         expiry = _now() + timedelta(hours=DEFAULT_RESULT_RETENTION_HOURS)
-        _set_job(job_id,status="completed",expires_at=expiry.isoformat(),input_sha256=input_sha256,input_name=original_name,retained_copy=0,research_consent=0)
+        _set_job(job_id,status="completed",expires_at=expiry.isoformat(),input_sha256=input_sha256,retained_copy=0,research_consent=0)
     except Exception as exc:
         try:
             if isinstance(exc, InputRejected):
@@ -751,7 +782,8 @@ def create_job(data: bytes, original_name: str, user_id: str, research_consent: 
     input_path.write_bytes(data)
     expires = _now() + timedelta(hours=DEFAULT_RESULT_RETENTION_HOURS)
     with DB_LOCK, _db() as conn:
-        conn.execute("INSERT INTO jobs(id,status,created_at,updated_at,expires_at,user_id,input_name,retained_copy,research_consent,algorithm_profile,analysis_modules) VALUES(?,?,?,?,?,?,?,?,?,?,?)", (job_id,"queued",_now().isoformat(),_now().isoformat(),expires.isoformat(),user_id,original_name,0,0,algorithm_profile,",".join(sorted(modules))))
+        job_key, wrapped_key = job_crypto.new_job_key(job_id)
+        conn.execute("INSERT INTO jobs(id,status,created_at,updated_at,expires_at,user_id,input_name,retained_copy,research_consent,algorithm_profile,analysis_modules,data_key) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)", (job_id,"queued",_now().isoformat(),_now().isoformat(),expires.isoformat(),user_id,job_crypto.seal_name(job_key, job_id, original_name),0,0,algorithm_profile,",".join(sorted(modules)),wrapped_key))
         conn.commit()
     worker = threading.Thread(
         target=_run_in_slot,
@@ -774,7 +806,7 @@ def create_job(data: bytes, original_name: str, user_id: str, research_consent: 
 
 def serialize(row: sqlite3.Row) -> dict[str, object]:
     result = json.loads(row["result_json"]) if row["result_json"] else None
-    return {"job_id":row["id"],"status":row["status"],"created_at":row["created_at"],"updated_at":row["updated_at"],"expires_at":row["expires_at"],"input_name":row["input_name"],"input_sha256":row["input_sha256"],"research_consent":False,"retained_copy":False,"algorithm_profile":row["algorithm_profile"],"analysis_modules":row["analysis_modules"].split(",") if row["analysis_modules"] else [],"result":result,"error":row["error"],"downloads":{"zip":f"/jobs/{row['id']}/download","results":f"/jobs/{row['id']}/files/results.json"} if row["status"] == "completed" else {}}
+    return {"job_id":row["id"],"status":row["status"],"created_at":row["created_at"],"updated_at":row["updated_at"],"expires_at":row["expires_at"],"input_name":_open_input_name(row),"input_sha256":row["input_sha256"],"research_consent":False,"retained_copy":False,"algorithm_profile":row["algorithm_profile"],"analysis_modules":row["analysis_modules"].split(",") if row["analysis_modules"] else [],"result":result,"error":row["error"],"downloads":{"zip":f"/jobs/{row['id']}/download","results":f"/jobs/{row['id']}/files/results.json"} if row["status"] == "completed" else {}}
 
 
 def _terminal_job_is_expired(row: sqlite3.Row | None) -> bool:
@@ -889,23 +921,47 @@ def get_jobs_for_user(user_id: str) -> list[dict[str, object]]:
     return [serialize(row) for row in live_rows]
 
 
-def get_file(job_id: str, user_id: str, filename: str) -> Path:
+def _completed_key(job_id: str, user_id: str) -> bytes:
+    row = _live_owned_row(job_id, user_id)
+    if row is None or row["status"] != "completed":
+        raise FileNotFoundError(job_id)
+    try:
+        return job_crypto.unwrap_job_key(job_id, row["data_key"])
+    except job_crypto.SealedDataError as exc:
+        raise FileNotFoundError("These results are no longer available. Run the analysis again.") from exc
+
+
+def read_result(job_id: str, user_id: str, filename: str) -> bytes:
+    """Decrypted bytes of one result file of a live job the user owns."""
     if filename not in _RESULT_ARTIFACTS:
         raise ValueError("File is not a downloadable BioNuclei result")
-    row = _live_owned_row(job_id, user_id)
-    if row is None or row["status"] != "completed":
-        raise FileNotFoundError(job_id)
+    key = _completed_key(job_id, user_id)
     path = _job_dir(job_id) / "results" / filename
-    if not path.is_file():
+    if not path.is_file() or path.is_symlink():
         raise FileNotFoundError(filename)
-    return path
+    try:
+        return job_crypto.open_bytes(key, job_id, filename, path.read_bytes())
+    except job_crypto.SealedDataError as exc:
+        raise FileNotFoundError(filename) from exc
 
 
-def get_archive(job_id: str, user_id: str) -> Path:
-    row = _live_owned_row(job_id, user_id)
-    if row is None or row["status"] != "completed":
-        raise FileNotFoundError(job_id)
-    return _archive(job_id)
+def read_archive(job_id: str, user_id: str) -> bytes:
+    """The result zip, built in memory from decrypted files. No plaintext archive is written to disk."""
+    import io
+
+    key = _completed_key(job_id, user_id)
+    results_root = _job_dir(job_id) / "results"
+    buffer = io.BytesIO()
+    with ZipFile(buffer, "w", ZIP_DEFLATED) as zf:
+        if results_root.is_dir() and not results_root.is_symlink():
+            for filename in sorted(_RESULT_ARTIFACTS):
+                path = results_root / filename
+                if path.is_file() and not path.is_symlink():
+                    try:
+                        zf.writestr(str(Path("results") / filename), job_crypto.open_bytes(key, job_id, filename, path.read_bytes()))
+                    except job_crypto.SealedDataError as exc:
+                        raise FileNotFoundError(filename) from exc
+    return buffer.getvalue()
 
 
 def delete_job(job_id: str, user_id: str) -> bool:

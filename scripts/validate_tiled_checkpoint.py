@@ -8,6 +8,7 @@ checkpoint. It does not train, fine-tune, or write to model weights.
 from __future__ import annotations
 
 import hashlib
+import io
 import json
 import os
 import tempfile
@@ -113,8 +114,7 @@ def main() -> None:
             else:
                 raise TimeoutError(f"Real checkpoint worker timed out; timeline={timeline!r}")
 
-            result_path = community.get_file(job_id, owner, "results.json")
-            result = json.loads(result_path.read_text(encoding="utf-8"))
+            result = json.loads(community.read_result(job_id, owner, "results.json").decode("utf-8"))
             require(result.get("scientific_execution") is True,
                     "Result is not marked as scientific execution")
             require(result.get("input_sha256") == fixture_sha,
@@ -133,8 +133,7 @@ def main() -> None:
             require(result.get("model", {}).get("training_reference") == "Not established",
                     "Worker asserted unsupported training provenance")
 
-            artifact_path = community.get_file(job_id, owner, "expert_agents.json")
-            artifact = json.loads(artifact_path.read_text(encoding="utf-8"))
+            artifact = json.loads(community.read_result(job_id, owner, "expert_agents.json").decode("utf-8"))
             execution = artifact.get("execution", {})
             require(execution.get("status") == "completed", "Specialist execution did not complete")
             require(execution.get("job_id") == job_id, "Specialist artifact is bound to a different job")
@@ -169,12 +168,15 @@ def main() -> None:
                 "analysis_report.pdf",
             ]
             for name in required_files:
-                path = community.get_file(job_id, owner, name)
-                require(path.is_file() and path.stat().st_size > 0,
+                require(len(community.read_result(job_id, owner, name)) > 0,
                         f"Required scientific artifact is missing or empty: {name}")
+                # At rest every result file must be ciphertext, never the plain artifact.
+                stored = (community.JOB_ROOT / job_id / "results" / name).read_bytes()
+                require(stored.startswith(b"BNE1"), f"Result file is not encrypted at rest: {name}")
 
-            archive_path = community.get_archive(job_id, owner)
-            with zipfile.ZipFile(archive_path) as archive:
+            archive_bytes = community.read_archive(job_id, owner)
+            require(not (community.JOB_ROOT / f"{job_id}.zip").exists(), "A plaintext archive was written to disk")
+            with zipfile.ZipFile(io.BytesIO(archive_bytes)) as archive:
                 names = set(archive.namelist())
                 required_zip = {
                     "results/analysis_report.html",

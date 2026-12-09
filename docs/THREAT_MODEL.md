@@ -58,8 +58,8 @@ Secrets live only in Render's environment and the maintainer's password manager.
 | The server deletes the original upload when processing ends, and results expire after 1 hour | `webapp/community.py`, `tests/test_community_failure_cleanup.py` |
 | Research retention is switched off. The API refuses `research_consent=true` | `webapp/community_app.py` |
 | Images are never used for training | No training code runs on the server |
-| Result files sit unencrypted on the server disk for up to 1 hour | Open: per-job authenticated encryption is the next M1 item |
-| The uploaded file name is stored in the jobs table until the job expires | Open: file names can carry identifiers. To be encrypted with the results |
+| Result files on the server disk | Encrypted with AES-256-GCM under a random key per job, bound to the job ID and file name. The job key is stored only wrapped by the master key (`BIONUCLEI_DATA_KEY`, or a key held only in process memory). Deleting or expiring a job deletes its key. The zip is built in memory. Files are plaintext only while the analysis runs, typically minutes (`webapp/job_crypto.py`, `tests/test_results_encryption.py`, and the CI gate checks every stored file is ciphertext) |
+| The uploaded file name | Stored encrypted with the job key, so the database alone does not reveal it |
 
 ## Residual risks accepted for now
 

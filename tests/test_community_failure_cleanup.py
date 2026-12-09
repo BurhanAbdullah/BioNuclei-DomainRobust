@@ -295,9 +295,9 @@ def test_expired_completed_job_is_removed_at_access(community):
         conn.commit()
     assert community.get_job(job_id, user_id) is None
     with pytest.raises(FileNotFoundError):
-        community.get_file(job_id, user_id, "results.json")
+        community.read_result(job_id, user_id, "results.json")
     with pytest.raises(FileNotFoundError):
-        community.get_archive(job_id, user_id)
+        community.read_archive(job_id, user_id)
     assert community._get_job(job_id, user_id) is None
     assert not root.exists()
     assert not archive.exists()
@@ -363,8 +363,10 @@ def test_uint16_service_path_executes_specialists_from_computed_measurements(com
     result_path = root / "results" / "results.json"
     artifact_path = root / "results" / "expert_agents.json"
     assert result_path.is_file() and artifact_path.is_file()
-    result = __import__("json").loads(result_path.read_text(encoding="utf-8"))
-    artifact = __import__("json").loads(artifact_path.read_text(encoding="utf-8"))
+    # On disk the results are encrypted. They are read back through the same function the API uses.
+    assert result_path.read_bytes().startswith(b"BNE1") and artifact_path.read_bytes().startswith(b"BNE1")
+    result = __import__("json").loads(module.read_result(job_id, user_id, "results.json").decode("utf-8"))
+    artifact = __import__("json").loads(module.read_result(job_id, user_id, "expert_agents.json").decode("utf-8"))
     assert result["job_id"] == job_id
     assert result["analysis_modules"] == ["intensity", "morphology", "nuclei"]
 
@@ -376,7 +378,7 @@ def test_uint16_service_path_executes_specialists_from_computed_measurements(com
     assert result["reports"]["nuclei_count"] == 4
     mean_intensity = result["reports"]["intensity"]["mean_nuclear_intensity"]
     assert mean_intensity > 255
-    measurement_rows = pd.read_csv(root / "results" / "nuclei_analysis.csv")
+    measurement_rows = pd.read_csv(__import__("io").BytesIO(module.read_result(job_id, user_id, "nuclei_analysis.csv")))
     assert int(measurement_rows.loc[measurement_rows["label"] == 1, "max_intensity"].iloc[0]) == 65535
     assert result["reports"]["intensity"]["max_nuclear_intensity"] == 65535
 
@@ -407,7 +409,7 @@ def test_uint16_service_path_executes_specialists_from_computed_measurements(com
     symlink_result.unlink(missing_ok=True)
     symlink_result.symlink_to(symlink_target)
 
-    with ZipFile(module._archive(job_id)) as archive:
+    with ZipFile(__import__("io").BytesIO(module.read_archive(job_id, user_id))) as archive:
         names = set(archive.namelist())
         for required in ("results/analysis_report.html", "results/analysis_report.pdf", "results/expert_agents.json", "results/nuclei_analysis.csv", "results/segmentation_mask.tif", "results/overlay.tif"):
             assert required in names

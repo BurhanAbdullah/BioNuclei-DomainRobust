@@ -12,7 +12,7 @@ When you upload an image for analysis:
 
 - The original file is deleted when processing ends.
 - Results (masks, measurements, reports) are kept for 1 hour so you can download them, then deleted. You can delete them earlier.
-- The file name you uploaded is stored with the job until the job is deleted.
+- Results and the file name you uploaded are stored encrypted, with a key that belongs to your job only. When the job is deleted or expires, its key is deleted, so leftover data cannot be read.
 - Your images are never used to train models.
 - Keeping images for research is switched off. The server refuses requests to keep them.
 

@@ -81,7 +81,7 @@ ignore = ["D203", "D213", "D105", "D107", "UP006", "UP007", "UP035", "UP045"]
 [tool.ruff.lint.per-file-ignores]
 # Docstrings are required in modules written since the December 2026 security work and in
 # every new module from now on. Add a module to this exception only when it predates that.
-"!{src/bionuclei/signing.py,src/bionuclei/firstrun.py,webapp/security.py}" = ["D"]
+"!{src/bionuclei/signing.py,src/bionuclei/firstrun.py,webapp/security.py,webapp/job_crypto.py}" = ["D"]
 "tests/**" = ["D", "S"]
 # Pytest fixtures are imported from test_studio_e2e and then named as test parameters.
 "tests/browser/**" = ["D", "S", "F811"]
