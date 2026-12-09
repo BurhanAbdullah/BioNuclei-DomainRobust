@@ -119,7 +119,7 @@
   let utifLoading = null;
   function loadUtif() {
     if (window.UTIF) return Promise.resolve();
-    if (!utifLoading) utifLoading = new Promise((res, rej) => { const s = document.createElement('script'); s.src = 'https://cdn.jsdelivr.net/npm/utif@3.1.0/UTIF.min.js'; s.onload = res; s.onerror = () => { utifLoading = null; rej(new Error('Preview decoder unavailable')); }; document.head.appendChild(s); });
+    if (!utifLoading) utifLoading = new Promise((res, rej) => { const s = document.createElement('script'); s.src = 'assets/vendor/UTIF-3.1.0.js'; s.onload = res; s.onerror = () => { utifLoading = null; rej(new Error('Preview decoder unavailable')); }; document.head.appendChild(s); });
     return utifLoading;
   }
   function contrast(values) {

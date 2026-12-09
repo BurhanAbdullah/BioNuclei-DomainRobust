@@ -1,0 +1,59 @@
+# Licences and third-party components
+
+BioNuclei's own code is MIT (`LICENSE`). This file lists what BioNuclei ships or depends on, and under which licence. Licences were read from each package's own metadata or licence file on 9 December 2026. "Not yet recorded" means it was not checked, not that it is unrestricted.
+
+## Served by the website (copies kept in this repository)
+
+| Component | Version | Licence | File | Used by |
+|---|---|---|---|---|
+| UTIF.js (Photopea) | 3.1.0 | MIT | `docs/assets/vendor/UTIF-3.1.0.js`, licence `UTIF-LICENSE.txt` | Image Studio, Lab previews |
+| pako (inflate) | 1.0.11 | MIT | `docs/assets/vendor/pako_inflate-1.0.11.min.js`, licence `pako-LICENSE.txt` | Compressed TIFF decoding |
+| supabase-js | 2.120.0 | MIT | `docs/assets/vendor/supabase-js-2.120.0.js`, licence `supabase-js-LICENSE.txt`. Taken from the npm package, whose SHA-512 matched the registry | Account sign-in on the analysis page |
+| Inter | variable, latin | SIL Open Font License 1.1 | `docs/assets/fonts/LICENSE-inter.txt` | Site text |
+| Source Serif 4 | variable, latin | SIL Open Font License 1.1 | `docs/assets/fonts/LICENSE-source-serif-4.txt` | Headings |
+| JetBrains Mono | variable, latin | SIL Open Font License 1.1 | `docs/assets/fonts/LICENSE-jetbrains-mono.txt` | Code |
+
+The site loads no script, font or style from another domain. The People page shows GitHub avatars from github.com.
+
+## Python dependencies (installed, not copied)
+
+| Package | Licence (package metadata) |
+|---|---|
+| numpy | BSD-3-Clause, with 0BSD, MIT, Zlib and CC0 parts |
+| scipy | BSD-3-Clause |
+| pandas | BSD-3-Clause |
+| scikit-image | BSD-3-Clause |
+| scikit-learn | BSD-3-Clause |
+| tifffile | BSD-3-Clause |
+| torch | BSD-3-Clause, with Apache-2.0, MIT, Zlib and other bundled parts |
+| torchvision | BSD-3-Clause |
+| PyYAML | MIT |
+| tqdm | MPL-2.0 and MIT |
+| filelock | MIT |
+| fastapi (web extra) | MIT |
+| uvicorn (web extra) | BSD-3-Clause |
+| python-multipart (web extra) | Apache-2.0 |
+| cryptography (web extra) | Apache-2.0 or BSD-3-Clause |
+| Pillow | MIT-CMU |
+| reportlab (web extra) | BSD |
+| nd2 (optional) | BSD-3-Clause |
+| imagecodecs (optional) | BSD-3-Clause |
+
+## Model
+
+| Item | Licence |
+|---|---|
+| Released checkpoint `checkpoint-bbbc039-v1` | MIT, as part of this repository's release |
+
+## Datasets
+
+| Dataset | Licence |
+|---|---|
+| BBBC039 (training and evaluation) | Not yet recorded here. Check the terms on the Broad Bioimage Benchmark Collection page before redistributing any image |
+| Other evaluation datasets in `docs/DATASETS.md` | Not yet recorded here |
+
+Datasets are downloaded by scripts and are not stored in this repository.
+
+## Optional tools named in the plans (not installed by default)
+
+Cellpose, StarDist, InstanSeg and Trackastra are planned as optional comparisons. Their licences must be checked and added here before any of them is used.

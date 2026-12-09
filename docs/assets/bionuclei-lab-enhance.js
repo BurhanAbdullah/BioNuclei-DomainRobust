@@ -51,7 +51,7 @@
       }
       meta.textContent = 'TIFF · reading locally…';
       var script = document.createElement('script');
-      script.src = 'https://cdn.jsdelivr.net/npm/utif@3.1.0/UTIF.min.js';
+      script.src = 'assets/vendor/UTIF-3.1.0.js';
       script.onload = function () {
         try {
           var reader = window.UTIF;
