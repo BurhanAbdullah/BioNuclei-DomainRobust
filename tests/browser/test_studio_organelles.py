@@ -248,3 +248,126 @@ def test_batch_of_25_files_with_one_bad_file(server, browser, tmp_path):
     assert not [e for e in errors if "notes.tif" not in e], errors
     assert not external, external
     page.close()
+
+
+def five_channel_3d_movie(path, T=3):
+    """3-D time-lapse, 9 planes, five named channels with scripted changes:
+    LAMP1 four moving lysosomes; TOM20 a rod that splits at t=2 and a steady rod; Sec61 a
+    tubule grid; GM130 a compact Golgi that scatters into pieces; phalloidin parallel fibres."""
+    d, h, w = 9, 96, 128
+    z, y, x = np.mgrid[0:d, 0:h, 0:w].astype(float)
+    zc = 4
+    rng = np.random.default_rng(9)
+    movies = {k: [] for k in ["LAMP1", "TOM20", "Sec61", "GM130", "phalloidin"]}
+    for t in range(T):
+        lam = np.full((d, h, w), 80.0)
+        for k, (y0, x0) in enumerate([(15, 15), (40, 20), (70, 30), (80, 100)]):
+            cx = x0 + 3 * t
+            lam += 800 * np.exp(-(((x - cx) ** 2 + (y - y0) ** 2) / (2 * 1.3**2) + (z - zc) ** 2 / (2 * 1.3**2)))
+        movies["LAMP1"].append(lam)
+        tom = np.full((d, h, w), 60.0)
+        tube = lambda yy, x0, x1: (np.abs(y - yy) <= 1.6) & (x >= x0) & (x <= x1) & (np.abs(z - zc) <= 1.6)
+        rod = tube(30, 20, 70) if t < 2 else (tube(30, 20, 41) | tube(30, 49, 70))
+        tom[rod | tube(70, 60, 110)] = 900
+        movies["TOM20"].append(tom)
+        er = np.full((d, h, w), 50.0)
+        grid = ((np.abs((x - 4) % 20 - 10) <= 1.2) | (np.abs((y - 4) % 20 - 10) <= 1.2)) & (np.abs(z - zc) <= 1.2)
+        er[grid] = 800
+        movies["Sec61"].append(er)
+        go = np.full((d, h, w), 50.0)
+        if t == 0:
+            r = np.hypot(x - 64, y - 48)
+            go[(r >= 6) & (r <= 11) & (np.abs(z - zc) <= 2)] = 900
+        else:
+            spread = 10 if t == 1 else 30
+            for _ in range(12):
+                a, rr = rng.uniform(0, 2 * np.pi), spread * np.sqrt(rng.uniform())
+                go[np.hypot(np.hypot(x - 64 - rr * np.cos(a), y - 48 - rr * np.sin(a)), z - zc) <= 2] = 900
+        movies["GM130"].append(go)
+        ph = np.full((d, h, w), 60.0)
+        ph[(np.abs((y - 2) % 8 - 4) <= 0.8) & (np.abs(z - zc) <= 1) & (x > 8) & (x < 120)] = 800
+        movies["phalloidin"].append(ph)
+    data = np.stack([np.stack(movies[k]) for k in movies], axis=2)  # T Z C Y X
+    data = rng.poisson(data).astype(np.uint16)
+    tifffile.imwrite(path, data, ome=True, metadata={"axes": "TZCYX", "PhysicalSizeX": 0.1, "PhysicalSizeY": 0.1, "PhysicalSizeZ": 0.1, "Channel": {"Name": list(movies)}})
+
+
+def em_cristae_movie(path):
+    """2-D EM-like time series: one mitochondrion with 7 dark cristae, then 4."""
+    h, w = 80, 140
+    yy, xx = np.mgrid[0:h, 0:w].astype(float)
+    frames = []
+    for n, spacing in [(7, 7), (4, 12)]:
+        img = np.full((h, w), 500.0)
+        e = ((xx - 70) / 55) ** 2 + ((yy - 40) / 22) ** 2
+        img[e <= 1] = 800
+        img[(e > 0.86) & (e <= 1)] = 250
+        for k in range(n):
+            u = -((n - 1) / 2) * spacing + k * spacing
+            img[(np.abs(xx - 70 - u) <= 0.9) & (np.abs(yy - 40) < 22 * np.sqrt(np.clip(1 - (u / 55) ** 2, 0, None)) - 3)] = 250
+        frames.append(ndimage_blur(img) + np.random.default_rng(len(frames)).normal(0, 10, img.shape))
+    tifffile.imwrite(path, np.clip(frames, 0, 65535).astype(np.uint16)[:, None, None], imagej=True, metadata={"axes": "TZCYX"})
+
+
+def ndimage_blur(img):
+    from scipy import ndimage
+    return ndimage.gaussian_filter(img, 0.7)
+
+
+def test_every_module_in_3d_over_time_with_all_switches(server, browser, tmp_path):
+    img = tmp_path / "five.ome.tif"
+    five_channel_3d_movie(img)
+    page, errors, external = open_page(server, browser, img)
+    for k, c in [("lysosome", "0"), ("mito", "1"), ("er", "2"), ("golgi", "3"), ("cyto", "4")]:
+        assert page.is_checked(f"#on-{k}") and page.input_value(f"#ch-{k}") == c, k
+    assert not page.is_checked("#on-cristae")
+    page.set_checked("#org3d", True)
+    assert page.is_checked("#orgAllT")
+    page.fill("#orgDt", "30")
+    page.click("[data-mod=lysosome] summary")
+    page.fill("#lysosome-mint", "3")
+    page.set_checked("#orgProx", True)
+    run_and_wait(page)
+    tabs = page.locator("#orgTabs [data-tab]").all_inner_texts()
+    assert tabs == ["Lysosomes", "Mitochondria", "ER", "Golgi", "Actin and microtubules", "Proximity"], tabs
+    got = {}
+    for k in ["lysosome", "mito", "er", "golgi", "cyto"]:
+        page.click(f"[data-tab={k}]")
+        s = summary(page)
+        assert s["Dimensions"] == "3-D + time (3 points)", (k, s)
+        trends = {r["measurement"]: r for r in csv.DictReader(io.StringIO(download(page, "[data-csv=trends]")))}
+        assert all(r["slope_unit"] == "per minute" for r in trends.values()), k
+        got[k] = (s, trends)
+    assert got["lysosome"][0]["tracks"] == "4"
+    assert int(got["mito"][0]["fission events"]) >= 1
+    assert int(got["er"][0]["junctions"]) > 0
+    assert float(got["golgi"][1]["elements"]["slope"]) > 0 and float(got["golgi"][1]["rms_radius"]["slope"]) > 0
+    assert float(got["cyto"][0]["order parameter"]) > 0.8
+    page.click("[data-tab=mito]")
+    shape = list(csv.DictReader(io.StringIO(download(page, "[data-csv=shape_changes]"))))
+    assert len(shape) >= 2  # the steady rod and the second rod are followed one to one
+    events = list(csv.DictReader(io.StringIO(download(page, "[data-csv=events]"))))
+    assert [e["type"] for e in events if e["to_frame"] == "2"].count("fission") == 1
+    page.click("[data-tab=proximity]")
+    prox = list(csv.DictReader(io.StringIO(download(page, "[data-csv=proximity]"))))
+    assert {(r["from"], r["to"]) for r in prox} >= {("Lysosomes", "Mitochondria"), ("Mitochondria", "ER"), ("Golgi", "ER")}
+    assert not errors, errors
+    assert not external, external
+    page.close()
+
+
+def test_cristae_changes_over_time_2d(server, browser, tmp_path):
+    img = tmp_path / "em.tif"
+    em_cristae_movie(img)
+    page, errors, external = open_page(server, browser, img)
+    only(page, "cristae")
+    page.click("[data-mod=cristae] summary")
+    page.fill("#cristae-edge", "3")
+    run_and_wait(page)
+    s = summary(page)
+    assert s["mitochondria followed"] == "1" and s["with fewer cristae"] == "1", s
+    ch = list(csv.DictReader(io.StringIO(download(page, "[data-csv=cristae_changes]"))))
+    assert len(ch) == 1 and ch[0]["cristae_from"] == "7" and ch[0]["cristae_to"] == "4" and ch[0]["cristae_count_change"] == "-3", ch
+    assert not errors, errors
+    assert not external, external
+    page.close()

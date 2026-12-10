@@ -16,7 +16,7 @@ import {
   smooth, ridgeFilter, thresholdMask, removeSmall, labelVolume, distanceTransform, skeletonize,
   pruneSpurs, skeletonGraph, holesPerObject, shapes, trends, meanOf, sdOf, medianOf, round, units, like, coords,
   eig3, eigvec3, fillHoles,
-} from './organelle-core.js?v=905393b12b';
+} from './organelle-core.js?v=6456c7674d';
 import { SOFTWARE } from './stack.js?v=8ccf33ec96';
 
 export const MITO_SEGMENTATION = {
@@ -43,6 +43,7 @@ export const MITO_DEFINITIONS = {
   elongation: 'Major axis divided by minor axis of the second-moment ellipse (ellipsoid in 3-D)',
   fragmentation_index: 'Number of objects per unit of total skeleton length. Rises when a network breaks into pieces.',
   network_connectivity: 'Junctions divided by free ends over the whole image. Higher means a more interconnected network.',
+  shape_changes: 'A mitochondrion linked one to one between consecutive frames (no fission or fusion) is followed as the same object, and its class, size, skeleton length, elongation and branches are compared. class_changes counts those whose class changed, for example rod to punctate (fragmentation) or rod to donut.',
   events: 'Objects in consecutive frames are linked when they share at least the minimum overlap (fraction of the smaller object). Fission: one object linked to two or more in the next frame. Fusion: two or more linked to one. These are candidates. Movement larger than an object between frames, touching mitochondria and segmentation noise all create false events, so check them in the images.',
 };
 
@@ -150,7 +151,7 @@ export function overlapLinks(a, b, { minOverlap = 0.2 } = {}) {
 }
 
 export function mitoDynamics(frameResults, { minOverlap = 0.2, frameInterval = null } = {}) {
-  const events = [];
+  const events = [], transitions = [];
   for (let t = 0; t + 1 < frameResults.length; t++) {
     const A = frameResults[t], B = frameResults[t + 1];
     const links = overlapLinks(A, B, { minOverlap });
@@ -164,6 +165,16 @@ export function mitoDynamics(frameResults, { minOverlap = 0.2, frameInterval = n
       const wasDonut = las.some(la => clsA.get(la)?.class === 'donut');
       if (ob.class === 'donut' && !wasDonut) events.push({ type: 'donut_formation', from_frame: t, to_frame: t + 1, from_objects: las, to_objects: [lb], x: ob.centroid_x, y: ob.centroid_y, z: ob.centroid_z });
     }
+    // Shape changes of single mitochondria: objects linked one to one (no fission or fusion)
+    // are the same mitochondrion in both frames, so their class, size, length and elongation
+    // can be compared directly.
+    for (const [la, lbs] of succ) {
+      if (lbs.length !== 1 || (pred.get(lbs[0]) || []).length !== 1) continue;
+      const oa = clsA.get(la), ob = clsB.get(lbs[0]); if (!oa || !ob) continue;
+      transitions.push({ from_frame: t, to_frame: t + 1, from_object: la, to_object: lbs[0], from_class: oa.class, to_class: ob.class, class_changed: oa.class !== ob.class,
+        size_change: round(ob.size - oa.size, 5), skeleton_length_change: round(ob.skeleton_length - oa.skeleton_length, 4), elongation_change: round(ob.elongation - oa.elongation, 3), branches_change: ob.branches - oa.branches,
+        x: ob.centroid_x, y: ob.centroid_y, z: ob.centroid_z });
+    }
     for (const [la, lbs] of succ) {
       const oa = clsA.get(la); if (!oa || oa.class !== 'donut') continue;
       if (!lbs.some(lb => clsB.get(lb)?.class === 'donut')) events.push({ type: 'donut_opening', from_frame: t, to_frame: t + 1, from_objects: [la], to_objects: lbs, x: oa.centroid_x, y: oa.centroid_y, z: oa.centroid_z });
@@ -174,9 +185,13 @@ export function mitoDynamics(frameResults, { minOverlap = 0.2, frameInterval = n
   const keys = ['objects', 'count_punctate', 'count_rod', 'count_network', 'count_donut', 'count_large_round', 'total_skeleton_length', 'mean_branch_length', 'fragmentation_index', 'network_connectivity', 'mean_width', 'size_fraction_network', 'size_fraction_donut'];
   const steps = Math.max(1, frameResults.length - 1), minutes = frameInterval ? steps * frameInterval / 60 : null;
   const count = type => events.filter(e => e.type === type).length;
+  const changed = transitions.filter(x => x.class_changed);
+  const transitionCounts = {};
+  for (const x of changed) { const k = `${x.from_class} to ${x.to_class}`; transitionCounts[k] = (transitionCounts[k] || 0) + 1; }
   return {
-    events, perFrame, trends: trends(perFrame, keys, frameInterval),
+    events, transitions, transitionCounts, perFrame, trends: trends(perFrame, keys, frameInterval),
     summary: {
+      followed_one_to_one: transitions.length, class_changes: changed.length,
       frames: frameResults.length, fission_events: count('fission'), fusion_events: count('fusion'), donut_formations: count('donut_formation'), donut_openings: count('donut_opening'),
       fission_per_minute: minutes ? round(count('fission') / minutes) : null, fusion_per_minute: minutes ? round(count('fusion') / minutes) : null,
       fission_to_fusion_ratio: count('fusion') ? round(count('fission') / count('fusion'), 3) : null,
@@ -195,6 +210,7 @@ export const CRISTAE_DEFINITIONS = {
   spacing: 'Distances between neighbouring crista centroids projected on the long axis of the mitochondrion',
   spacing_cv: 'Coefficient of variation of the spacing. Low values mean regularly stacked cristae.',
   orientation_to_axis: 'Angle between each crista and the long axis of the mitochondrion, 0 to 90 degrees. Lamellar cristae across the organelle read near 90, longitudinal cristae near 0. In 3-D the angle is between the crista plane and the axis.',
+  changes_over_time: 'With several time points, each mitochondrion is followed one to one by overlap between consecutive frames and the change in its cristae count, density, matrix fraction, spacing and angle is reported. Mitochondria that split, merge or move more than their own size are not followed.',
   boundary_parallel: 'Pieces lying parallel to the mitochondrial edge at almost constant depth are taken as the boundary membrane and dropped (on by default). Concentric, onion-like cristae are also parallel to the edge, so switch this off when you expect them.',
   note: 'Cristae need electron microscopy (TEM, FIB-SEM, electron tomography) or super-resolution (STED, SIM at best near its limit). Confocal images cannot resolve them, and the numbers would be meaningless.',
 };
@@ -323,4 +339,34 @@ function covariance(vox, vol) {
   const c = [0, 0, 0, 0, 0, 0];
   for (const [x, y, z] of P) { const a = x - mx, b = y - my, d = z - mz; c[0] += a * a; c[1] += b * b; c[2] += d * d; c[3] += a * b; c[4] += b * d; c[5] += a * d; }
   return c.map(v => v / n);
+}
+
+// Cristae over time. Mitochondria in consecutive frames are linked one to one by overlap
+// (as for mitochondrial events), and the cristae of each linked mitochondrion are compared:
+// change in count, density, matrix fraction, spacing and angle. frameResults are outputs of
+// analyseCristae for each time point.
+export function cristaeDynamics(frameResults, { minOverlap = 0.3, frameInterval = null } = {}) {
+  const changes = [];
+  const asLabels = r => { let c = 0; for (const l of r.mitoLabels) if (l > c) c = l; return { labels: r.mitoLabels, count: c }; };
+  for (let t = 0; t + 1 < frameResults.length; t++) {
+    const A = frameResults[t], B = frameResults[t + 1];
+    const links = overlapLinks(asLabels(A), asLabels(B), { minOverlap });
+    const nA = new Map(), nB = new Map();
+    for (const [la, lb] of links) { nA.set(la, (nA.get(la) || 0) + 1); nB.set(lb, (nB.get(lb) || 0) + 1); }
+    const ra = new Map(A.mitochondria.map(m => [m.mito_id, m])), rb = new Map(B.mitochondria.map(m => [m.mito_id, m]));
+    for (const [la, lb] of links) {
+      if (nA.get(la) !== 1 || nB.get(lb) !== 1) continue;
+      const a = ra.get(la), b = rb.get(lb); if (!a || !b) continue;
+      const d = (k, dd = 4) => (a[k] != null && b[k] != null ? round(b[k] - a[k], dd) : null);
+      changes.push({ from_frame: t, to_frame: t + 1, from_mito: la, to_mito: lb, cristae_from: a.cristae_count, cristae_to: b.cristae_count,
+        cristae_count_change: b.cristae_count - a.cristae_count, cristae_density_change: d('cristae_density', 6), cristae_fraction_change: d('cristae_fraction'),
+        mean_spacing_change: d('mean_spacing'), spacing_cv_change: d('spacing_cv'), mean_angle_change: d('mean_angle_to_axis_deg', 2) });
+    }
+  }
+  const perFrame = frameResults.map((r, t) => ({ frame: t, time: frameInterval ? round(t * frameInterval) : null, ...r.summary }));
+  return {
+    changes, perFrame, trends: trends(perFrame, ['cristae', 'mean_cristae_per_mito', 'mean_cristae_density', 'mean_cristae_fraction', 'mean_spacing', 'median_angle_to_axis_deg'], frameInterval),
+    summary: { mitochondria_followed: changes.length, with_fewer_cristae: changes.filter(c => c.cristae_count_change < 0).length, with_more_cristae: changes.filter(c => c.cristae_count_change > 0).length },
+    parameters: { min_overlap_fraction_of_smaller_mitochondrion: minOverlap, frame_interval_s: frameInterval },
+  };
 }

@@ -75,11 +75,13 @@ def test_distance_transform_equals_scipy(tmp_path, shape, spacing):
     np.testing.assert_allclose(js, ref, rtol=1e-9, atol=1e-9)
 
 
-@pytest.mark.parametrize("shape", [(70, 80), (30, 40, 44)])
-def test_opening_equals_skimage(tmp_path, shape):
+@pytest.mark.parametrize("shape,touch", [((70, 80), False), ((30, 40, 44), False), ((70, 80), True), ((30, 40, 44), True)])
+def test_opening_equals_skimage(tmp_path, shape, touch):
     m = np.zeros(shape, bool)
     inner = tuple(slice(6, s - 6) for s in shape)
     m[inner] = blobs(tuple(s - 12 for s in shape), 3, n=10, r=(2, 7))
+    if touch:  # objects cut by the image border: the outside counts as background
+        m = blobs(shape, 8, n=14, r=(2, 8))
     r = 3
     js = run("open", m.astype(float), (1, 1, 1), tmp_path, {"r": r}) > 0.5
     fp = morphology.disk(r) if len(shape) == 2 else morphology.ball(r)

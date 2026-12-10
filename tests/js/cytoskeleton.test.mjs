@@ -119,3 +119,13 @@ test('over time: fibres that align raise the order parameter', () => {
   const dyn = cytoDynamics(frames, { cellMask: cellMask() }, 10);
   assert.ok(dyn.trends.order_parameter.slope > 0);
 });
+
+test('3-D fibres flattened like a confocal stack (wider in Z than in Y) still read as fully aligned', () => {
+  const d = 9, zc = 4, vol = volume(128, 96, d, [0.1, 0.1, 0.1]);
+  vol.calibrated = true;
+  paintFn(vol, (x, y, z) => Math.abs((((y - 2) % 8) + 8) % 8 - 4) <= 0.8 && Math.abs(z - zc) <= 2 && x > 8 && x < 120, 740);
+  addNoise(vol, { bg: 60, read: 6, seed: 1 });
+  const s = analyseCytoskeleton(vol, { autoCell: false }).summary;
+  assert.ok(s.order_parameter > 0.95, `order ${s.order_parameter}`);
+  assert.ok(Math.min(s.main_direction_deg, 180 - s.main_direction_deg) < 2 && s.main_direction_elevation_deg < 3, `${s.main_direction_deg} ${s.main_direction_elevation_deg}`);
+});

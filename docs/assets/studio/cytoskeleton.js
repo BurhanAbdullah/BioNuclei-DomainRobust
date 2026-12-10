@@ -9,9 +9,9 @@
 
 import {
   smooth, ridgeFilter, thresholdMask, removeSmall, fillHoles, labelVolume, distanceTransform,
-  skeletonize, pruneSpurs, skeletonGraph, structureTensor, ridgeDirections, nematicOrder, trends, meanOf, medianOf,
+  skeletonize, pruneSpurs, skeletonGraph, structureTensor, skeletonDirections, nematicOrder, trends, meanOf, medianOf,
   round, units, coords,
-} from './organelle-core.js?v=905393b12b';
+} from './organelle-core.js?v=6456c7674d';
 import { SOFTWARE } from './stack.js?v=8ccf33ec96';
 
 export const CYTO_PRESETS = {
@@ -21,8 +21,8 @@ export const CYTO_PRESETS = {
 
 export const CYTO_DEFINITIONS = {
   coherency: 'Structure tensor coherency, averaged over the cell weighted by signal energy. 1 for perfectly straight parallel structure, 0 for isotropic texture. 2-D: (l1 - l2) / (l1 + l2). 3-D: (l2 - l3) / (l2 + l3), eigenvalues in decreasing order.',
-  fibre_direction: 'On the filament mask, the local fibre axis is the Hessian eigenvector of least curvature at the filament scale (the first ridge sigma). This is more local than the structure tensor, so the edges of the cell body do not pull it.',
-  order_parameter: 'Nematic order of fibre axes on the filament mask, weighted by the tubeness response. 1 when all fibres are parallel, 0 when they point every way. 2-D: |mean of exp(2 i theta)|. 3-D: largest eigenvalue of the Q tensor.',
+  fibre_direction: 'The local fibre axis is the principal axis of the filament skeleton within 3 pixels of each skeleton point. It follows the centre line only, so neither the edges of the cell body nor a flattened cross-section (fibres look wider in Z in a stack) can pull it.',
+  order_parameter: 'Nematic order of fibre axes along the filament skeleton, one vote per skeleton voxel. 1 when all fibres are parallel, 0 when they point every way. 2-D: |mean of exp(2 i theta)|. 3-D: largest eigenvalue of the Q tensor.',
   main_direction: 'Mean fibre axis in degrees, counter-clockwise from the image x axis with y up, 0 to 180. 3-D also gives its elevation out of the XY plane.',
   filament_length: 'Skeleton length of the filament mask (tubeness filter, Otsu inside the cell). At light-microscopy resolution a bright line can be a bundle of many filaments, so this is the length of resolvable fibres.',
   filament_density: 'Filament length per unit of cell area (2-D) or volume (3-D)',
@@ -71,16 +71,16 @@ export function analyseCytoskeleton(vol, {
   const st = structureTensor(vol, { sigmaGrad, sigmaWin: sw });
   let cohW = 0, cohS = 0;
   for (let i = 0; i < n; i++) if (region[i]) { cohW += st.energy[i]; cohS += st.energy[i] * st.coherency[i]; }
-  // Fibre axes on the filament mask from the Hessian at the filament scale, weighted by the
-  // tubeness response, so bright clear fibres count more than faint ones.
-  const fdir = ridgeDirections(vol, rs[0], fil);
-  const weights = Float64Array.from(fil, (f, i) => (f ? response[i] : 0));
+  // Fibre axes along the filament skeleton (principal axis of the skeleton within 3 pixels),
+  // one vote per skeleton voxel, so every unit of filament length counts once.
+  const fdir = skeletonDirections(skel, vol, 3 * sp[0]);
+  const weights = Float64Array.from(skel, (k, i) => (k && (fdir[3 * i] || fdir[3 * i + 1] || fdir[3 * i + 2]) ? 1 : 0));
   const ord = nematicOrder(fdir, weights, three);
   // orientation histograms on the filament mask
   const hist = new Float64Array(18), elev = new Float64Array(9);
   let hw = 0;
   for (let i = 0; i < n; i++) {
-    if (!fil[i]) continue;
+    if (!weights[i]) continue;
     const x = fdir[3 * i], y = fdir[3 * i + 1], z = fdir[3 * i + 2];
     let a = Math.atan2(y, x) * 180 / Math.PI; if (a < 0) a += 180; if (a >= 180) a -= 180;
     hist[Math.min(17, Math.floor(a / 10))] += weights[i]; hw += weights[i];
@@ -110,7 +110,7 @@ export function analyseCytoskeleton(vol, {
   }
   let rad = 0, rw = 0;
   for (let i = 0; i < n; i++) {
-    if (!skel[i]) continue;
+    if (!weights[i]) continue;
     const [x, y, z] = coords(vol, i);
     const vx = (x - c[0]) * sp[0], vy = -(y - c[1]) * sp[1], vz = three ? (z - (c[2] || 0)) * sp[2] : 0, r = Math.hypot(vx, vy, vz);
     if (r < 2 * sp[0]) continue;

@@ -120,3 +120,18 @@ test('Golgi over time: fragmentation shows as rising element count and dispersio
   const dyn = golgiDynamics(frames, {}, 120);
   assert.ok(dyn.trends.elements.slope > 0 && dyn.trends.dispersion_index.slope > 0);
 });
+
+for (const d of [1, 9]) {
+  test(`${d > 1 ? '3' : '2'}-D ER grid running to the image border: every crossing is a junction and nothing is sheet`, () => {
+    // 6 x 5 tubules crossing at 30 points; the outer tubules run along and off the image edge.
+    const w = 128, h = 96, zc = (d - 1) / 2, vol = volume(w, h, d, [0.1, 0.1, 0.1]);
+    vol.calibrated = true;
+    const on = a => Math.abs((((a - 4) % 20) + 20) % 20 - 10) <= 1.2;
+    paintFn(vol, (x, y, z) => (on(x) || on(y)) && Math.abs(z - zc) <= (d > 1 ? 1.2 : 0), 750);
+    addNoise(vol, { bg: 50, read: 6, seed: 3 });
+    const s = analyseER(vol).summary;
+    assert.equal(s.sheet_fraction, 0, JSON.stringify(s));
+    assert.equal(s.junctions, 30, JSON.stringify(s));
+    assert.equal(s.polygons, 20);
+  });
+}

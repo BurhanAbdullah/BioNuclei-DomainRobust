@@ -4,11 +4,11 @@
 // optional proximity analysis between the organelles that are switched on. All work stays
 // in this browser tab.
 
-import { makeVolume, round, trends, proximity } from './organelle-core.js?v=905393b12b';
-import { analyseLysosomes, LYSOSOME_DEFINITIONS } from './lysosome.js?v=91855cd39d';
-import { analyseMitochondria, mitoDynamics, analyseCristae, MITO_SEGMENTATION, MITO_DEFINITIONS, MITO_CLASSES, CRISTAE_DEFINITIONS } from './mitochondria.js?v=7edb06cd5e';
-import { analyseER, analyseGolgi, ER_DEFINITIONS, GOLGI_DEFINITIONS } from './ergolgi.js?v=f2577f9bd5';
-import { analyseCytoskeleton, CYTO_PRESETS, CYTO_DEFINITIONS } from './cytoskeleton.js?v=22b10ccc27';
+import { makeVolume, round, trends, proximity } from './organelle-core.js?v=6456c7674d';
+import { analyseLysosomes, LYSOSOME_DEFINITIONS } from './lysosome.js?v=c506d93b98';
+import { analyseMitochondria, mitoDynamics, analyseCristae, cristaeDynamics, MITO_SEGMENTATION, MITO_DEFINITIONS, MITO_CLASSES, CRISTAE_DEFINITIONS } from './mitochondria.js?v=ae607609a8';
+import { analyseER, analyseGolgi, ER_DEFINITIONS, GOLGI_DEFINITIONS } from './ergolgi.js?v=51cde2a3d1';
+import { analyseCytoskeleton, CYTO_PRESETS, CYTO_DEFINITIONS } from './cytoskeleton.js?v=7a76cfafe2';
 import { getPlane, SOFTWARE } from './stack.js?v=8ccf33ec96';
 import { readTiff } from './tiff.js?v=5875baecf9';
 import { toCsv } from './export.js?v=6f4770cdca';
@@ -227,7 +227,7 @@ export function mount(studio, root) {
   async function analyseStack(s, { mods, t3, all, dt, z, t, objs, prox, say = m => studio.message(m, 'busy') }) {
     const ts = all ? Array.from({ length: s.sizeT }, (_, k) => k) : [t];
     const results = {}, acc = {}, lysoFrames = [];
-    for (const k of mods) acc[k] = { perFrame: [], rows: [], extra: {}, overlays: new Map(), params: null, prev: null, events: [] };
+    for (const k of mods) acc[k] = { perFrame: [], rows: [], extra: {}, overlays: new Map(), params: null, prev: null, events: [], transitions: [], changes: [] };
     for (const [n, tt] of ts.entries()) {
       const vols = new Map(), vol = c => { if (!vols.has(c)) vols.set(c, volumeAt(s, c, tt, t3, z)); return vols.get(c); };
       for (const k of mods) {
@@ -239,10 +239,18 @@ export function mount(studio, root) {
         a.rows.push(...rowsOf(k, r, tt));
         a.perFrame.push({ frame: tt, time: dt ? round(tt * dt) : null, ...r.summary });
         a.overlays.set(tt, compactOverlay(r, s, t3, k));
-        if (k === 'cristae') (a.extra.cristae ||= []).push(...r.cristae.map(x => ({ t: tt, ...x })));
+        if (k === 'cristae') {
+          (a.extra.cristae ||= []).push(...r.cristae.map(x => ({ t: tt, ...x })));
+          if (a.prev) a.changes.push(...cristaeDynamics([a.prev, r]).changes.map(x => ({ ...x, from_frame: ts[n - 1], to_frame: tt })));
+          a.prev = { mitoLabels: r.mitoLabels, mitochondria: r.mitochondria, summary: r.summary };
+        }
         if (k === 'cyto') (a.extra.orientation_histogram ||= []).push(...r.orientation_histogram.map(x => ({ t: tt, ...x })));
         if (k === 'mito') {
-          if (a.prev) { const d = mitoDynamics([a.prev, r], { minOverlap: p('mito', 'ov', 0.2) }); a.events.push(...d.events.map(e => ({ ...e, from_frame: ts[n - 1], to_frame: tt }))); }
+          if (a.prev) {
+            const d = mitoDynamics([a.prev, r], { minOverlap: p('mito', 'ov', 0.2) });
+            a.events.push(...d.events.map(e => ({ ...e, from_frame: ts[n - 1], to_frame: tt })));
+            a.transitions.push(...d.transitions.map(e => ({ ...e, from_frame: ts[n - 1], to_frame: tt })));
+          }
           a.prev = { labels: r.labels, count: r.count, objects: r.objects, summary: r.summary };
         }
       }
@@ -254,7 +262,8 @@ export function mount(studio, root) {
         const out = analyseLysosomes(lysoFrames, { diameter: p(k, 'diam', 4), zDiameter: p(k, 'zdiam', 4), sensitivity: p(k, 'sens', 5), maxDistance: p(k, 'maxd', null), maxGap: p(k, 'gap', 1), minTrackLength: p(k, 'mint', 5), frameInterval: dt, runSpeed: p(k, 'run', null), minRunSteps: p(k, 'runn', 3) });
         const tracks = out.tracks.map(({ points, msd_curve, ...r }) => r);
         results[k] = { kind: k, channel: c, summary: out.summary, rows: tracks, parameters: out.parameters, spots: out.spots,
-          tables: { tracks, track_points: out.tracks.flatMap(tr => tr.points.map(pt => ({ track_id: tr.track_id, ...pt }))), per_frame: out.perFrame, msd: out.tracks.flatMap(tr => tr.msd_curve.map(pt => ({ track_id: tr.track_id, ...pt }))) },
+          tables: { tracks, track_points: out.tracks.flatMap(tr => tr.points.map(pt => ({ track_id: tr.track_id, ...pt }))), per_frame: out.perFrame, msd: out.tracks.flatMap(tr => tr.msd_curve.map(pt => ({ track_id: tr.track_id, ...pt }))),
+            trends: Object.entries(trends(out.perFrame, ['count', 'mean_size', 'mean_elongation', 'mean_intensity'], dt)).map(([m, v]) => ({ measurement: m, ...v })) },
           overlay: { tracks: out.tracks.map(tr => ({ motion: tr.motion_class, points: tr.points })) } };
         continue;
       }
@@ -263,10 +272,14 @@ export function mount(studio, root) {
       let summary = last;
       if (k === 'mito' && ts.length > 1) {
         const cnt = ty => a.events.filter(e => e.type === ty).length;
-        summary = { ...last, time_points: ts.length, fission_events: cnt('fission'), fusion_events: cnt('fusion'), donut_formations: cnt('donut_formation'), donut_openings: cnt('donut_opening') };
+        const changed = a.transitions.filter(x => x.class_changed);
+        summary = { ...last, time_points: ts.length, fission_events: cnt('fission'), fusion_events: cnt('fusion'), donut_formations: cnt('donut_formation'), donut_openings: cnt('donut_opening'),
+          followed_one_to_one: a.transitions.length, class_changes: changed.length, rod_to_punctate: changed.filter(x => x.from_class === 'rod' && x.to_class === 'punctate').length,
+          network_to_fragments: changed.filter(x => x.from_class === 'network' && x.to_class !== 'network').length };
       }
+      if (k === 'cristae' && ts.length > 1) summary = { ...last, time_points: ts.length, mitochondria_followed: a.changes.length, with_fewer_cristae: a.changes.filter(c => c.cristae_count_change < 0).length, with_more_cristae: a.changes.filter(c => c.cristae_count_change > 0).length };
       results[k] = { kind: k, channel: c, summary, rows: a.rows, parameters: a.params,
-        tables: { results: a.rows, per_frame: a.perFrame, ...a.extra, ...(k === 'mito' ? { events: a.events } : {}), ...(ts.length > 1 ? { trends: Object.entries(trends(a.perFrame, keys, dt)).map(([m, v]) => ({ measurement: m, ...v })) } : {}) },
+        tables: { results: a.rows, per_frame: a.perFrame, ...a.extra, ...(k === 'mito' ? { events: a.events, shape_changes: a.transitions } : {}), ...(k === 'cristae' && ts.length > 1 ? { cristae_changes: a.changes } : {}), ...(ts.length > 1 ? { trends: Object.entries(trends(a.perFrame, keys, dt)).map(([m, v]) => ({ measurement: m, ...v })) } : {}) },
         overlay: { frames: a.overlays } };
     }
     const proxRows = prox ? proximityTable(results, ts, t3, s) : null;

@@ -272,13 +272,21 @@ export function distanceTransform(mask, vol) {
   return out;
 }
 
-// Opening with a Euclidean disk (2-D) or ball (3-D) of radius r in spacing units.
-// In 2-D with unit spacing this equals skimage binary_opening with disk(r) away from the border.
+// Opening with a Euclidean disk (2-D) or ball (3-D) of radius r in spacing units, with the
+// outside of the image taken as background (as scipy.ndimage.binary_opening), so an object
+// touching the border is not made to look wider than it is. Equal to skimage
+// binary_opening with disk(r) or ball(r) on unit spacing.
 export function openBall(mask, vol, r) {
-  const dt = distanceTransform(mask, vol), eroded = new Uint8Array(mask.length);
-  for (let i = 0; i < mask.length; i++) eroded[i] = dt[i] > r ? 0 : 1; // complement of the erosion
-  const dt2 = distanceTransform(eroded, vol), out = new Uint8Array(mask.length);
-  for (let i = 0; i < mask.length; i++) out[i] = mask[i] && dt2[i] <= r ? 1 : 0;
+  const { w, h, d } = vol, three = d > 1, W = w + 2, H = h + 2, D = three ? d + 2 : 1, P = W * H;
+  const pv = { ...vol, w: W, h: H, d: D }, pad = new Uint8Array(W * H * D);
+  for (let z = 0; z < d; z++) for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) pad[(z + (three ? 1 : 0)) * P + (y + 1) * W + x + 1] = mask[z * w * h + y * w + x];
+  const dt = distanceTransform(pad, pv), notEroded = new Uint8Array(pad.length);
+  for (let i = 0; i < pad.length; i++) notEroded[i] = dt[i] > r ? 0 : 1;
+  const dt2 = distanceTransform(notEroded, pv), out = new Uint8Array(mask.length);
+  for (let z = 0; z < d; z++) for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    const i = z * w * h + y * w + x;
+    out[i] = mask[i] && dt2[(z + (three ? 1 : 0)) * P + (y + 1) * W + x + 1] <= r ? 1 : 0;
+  }
   return out;
 }
 
@@ -665,6 +673,31 @@ export function ridgeDirections(vol, sigmaXY, mask = null) {
       const v = eigvec3(a, b, c, d, e, f, l);
       dir[3 * i] = v[0]; dir[3 * i + 1] = -v[1]; dir[3 * i + 2] = v[2];
     }
+  }
+  return dir;
+}
+
+// Local fibre axis along a skeleton: for each skeleton voxel, the principal axis of the
+// skeleton voxels within radius (spacing units) around it. It depends only on the centre line,
+// so it is not misled by a flattened cross-section (fibres in a Z-stack usually look wider in Z).
+// Returns unit vectors (x right, y up, z up the stack) for skeleton voxels, zeros elsewhere.
+export function skeletonDirections(skel, vol, radius) {
+  const sp = vol.spacing, n = skel.length, dir = new Float64Array(3 * n), pts = [];
+  for (let i = 0; i < n; i++) if (skel[i]) { const [x, y, z] = coords(vol, i); pts.push([i, x * sp[0], y * sp[1], z * sp[2]]); }
+  const cell = radius, key = (a, b, c) => `${Math.floor(a / cell)},${Math.floor(b / cell)},${Math.floor(c / cell)}`, grid = new Map();
+  for (const p of pts) { const k = key(p[1], p[2], p[3]); if (!grid.has(k)) grid.set(k, []); grid.get(k).push(p); }
+  const r2 = radius * radius;
+  for (const [i, X, Y, Z] of pts) {
+    const cx = Math.floor(X / cell), cy = Math.floor(Y / cell), cz = Math.floor(Z / cell), near = [];
+    for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) for (let c = -1; c <= 1; c++)
+      for (const q of grid.get(`${cx + a},${cy + b},${cz + c}`) || []) if ((q[1] - X) ** 2 + (q[2] - Y) ** 2 + (q[3] - Z) ** 2 <= r2) near.push(q);
+    if (near.length < 3) continue;
+    let mx = 0, my = 0, mz = 0; for (const q of near) { mx += q[1]; my += q[2]; mz += q[3]; }
+    mx /= near.length; my /= near.length; mz /= near.length;
+    const C = [0, 0, 0, 0, 0, 0];
+    for (const q of near) { const a = q[1] - mx, b = q[2] - my, c = q[3] - mz; C[0] += a * a; C[1] += b * b; C[2] += c * c; C[3] += a * b; C[4] += b * c; C[5] += a * c; }
+    const l = eig3(...C)[0], v = eigvec3(...C, l);
+    dir[3 * i] = v[0]; dir[3 * i + 1] = -v[1]; dir[3 * i + 2] = v[2];
   }
   return dir;
 }
