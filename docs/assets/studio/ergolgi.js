@@ -15,10 +15,11 @@
 import {
   smooth, ridgeFilter, growLabels, thresholdMask, removeSmall, labelVolume, distanceTransform, skeletonize, pruneSpurs,
   skeletonGraph, holesPerObject, openBall, shapes, trends, meanOf, medianOf, round, units, like, coords,
-} from './organelle-core.js?v=905393b12b';
+} from './organelle-core.js?v=6456c7674d';
 import { SOFTWARE } from './stack.js?v=8ccf33ec96';
 
 export const ER_DEFINITIONS = {
+  min_sheet_size: 'Sheet pieces smaller than this (voxels; default a disk of twice the sheet radius, two planes thick in 3-D) are junctions, not sheets.',
   sheet_fraction: '2-D: share of the ER mask that survives an opening with a disk of the sheet radius, so is wider than about twice that radius (set it just above the tubule half-width). 3-D: share of ER voxels nearest to a plate-like core rather than a tube-like core of the Hessian (decided at confident core voxels, then grown through the mask). At confocal resolution, dense tubule meshes can read as sheets (Nixon-Abell et al. 2016).',
   tubule_length: 'Skeleton length of the tubular part',
   junctions: 'Three-way (or higher) junctions of the tubular skeleton',
@@ -50,12 +51,16 @@ export function segmentLocal(vol, { sigma = 1, bgSigma = null, minSize = 4, thre
 
 // ---------- ER ----------
 
-export function analyseER(vol, { sigma = 1, minSize = 10, sheetRadius = 2.5, sheetMethod = 'auto', sheetSigmas = [1, 1.5, 2], minSheetSize = 20, pruneLength = null, minPolygonSize = 6, region = null, mask: given = null } = {}) {
+export function analyseER(vol, { sigma = 1, minSize = 10, sheetRadius = 2.5, sheetMethod = 'auto', sheetSigmas = [1, 1.5, 2], minSheetSize = null, pruneLength = null, minPolygonSize = 6, region = null, mask: given = null } = {}) {
   const sp = vol.spacing, u = units(vol), px = sp[0];
   const mask = given || segmentLocal(vol, { sigma, minSize, region }).mask;
   const method = sheetMethod === 'auto' ? (vol.d > 1 ? 'hessian' : 'opening') : sheetMethod;
+  // A sheet must be larger than a junction: where tubules meet or cross, the mask is a little
+  // wider than a tubule and would otherwise read as a tiny sheet that cuts the network apart.
+  // Default minimum: a disk of twice the sheet radius (2-D), or that disk two planes thick (3-D).
+  const minSheet = minSheetSize ?? Math.round(Math.PI * (2 * sheetRadius) ** 2 * (vol.d > 1 ? 2 : 1));
   let sheet;
-  if (method === 'opening') sheet = openBall(mask, vol, sheetRadius * px);
+  if (method === 'opening') sheet = removeSmall(openBall(mask, vol, sheetRadius * px), vol, minSheet);
   else {
     // 3-D: ER sheets are flat cisternae, often only a few planes thick at light-microscopy
     // resolution, too thin to survive an opening. The Hessian tells plates from tubes, but only
@@ -65,9 +70,15 @@ export function analyseER(vol, { sigma = 1, minSize = 10, sheetRadius = 2.5, she
     // mask and each remaining voxel takes the class of the nearest core. Small sheets are dropped.
     if (vol.d === 1) throw new Error('The Hessian sheet rule needs a Z-stack.');
     const plate = ridgeFilter(vol, { sigmas: sheetSigmas, shape: 'sheet' }).response, tube = ridgeFilter(vol, { sigmas: sheetSigmas, shape: 'tube' }).response;
-    const seeds = Int32Array.from(mask, (m, i) => (!m ? 0 : plate[i] >= 0.5 && plate[i] > 2 * tube[i] ? 1 : tube[i] >= 0.3 && tube[i] > plate[i] ? 2 : 0));
+    // Filters mirror the image at its border, so a tubule running along the edge merges with
+    // its mirror image and looks plate-like. No decision is taken within 3 filter widths of
+    // the border (or of the top and bottom planes, when the stack is deep enough); those
+    // voxels take the class of the nearest decision inside.
+    const m = Math.ceil(3 * Math.max(...sheetSigmas)), mz = vol.d > 2 * m + 2 ? Math.ceil(m * vol.spacing[0] / vol.spacing[2]) : 0;
+    const inside = i => { const x = i % vol.w, y = Math.floor(i / vol.w) % vol.h, z = Math.floor(i / (vol.w * vol.h)); return x >= m && y >= m && x < vol.w - m && y < vol.h - m && z >= mz && z < vol.d - mz; };
+    const seeds = Int32Array.from(mask, (mm, i) => (!mm || !inside(i) ? 0 : plate[i] >= 0.5 && plate[i] > 2 * tube[i] ? 1 : tube[i] >= 0.3 && tube[i] > plate[i] ? 2 : 0));
     const grown = growLabels(seeds, mask, vol);
-    sheet = removeSmall(Uint8Array.from(grown, g => (g === 1 ? 1 : 0)), vol, minSheetSize);
+    sheet = removeSmall(Uint8Array.from(grown, g => (g === 1 ? 1 : 0)), vol, minSheet);
   }
   const tubule = Uint8Array.from(mask, (m, i) => (m && !sheet[i] ? 1 : 0));
   const vox = sp[0] * sp[1] * (vol.d > 1 ? sp[2] : 1);
@@ -113,7 +124,7 @@ export function analyseER(vol, { sigma = 1, minSize = 10, sheetRadius = 2.5, she
   };
   return {
     summary, mask, sheet, skeleton: skelTub,
-    parameters: { segmentation: 'local contrast (Gaussian background 10 x smoothing) and Otsu', smoothing_sigma_px: sigma, min_size_voxels: minSize, sheet_rule: method === 'opening' ? `opening with a ${vol.d > 1 ? 'ball' : 'disk'} of radius ${sheetRadius} px` : 'Hessian cores (plate >= 0.5 and > 2 x tube: sheet; tube >= 0.3: tubule), grown through the mask (3-D)', sheet_sigmas_px: method === 'hessian' ? sheetSigmas : null, min_sheet_voxels: method === 'hessian' ? minSheetSize : null, min_polygon_size_px: minPolygonSize, region: region ? 'given' : 'whole image', voxel_spacing: sp },
+    parameters: { segmentation: 'local contrast (Gaussian background 10 x smoothing) and Otsu', smoothing_sigma_px: sigma, min_size_voxels: minSize, sheet_rule: method === 'opening' ? `opening with a ${vol.d > 1 ? 'ball' : 'disk'} of radius ${sheetRadius} px` : 'Hessian cores (plate >= 0.5 and > 2 x tube: sheet; tube >= 0.3: tubule), grown through the mask (3-D)', sheet_sigmas_px: method === 'hessian' ? sheetSigmas : null, min_sheet_voxels: minSheet, min_polygon_size_px: minPolygonSize, region: region ? 'given' : 'whole image', voxel_spacing: sp },
     definitions: ER_DEFINITIONS, software: SOFTWARE,
   };
 }

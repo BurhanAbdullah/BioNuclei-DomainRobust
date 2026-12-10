@@ -13,7 +13,7 @@
 
 import { detect } from './foci.js?v=6ae7f13640';
 import { detect3d } from './foci3d.js?v=27dc3accf0';
-import { coords, meanOf, medianOf, sdOf, slope, round, eig3 } from './organelle-core.js?v=905393b12b';
+import { coords, meanOf, medianOf, sdOf, slope, round, eig3 } from './organelle-core.js?v=6456c7674d';
 import { SOFTWARE } from './stack.js?v=8ccf33ec96';
 
 export const LYSOSOME_DEFINITIONS = {

@@ -140,3 +140,34 @@ test('switching off the boundary-parallel rule keeps membrane pieces (documented
   assert.equal(on.boundary_parallel_pieces_dropped, 2);
   assert.equal(off.cristae_count, on.cristae_count + 2);
 });
+
+test('shape changes: a rod that shrinks to a punctum is followed one to one and reported as rod to punctate', async () => {
+  const { cristaeDynamics } = await import('../../docs/assets/studio/mitochondria.js');
+  const mk = t => {
+    const vol = volume(120, 60, 1);
+    paintSegments(vol, [[10, 20, 0, 50, 20, 0]], 1.6);                              // stays a rod
+    paintSegments(vol, t === 0 ? [[70, 40, 0, 105, 40, 0]] : [[86, 40, 0, 88, 40, 0]], 1.6); // rod, then a punctum in its middle
+    blur(vol, 0.8); addNoise(vol, { bg: 50, read: 6, seed: 40 + t });
+    return analyseMitochondria(vol, { method: 'local' });
+  };
+  const dyn = mitoDynamics([mk(0), mk(1)], { minOverlap: 0.2 });
+  assert.equal(dyn.summary.followed_one_to_one, 2);
+  assert.equal(dyn.summary.class_changes, 1);
+  assert.deepEqual(dyn.transitionCounts, { 'rod to punctate': 1 });
+  const ch = dyn.transitions.find(x => x.class_changed);
+  assert.ok(ch.size_change < 0 && ch.skeleton_length_change < -20, JSON.stringify(ch));
+  assert.equal(typeof cristaeDynamics, 'function');
+});
+
+test('cristae over time: the same mitochondrion losing cristae is followed and the loss is counted', async () => {
+  const { cristaeDynamics } = await import('../../docs/assets/studio/mitochondria.js');
+  const opts = { mitoPolarity: 'bright', polarity: 'dark', sigmas: [1, 1.5], edgeExclusion: 3 };
+  const a = analyseCristae(cristaeImage({ n: 7, spacing: 7 }), opts), b = analyseCristae(cristaeImage({ n: 4, spacing: 12 }), opts);
+  const dyn = cristaeDynamics([a, b], { frameInterval: 60 });
+  assert.equal(dyn.changes.length, 1);
+  const c = dyn.changes[0];
+  assert.equal(c.cristae_from, 7); assert.equal(c.cristae_to, 4); assert.equal(c.cristae_count_change, -3);
+  assert.ok(c.mean_spacing_change > 4, `spacing change ${c.mean_spacing_change}`);
+  assert.equal(dyn.summary.with_fewer_cristae, 1);
+  assert.ok(dyn.trends.cristae.slope < 0 && dyn.trends.cristae.slope_unit === 'per minute');
+});
