@@ -1,0 +1,116 @@
+name: Release
+
+# Runs when a release tag such as v0.2.0 is pushed. Builds the Python package, checks it,
+# installs it on a clean machine, attests where it came from, attaches it to a GitHub
+# release with checksums and an SBOM, then publishes it to PyPI.
+on:
+  push:
+    tags: ["v[0-9]*"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          fetch-depth: 0   # setuptools-scm reads the version from the tag
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+        with:
+          python-version: "3.11"
+      - name: Build sdist and wheel
+        run: |
+          python -m pip install --upgrade pip build twine
+          python -m build
+          twine check --strict dist/*
+      - name: The tag and the package version agree
+        if: startsWith(github.ref, 'refs/tags/v')
+        run: |
+          tag="${GITHUB_REF_NAME#v}"
+          ls dist | grep -q -- "-${tag}" || { echo "Built version does not match tag $GITHUB_REF_NAME"; ls dist; exit 1; }
+      - name: Checksums
+        run: cd dist && sha256sum * > SHA256SUMS.txt && cat SHA256SUMS.txt
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: dist
+          path: dist/
+
+  install-test:
+    needs: build
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: dist
+          path: dist
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+        with:
+          python-version: "3.11"
+      - name: Install the built wheel with CPU PyTorch, then run doctor and the demo
+        shell: bash
+        run: |
+          python -m pip install --upgrade pip setuptools
+          python -m pip install torch torchvision --index-url https://download.pytorch.org/whl/cpu
+          python -m pip install dist/*.whl
+          bionuclei --version
+          bionuclei doctor
+          bionuclei demo --output demo
+          test -f demo/results/measurements.csv
+
+  github-release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: install-test
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: dist
+          path: dist
+      - name: Build provenance attestation
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-path: "dist/*.whl, dist/*.tar.gz"
+      - name: SBOM of the wheel
+        uses: anchore/sbom-action@dfcb83b97731532d72be422cbc51ee64adb6fd56 # v0.24.4
+        with:
+          file: dist
+          format: spdx-json
+          output-file: dist/bionuclei-sbom.spdx.json
+          upload-artifact: false
+      - name: Create the GitHub release with packages, checksums and SBOM
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" dist/* --repo "$GITHUB_REPOSITORY" --title "BioNuclei $GITHUB_REF_NAME" \
+            --notes "Python package release. Install with: pip install bionuclei (CPU PyTorch recommended, see README). Known limitations: docs/LIMITATIONS.md. Verify a file with SHA256SUMS.txt or: gh attestation verify <file> --repo $GITHUB_REPOSITORY"
+
+  pypi:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: github-release
+    runs-on: ubuntu-latest
+    # Trusted publishing: no PyPI token is stored. It works only after the maintainer adds this
+    # repository, this workflow (release.yml) and the environment "pypi" as a trusted publisher on PyPI.
+    environment:
+      name: pypi
+      url: https://pypi.org/project/bionuclei/
+    permissions:
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: dist
+          path: dist
+      - name: Keep only the packages
+        run: rm -f dist/SHA256SUMS.txt
+      - uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086 # v1.14.3

@@ -10,6 +10,8 @@
 <link rel="preload" href="assets/fonts/inter-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="assets/site.css?v=e0c4e69e35">
 <link rel="stylesheet" href="assets/workstation.css?v=a9b9efa535">
+<link rel="stylesheet" href="assets/theme.css?v=3636d31a9d">
+<script src="assets/theme.js?v=6fa4932db6"></script>
 <link rel="stylesheet" href="assets/studio.css?v=a82d89d01b">
 </head>
 <body class="ws studio">
@@ -176,6 +178,12 @@
           <button class="ws-btn ghost small" type="button" id="resetBtn" disabled>Reset to original</button>
           <button class="ws-btn ghost small" type="button" id="compareBtn" aria-pressed="false" disabled>Compare with previous version</button>
         </div>
+        <div class="st-row st-history-actions">
+          <button class="ws-btn ghost small" type="button" id="sessionSave" disabled>Save session</button>
+          <button class="ws-btn ghost small" type="button" id="sessionOpen">Reopen a session</button>
+          <input type="file" id="sessionFile" accept=".json,application/json" hidden>
+          <span class="ws-muted small">A session file keeps the steps and display settings, not the image. Reopen it after opening the same original image.</span>
+        </div>
         <h3>Processing history</h3>
         <ol id="historyList" class="st-history"><li class="ws-muted">No operations applied. This is the original image.</li></ol>
       </section>
@@ -237,6 +245,6 @@
 <script src="assets/studio/boot.js?v=f1e6a9a0a7"></script>
 <script src="assets/bionuclei-config.js"></script>
 <script src="assets/vendor/UTIF-3.1.0.js?v=e3e76115f4"></script>
-<script type="module" src="assets/studio/app.js?v=5aea8613bc"></script>
+<script type="module" src="assets/studio/app.js?v=41dcee3197"></script>
 </body>
 </html>

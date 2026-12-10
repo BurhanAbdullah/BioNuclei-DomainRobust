@@ -23,6 +23,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from scipy import ndimage
 from PIL import Image
 
+from bionuclei import __version__
 from bionuclei.data import decode_instance_mask
 
 from .security import harden
@@ -31,7 +32,7 @@ from bionuclei.metrics import aji_score, boundary_f1, dice_coefficient, iou_scor
 
 app = FastAPI(
     title="BioNuclei Web API",
-    version="0.1.0",
+    version=__version__,
     description="HTTP adapter for deterministic BioNuclei bioimage-analysis operations.",
 )
 

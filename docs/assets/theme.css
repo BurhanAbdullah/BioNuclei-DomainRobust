@@ -1,0 +1,33 @@
+/* Dark theme for the workspace pages. Light stays exactly as it was. The viewer and image areas
+   are already dark and are not changed. site.css pins light values with !important, so the dark
+   values here need it too, on a more specific selector. */
+html[data-theme="dark"]{color-scheme:dark;
+  --text-primary:#ecebee!important;--text-secondary:#b8b4bb!important;--text-on-light:#ecebee!important;
+  --surface-base:#121216!important;--surface-elevated:#1b1b21!important;--border-subtle:#34323a!important;
+  --accent:#e58aa8!important;--ink:#ecebee;--grey:#aaa6b0;--soft:#121216;--wine:#e58aa8;--wine-deep:#f2b8cb;--wine-pale:#3a1d28;--line:#34323a;--surface:#1b1b21}
+html[data-theme="dark"],html[data-theme="dark"] body{background:#121216!important;color:#ecebee!important}
+/* site.css forces #111 on plain elements. Zero specificity beyond the element, so class rules (labels, badges) keep their own colours. */
+:where(html[data-theme="dark"]) body :where(h1,h2,h3,h4,h5,h6,p,li,label,small,summary,dt,dd,td,th,strong,b,span){color:#ecebee}
+:where(html[data-theme="dark"]) body :where(.ws-sub,.ws-muted,.ws-label,small){color:#b8b4bb}
+html[data-theme="dark"] :is(.card,.panel,.file,.output,.result-card){background:#1b1b21!important;color:#ecebee!important;border-color:#34323a}
+html[data-theme="dark"] :is(.card,.panel,.file,.output,.result-card) *{color:inherit}
+html[data-theme="dark"] :is(pre,.biomcp-code),html[data-theme="dark"] :is(pre,.biomcp-code) *{background:#24222a!important;color:#ecebee!important}
+html[data-theme="dark"] :is(.ws-bar,.ws-rail,.ws-inspector,.ws-card,.ws-tabs,.ws-btn,.ws-drop,.ws-stats>div,body.ws .note,.agent-finding,body.ws .agent-finding,.ws-agent-toggle,.lab-meta div,.ws-exp-empty code,.ws-cell:focus,.ws-badge.is-pending,.raw-image-profile,.st-table thead th){background:var(--surface-elevated)}
+html[data-theme="dark"] :is(.ws-fields input,.ws-fields select,.ws-fields textarea,body.ws input,body.ws select,body.ws textarea){background:#121216;color:var(--ink);border-color:#4a4752}
+html[data-theme="dark"] .ws-drop{border-color:#4a4752}
+html[data-theme="dark"] .ws-btn{color:var(--wine);border-color:#5a3442}
+html[data-theme="dark"] .ws-btn:hover,html[data-theme="dark"] .ws-btn.primary{background:#9b2c52;border-color:#9b2c52;color:#fff}
+html[data-theme="dark"] .ws-btn.ghost{color:var(--ink);border-color:var(--border-subtle)}
+html[data-theme="dark"] .ws-btn.ghost:hover{background:#2a2830;color:#fff}
+html[data-theme="dark"] .ws-tabs .tab{color:var(--grey)}
+html[data-theme="dark"] .ws-tabs .tab.is-active{background:#9b2c52;color:#fff}
+html[data-theme="dark"] .st-msg.is-error{background:#3a1520;color:#ffc2d1}
+html[data-theme="dark"] .st-msg.is-busy{background:#33260c;color:#ffdc9e}
+html[data-theme="dark"] :is(.st-msg.is-warn,.st-note){background:#2e240f;color:#ffe0a6}
+html[data-theme="dark"] .st-table tr.is-selected td{background:#3a3212}
+html[data-theme="dark"] .ws-badge.is-plane{background:#2e240f;color:#ffd98a;border-color:#5c4718}
+html[data-theme="dark"] .agent-finding .agent-status.is-other{background:#33200f;color:#ffc48a}
+/* Plots are drawn for printing and export on white, so they keep a white card in both themes. */
+html[data-theme="dark"] .st-plot{background:#fff;color:#111}
+html[data-theme="dark"] a{color:var(--wine)}
+html[data-theme="dark"] :is(.ws-steps li.is-current>span,.ws-steps li.is-done>span,.ws-steps li.is-active>span,#studioSteps li.is-active>span,#studioSteps li.is-done>span){background:#9b2c52;border-color:#9b2c52;color:#fff}
