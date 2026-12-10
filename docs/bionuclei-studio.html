@@ -12,7 +12,7 @@
 <link rel="stylesheet" href="assets/workstation.css?v=a9b9efa535">
 <link rel="stylesheet" href="assets/theme.css?v=3636d31a9d">
 <script src="assets/theme.js?v=6fa4932db6"></script>
-<link rel="stylesheet" href="assets/studio.css?v=a82d89d01b">
+<link rel="stylesheet" href="assets/studio.css?v=ace1e7632e">
 </head>
 <body class="ws studio">
 <a class="ws-skip" href="#studioMain">Skip to workspace</a>
@@ -38,8 +38,9 @@
       <li data-step="morph"><span>4</span><div><b>Morphology</b><small>Segment objects, measure shape</small></div></li>
       <li data-step="foci"><span>5</span><div><b>Foci</b><small>Spot detection and counts</small></div></li>
       <li data-step="chromatin"><span>6</span><div><b>Chromatin</b><small>Domains, texture, group comparison</small></div></li>
-      <li data-step="view3d"><span>7</span><div><b>3-D view</b><small>Volume, slices, animation, recording</small></div></li>
-      <li data-step="export"><span>8</span><div><b>Export</b><small>Images, tables, provenance</small></div></li>
+      <li data-step="organelles"><span>7</span><div><b>Organelles</b><small>Lysosomes, mitochondria, ER, Golgi, cytoskeleton</small></div></li>
+      <li data-step="view3d"><span>8</span><div><b>3-D view</b><small>Volume, slices, animation, recording</small></div></li>
+      <li data-step="export"><span>9</span><div><b>Export</b><small>Images, tables, provenance</small></div></li>
     </ol>
     <div class="ws-rail-note">
       <p class="ws-label">Private by design</p>
@@ -212,14 +213,20 @@
         <div id="chromatinMount"><p class="ws-muted">Loading the chromatin module.</p></div>
       </section>
 
+      <section class="ws-card" aria-labelledby="orgTitle" id="organelleCard">
+        <p class="ws-label">Step 7 · Organelles</p>
+        <h2 id="orgTitle">Organelle shape and dynamics in 2-D and 3-D</h2>
+        <div id="organelleMount"><p class="ws-muted">Loading the organelle module.</p></div>
+      </section>
+
       <section class="ws-card" aria-labelledby="v3Title" id="view3dCard">
-        <p class="ws-label">Step 7 · 3-D view</p>
+        <p class="ws-label">Step 8 · 3-D view</p>
         <h2 id="v3Title">3-D volume, animation and recording</h2>
         <div id="view3dMount"><p class="ws-muted">Loading the 3-D module.</p></div>
       </section>
 
       <section class="ws-card" aria-labelledby="expTitle" id="exportCard">
-        <p class="ws-label">Step 8 · Export</p>
+        <p class="ws-label">Step 9 · Export</p>
         <h2 id="expTitle">Export</h2>
         <p class="ws-muted">Exports are new files. The original file is never changed.</p>
         <div class="st-row">
@@ -245,6 +252,6 @@
 <script src="assets/studio/boot.js?v=f1e6a9a0a7"></script>
 <script src="assets/bionuclei-config.js"></script>
 <script src="assets/vendor/UTIF-3.1.0.js?v=e3e76115f4"></script>
-<script type="module" src="assets/studio/app.js?v=41dcee3197"></script>
+<script type="module" src="assets/studio/app.js?v=e5d2c477cd"></script>
 </body>
 </html>

@@ -115,3 +115,19 @@ body.studio h3{font-size:.95rem;margin:14px 0 6px}
 .st-tour p{margin:0 0 12px;font-size:.92rem}
 .st-tour-target{outline:3px solid var(--wine);outline-offset:4px;scroll-margin-top:72px}
 @media (prefers-reduced-motion: reduce){.st-tour-target{scroll-behavior:auto}}
+/* Organelles step: on/off switches, module cards and result tabs */
+.st-switch{appearance:none;-webkit-appearance:none;width:36px;height:20px;margin:0;border-radius:999px;background:var(--border-subtle);position:relative;cursor:pointer;flex:none;transition:background .15s}
+.st-switch::after{content:"";position:absolute;top:2px;left:2px;width:16px;height:16px;border-radius:50%;background:#fff;box-shadow:0 1px 2px rgba(0,0,0,.35);transition:left .15s}
+.st-switch:checked{background:var(--accent)}
+.st-switch:checked::after{left:18px}
+.st-switch:disabled{opacity:.45;cursor:not-allowed}
+.st-switch:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.st-mod{border:1px solid var(--border-subtle);border-radius:10px;padding:8px 12px;margin:8px 0}
+.st-mod.is-on{border-color:var(--accent)}
+.st-mod-head{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px}
+.st-mod-head .st-mod-name{font-weight:700;font-size:.9rem;flex:1 1 220px}
+.st-mod details{margin-top:6px}
+.st-mod summary{cursor:pointer;font-size:.82rem;color:var(--text-secondary)}
+.st-tabs{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0 10px}
+.st-tab{border:1px solid var(--border-subtle);background:var(--surface-elevated);color:var(--text-primary);border-radius:999px;padding:5px 12px;font:inherit;font-size:.82rem;font-weight:600;cursor:pointer}
+.st-tab[aria-selected=true]{border-color:var(--accent);color:var(--accent)}

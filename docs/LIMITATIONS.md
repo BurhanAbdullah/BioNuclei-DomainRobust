@@ -6,6 +6,8 @@ This file lists what BioNuclei cannot do, or cannot yet claim. It is updated wit
 
 - The 2-D model is trained on BBBC039 and evaluated under the E1 to E7 protocol. Results outside those domains are not known.
 - Foci counting, chromatin analysis and Studio morphology are validated on synthetic images only. They are labelled Experimental.
+- The Studio's organelle modules (lysosome tracking, mitochondria and cristae, ER, Golgi, actin and microtubules) are Experimental. They are checked on synthetic images and against SciPy and scikit-image, not on annotated real images. Shape classes and Golgi states use fixed cut-offs that are conventions, not biology. Fission and fusion events are candidates from object overlap and are wrong when objects move more than their own size between frames or touch. Cristae need electron microscopy or super-resolution. Proximity between channels in light microscopy is not proof of a membrane contact site, and no chromatic shift correction is applied between channels.
+- Lysosome tracking cannot separate two identical spots that overlap completely, so identities can swap where tracks cross on top of each other.
 - No learned 3-D model exists. The Studio's 3-D segmentation is a classical threshold method.
 - BioNuclei is for research use only. It is not a medical device and must not be used for clinical diagnosis.
 
@@ -14,6 +16,9 @@ This file lists what BioNuclei cannot do, or cannot yet claim. It is updated wit
 - Everything runs on CPU. Large images are tiled, so memory stays bounded but time grows with image size.
 - The hosted analysis server is a small CPU instance. It runs two analyses at a time and refuses images that would decode to more than 512 MiB.
 - Training a new model is not part of the hosted service. Any training run that cannot finish overnight on an 8-core, 16 GB laptop is marked "needs outside compute" here before it is attempted.
+
+- Image Studio runs on each visitor's own device. The site serves static files only (GitHub Pages), so many people can use it at the same time without a shared server, but each person's speed depends on their own computer. 3-D organelle analysis of a 256 × 256 × 30 stack takes 3 to 19 s per module and 300 to 600 MiB on the test machine. A batch of many large 3-D stacks can take tens of minutes and needs a computer with several GB of free memory. Files above the Studio's per-file limit are refused.
+- GitHub Pages has usage limits (a soft bandwidth limit of about 100 GB a month). The Studio's code is small and images are never uploaded, so this is not expected to bind with hundreds of users, but it has not been measured.
 
 ## Browsers
 
