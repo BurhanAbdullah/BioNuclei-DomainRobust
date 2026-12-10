@@ -340,6 +340,8 @@ def test_every_module_in_3d_over_time_with_all_switches(server, browser, tmp_pat
         got[k] = (s, trends)
     assert got["lysosome"][0]["tracks"] == "4"
     assert int(got["mito"][0]["fission events"]) >= 1
+    # every summary value is on screen, including the shape-change counts at the end
+    assert "followed one to one" in got["mito"][0] and "class changes" in got["mito"][0], got["mito"][0]
     assert int(got["er"][0]["junctions"]) > 0
     assert float(got["golgi"][1]["elements"]["slope"]) > 0 and float(got["golgi"][1]["rms_radius"]["slope"]) > 0
     assert float(got["cyto"][0]["order parameter"]) > 0.8
