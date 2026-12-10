@@ -106,11 +106,13 @@ def _measure(
     micrometres (µm), square micrometres (µm²), and explicitly named suffixes.
     """
     measurements: list[dict[str, float | int]] = []
-    props = regionprops(
-        instances,
-        spacing=(calibration.y_um, calibration.x_um) if calibration else None,
+    pixel_props = regionprops(instances)
+    physical_props = (
+        regionprops(instances, spacing=(calibration.y_um, calibration.x_um))
+        if calibration else []
     )
-    for prop in props:
+    physical_by_label = {prop.label: prop for prop in physical_props}
+    for prop in pixel_props:
         row: dict[str, float | int] = {
             "instance_id": int(prop.label),
             "area_pixels": int(prop.area),
@@ -122,25 +124,20 @@ def _measure(
             "bbox_max_col_px": int(prop.bbox[3]),
         }
         if calibration:
+            physical = physical_by_label[prop.label]
             area_um2 = float(prop.area) * calibration.x_um * calibration.y_um
-            perimeter_um = float(prop.perimeter)
             row.update({
                 "area_um2": area_um2,
-                "centroid_row_um": float(prop.centroid[0]),
-                "centroid_col_um": float(prop.centroid[1]),
+                "centroid_row_um": float(physical.centroid[0]),
+                "centroid_col_um": float(physical.centroid[1]),
                 "bbox_min_row_um": float(prop.bbox[0]) * calibration.y_um,
                 "bbox_min_col_um": float(prop.bbox[1]) * calibration.x_um,
                 "bbox_max_row_um": float(prop.bbox[2]) * calibration.y_um,
                 "bbox_max_col_um": float(prop.bbox[3]) * calibration.x_um,
-                "major_axis_length_um": float(prop.axis_major_length),
-                "minor_axis_length_um": float(prop.axis_minor_length),
+                "major_axis_length_um": float(physical.axis_major_length),
+                "minor_axis_length_um": float(physical.axis_minor_length),
                 "equivalent_diameter_um": float(np.sqrt(4.0 * area_um2 / np.pi)),
-                "perimeter_um": perimeter_um,
-            })
-        else:
-            row.update({
-                "centroid_row_px": float(prop.centroid[0]),
-                "centroid_col_px": float(prop.centroid[1]),
+                "perimeter_um": float(physical.perimeter),
             })
         measurements.append(row)
     return measurements
