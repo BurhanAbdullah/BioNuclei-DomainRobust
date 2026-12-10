@@ -96,6 +96,19 @@ def _split_instances(logits: torch.Tensor) -> np.ndarray:
     return decode_instances(classes, PRODUCT_DECODER)
 
 
+def _physical_perimeter(mask: np.ndarray, x_um: float, y_um: float) -> float:
+    """Calculate the pixel-grid boundary length in µm for anisotropic pixels.
+
+    Each exposed horizontal pixel edge contributes x_um; each exposed
+    vertical pixel edge contributes y_um. This measures the perimeter of the
+    union of calibrated pixel squares and supports independent X/Y spacing.
+    """
+    padded = np.pad(mask.astype(bool), 1, mode="constant")
+    horizontal_edges = np.count_nonzero(padded[:, 1:] != padded[:, :-1])
+    vertical_edges = np.count_nonzero(padded[1:, :] != padded[:-1, :])
+    return float(horizontal_edges * x_um + vertical_edges * y_um)
+
+
 def _measure(
     instances: np.ndarray,
     calibration: SpatialCalibration | None = None,
@@ -137,7 +150,7 @@ def _measure(
                 "major_axis_length_um": float(physical.axis_major_length),
                 "minor_axis_length_um": float(physical.axis_minor_length),
                 "equivalent_diameter_um": float(np.sqrt(4.0 * area_um2 / np.pi)),
-                "perimeter_um": float(physical.perimeter),
+                "perimeter_um": _physical_perimeter(prop.image, calibration.x_um, calibration.y_um),
             })
         measurements.append(row)
     return measurements
@@ -323,17 +336,44 @@ def predict(input_path: Path, checkpoint: Path, output: Path, device: str = "cpu
     output.mkdir(parents=True, exist_ok=True)
     tifffile.imwrite(output / "segmentation_mask.tif", instances)
     tifffile.imwrite(output / "overlay.tif", _overlay(image, instances))
-    measurements = _measure(instances)
-    (output / "measurements.csv").write_text(
-        "instance_id,area_pixels,centroid_row,centroid_col,bbox_min_row,bbox_min_col,bbox_max_row,bbox_max_col\n"
-        + "\n".join(
-            ",".join(str(row[k]) for k in ("instance_id", "area_pixels", "centroid_row", "centroid_col", "bbox_min_row", "bbox_min_col", "bbox_max_row", "bbox_max_col"))
-            for row in measurements
-        ) + ("\n" if measurements else "")
-    )
-    results = {"n_instances": len(measurements), "image_shape": list(image.shape), "decoder": PRODUCT_DECODER}
+    calibration = read_spatial_calibration(input_path)
+    measurements = _measure(instances, calibration)
+    import csv
+
+    measurement_fields = list(measurements[0]) if measurements else [
+        "instance_id", "area_pixels", "centroid_row_px", "centroid_col_px",
+        "bbox_min_row_px", "bbox_min_col_px", "bbox_max_row_px", "bbox_max_col_px",
+    ]
+    with (output / "measurements.csv").open("w", newline="", encoding="utf-8") as handle:
+        writer = csv.DictWriter(handle, fieldnames=measurement_fields)
+        writer.writeheader()
+        writer.writerows(measurements)
+    calibration_metadata = calibration.to_dict() if calibration else {
+        "available": False,
+        "physical_measurements": "not reported because calibrated pixel dimensions are unavailable",
+    }
+    results = {
+        "n_instances": len(measurements),
+        "image_shape_px": list(image.shape),
+        "image_shape": list(image.shape),
+        "image_shape_unit": "px",
+        "decoder": PRODUCT_DECODER,
+        "spatial_calibration": calibration_metadata,
+        "measurement_units": {
+            "area_pixels": "px²",
+            "centroid_*_px": "px",
+            "bbox_*_px": "px",
+            "area_um2": "µm²",
+            "centroid_*_um": "µm",
+            "bbox_*_um": "µm",
+            "major_axis_length_um": "µm",
+            "minor_axis_length_um": "µm",
+            "equivalent_diameter_um": "µm",
+            "perimeter_um": "µm",
+        },
+    }
     (output / "results.json").write_text(json.dumps(results, indent=2) + "\n")
-    _write_provenance(output, input_path, checkpoint, device, "predict")
+    _write_provenance(output, input_path, checkpoint, device, "predict", calibration)
     return results
 
 

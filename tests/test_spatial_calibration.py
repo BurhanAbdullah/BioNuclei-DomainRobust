@@ -95,6 +95,7 @@ def test_measure_preserves_pixel_values_and_adds_anisotropic_physical_values():
     assert row["bbox_max_col_um"] == pytest.approx(0.5)
     assert row["major_axis_length_um"] > row["minor_axis_length_um"]
     assert row["equivalent_diameter_um"] == pytest.approx((4 * 0.16 / np.pi) ** 0.5)
+    assert row["perimeter_um"] == pytest.approx(1.6)
 
 
 def test_measure_without_calibration_reports_pixels_only():
