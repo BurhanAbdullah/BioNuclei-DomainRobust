@@ -13,7 +13,7 @@ DOCS = Path(__file__).resolve().parents[1] / "docs"
 @pytest.mark.parametrize("page", sorted(p.name for p in DOCS.glob("*.html")))
 def test_ids_are_unique(page):
     html = (DOCS / page).read_text(encoding="utf-8")
-    html = re.sub(r"<script\b.*?</script>", "", html, flags=re.S)  # ids built inside scripts are not static ids
+    html = re.sub(r"<script\b.*?</script[^>]*>", "", html, flags=re.S | re.I)  # ids built inside scripts are not static ids
     dupes = {k: v for k, v in Counter(re.findall(r'\sid="([^"]+)"', html)).items() if v > 1}
     assert not dupes, f"{page} repeats ids: {dupes}"
 
