@@ -11,7 +11,7 @@ from bionuclei.spatial_calibration import (
     _from_tiff_resolution,
     read_spatial_calibration,
 )
-from bionuclei.inference import _measure
+from bionuclei.inference import _measure, _physical_perimeter
 
 
 def test_ome_calibration_converts_nm_and_keeps_anisotropic_axes():
@@ -96,6 +96,21 @@ def test_measure_preserves_pixel_values_and_adds_anisotropic_physical_values():
     assert row["major_axis_length_um"] > row["minor_axis_length_um"]
     assert row["equivalent_diameter_um"] == pytest.approx((4 * 0.16 / np.pi) ** 0.5)
     assert row["perimeter_um"] == pytest.approx(1.6)
+
+
+def test_physical_perimeter_respects_anisotropic_axis_orientation():
+    # A 2-row x 4-column rectangle has width 0.4 µm and height 0.4 µm.
+    # Its pixel-grid perimeter is therefore 1.6 µm.
+    rectangle = np.ones((2, 4), dtype=bool)
+    assert _physical_perimeter(rectangle, x_um=0.1, y_um=0.2) == pytest.approx(1.6)
+
+    # Transposing the pixel footprint changes its physical dimensions because
+    # the X and Y pixel pitches differ; the perimeter must reflect that.
+    transposed = rectangle.T
+    assert _physical_perimeter(transposed, x_um=0.1, y_um=0.2) == pytest.approx(2.0)
+
+    single_pixel = np.ones((1, 1), dtype=bool)
+    assert _physical_perimeter(single_pixel, x_um=0.1, y_um=0.2) == pytest.approx(0.6)
 
 
 def test_measure_without_calibration_reports_pixels_only():
