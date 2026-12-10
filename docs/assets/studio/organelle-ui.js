@@ -482,7 +482,7 @@ export function mount(studio, root) {
       const r = st.results[st.tab], chName = studio.stack.channels[r.channel]?.name || `Channel ${r.channel + 1}`;
       const skip = new Set(['size_unit', 'length_unit', 'fragmentation_unit', 'speed_unit', 'density_unit', 'dimensions', 'frame', 'time']);
       const units = ['size_unit', 'length_unit', 'speed_unit'].filter(k => r.summary[k]).map(k => `${k.replace('_unit', '')}: ${r.summary[k]}`).join(', ');
-      summaryItems = [['Channel', `${r.channel + 1}. ${chName}`], ['Dimensions', dims], ['Units', units || 'pixels'], ...Object.entries(r.summary).filter(([k, v]) => !skip.has(k) && v != null && typeof v !== 'object').slice(0, 24).map(([k, v]) => [k.replace(/_/g, ' '), fmt(v)])];
+      summaryItems = [['Channel', `${r.channel + 1}. ${chName}`], ['Dimensions', dims], ['Units', units || 'pixels'], ...Object.entries(r.summary).filter(([k, v]) => !skip.has(k) && v != null && typeof v !== 'object').map(([k, v]) => [k.replace(/_/g, ' '), fmt(v)])];
       rows = r.rows; tables = r.tables;
     }
     q('#orgSummary').innerHTML = summaryItems.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(String(v))}</dd>`).join('');
