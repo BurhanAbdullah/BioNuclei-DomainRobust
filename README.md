@@ -51,6 +51,8 @@ bionuclei evaluate \
   --output evaluation/
 ```
 
+See [Quantitative measurement units](docs/QUANTITATIVE_UNITS.md) for the calibration hierarchy, µm/nm conventions, anisotropic-pixel handling, output column units and limitations.
+
 The current local prediction bundle contains:
 
 ```text

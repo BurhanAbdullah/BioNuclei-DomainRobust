@@ -1,0 +1,106 @@
+"""Tests for calibrated physical microscopy measurements."""
+from __future__ import annotations
+
+import numpy as np
+import pytest
+
+from bionuclei.spatial_calibration import (
+    SpatialCalibration,
+    _from_imagej,
+    _from_ome,
+    _from_tiff_resolution,
+    read_spatial_calibration,
+)
+from bionuclei.inference import _measure
+
+
+def test_ome_calibration_converts_nm_and_keeps_anisotropic_axes():
+    calibration = _from_ome(
+        '<OME><Image><Pixels PhysicalSizeX="100" PhysicalSizeXUnit="nm" '
+        'PhysicalSizeY="0.2" PhysicalSizeYUnit="µm"/></Image></OME>'
+    )
+    assert calibration is not None
+    assert calibration.x_um == pytest.approx(0.1)
+    assert calibration.y_um == pytest.approx(0.2)
+    assert calibration.to_dict()["physical_unit"] == "µm"
+    assert calibration.to_dict()["original_unit"] == "X:nm;Y:µm"
+
+
+def test_ome_defaults_missing_y_size_to_x_and_malformed_xml_is_ignored():
+    calibration = _from_ome('<OME><Pixels PhysicalSizeX="0.25"/></OME>')
+    assert calibration is not None
+    assert calibration.x_um == calibration.y_um == pytest.approx(0.25)
+    assert _from_ome("<not-xml") is None
+
+
+def test_imagej_calibration_reads_physical_pixel_dimensions():
+    calibration = _from_imagej(
+        {"unit": "micron", "pixel_width": 0.108, "pixel_height": 0.112}
+    )
+    assert calibration is not None
+    assert calibration.x_um == pytest.approx(0.108)
+    assert calibration.y_um == pytest.approx(0.112)
+    assert _from_imagej({"unit": "pixel", "pixel_width": 1, "pixel_height": 1}) is None
+
+
+class _Tag:
+    def __init__(self, value):
+        self.value = value
+
+
+class _Page:
+    tags = {
+        "XResolution": _Tag((100, 1)),
+        "YResolution": _Tag((200, 1)),
+        "ResolutionUnit": _Tag(3),
+    }
+
+
+def test_tiff_resolution_tags_convert_pixels_per_cm_to_um_per_pixel():
+    calibration = _from_tiff_resolution(_Page())
+    assert calibration is not None
+    assert calibration.x_um == pytest.approx(100)
+    assert calibration.y_um == pytest.approx(50)
+
+
+def test_tiff_without_calibration_does_not_invent_physical_units(tmp_path):
+    import tifffile
+
+    path = tmp_path / "uncalibrated.tif"
+    tifffile.imwrite(path, np.zeros((8, 8), dtype=np.uint16))
+    assert read_spatial_calibration(path) is None
+
+
+def test_spatial_calibration_rejects_nonpositive_or_nonfinite_values():
+    with pytest.raises(ValueError):
+        SpatialCalibration(0, 0.1, "test", "µm")
+    with pytest.raises(ValueError):
+        SpatialCalibration(float("nan"), 0.1, "test", "µm")
+
+
+def test_measure_preserves_pixel_values_and_adds_anisotropic_physical_values():
+    labels = np.zeros((8, 8), dtype=np.int32)
+    labels[2:4, 1:5] = 1
+    calibration = SpatialCalibration(0.1, 0.2, "test", "µm")
+    rows = _measure(labels, calibration)
+    assert len(rows) == 1
+    row = rows[0]
+    assert row["area_pixels"] == 8
+    assert row["area_um2"] == pytest.approx(0.16)
+    assert row["centroid_row_um"] == pytest.approx(0.5)
+    assert row["centroid_col_um"] == pytest.approx(0.25)
+    assert row["bbox_min_row_um"] == pytest.approx(0.4)
+    assert row["bbox_min_col_um"] == pytest.approx(0.1)
+    assert row["bbox_max_row_um"] == pytest.approx(0.8)
+    assert row["bbox_max_col_um"] == pytest.approx(0.5)
+    assert row["major_axis_length_um"] > row["minor_axis_length_um"]
+    assert row["equivalent_diameter_um"] == pytest.approx((4 * 0.16 / np.pi) ** 0.5)
+    assert row["perimeter_um"] == pytest.approx(1.6)
+
+
+def test_measure_without_calibration_reports_pixels_only():
+    labels = np.zeros((5, 5), dtype=np.int32)
+    labels[1:3, 1:3] = 1
+    row = _measure(labels)[0]
+    assert row["area_pixels"] == 4
+    assert not any(key.endswith("_um") or key.endswith("_um2") for key in row)
