@@ -16,7 +16,7 @@ import torch
 import torch.nn.functional as F
 from scipy import ndimage
 from skimage.io import imread
-from skimage.measure import find_contours, regionprops
+from skimage.measure import regionprops
 
 from .data import decode_instance_mask
 from .decode import PRODUCT_DECODER, decode_instances
@@ -97,20 +97,16 @@ def _split_instances(logits: torch.Tensor) -> np.ndarray:
 
 
 def _physical_perimeter(mask: np.ndarray, x_um: float, y_um: float) -> float:
-    """Estimate a 2-D contour perimeter in µm for anisotropic pixel spacing.
+    """Calculate the pixel-grid boundary length in µm for anisotropic pixels.
 
-    Contours are traced on a one-pixel padded binary mask; each row and column
-    increment is scaled independently before Euclidean segment lengths are
-    summed. This avoids regionprops.perimeter, which only supports isotropic
-    spacing in scikit-image.
+    Each exposed horizontal pixel edge contributes x_um; each exposed
+    vertical pixel edge contributes y_um. This measures the perimeter of the
+    union of calibrated pixel squares and supports independent X/Y spacing.
     """
     padded = np.pad(mask.astype(bool), 1, mode="constant")
-    contours = find_contours(padded.astype(np.uint8), level=0.5)
-    perimeter = 0.0
-    for contour in contours:
-        delta = np.diff(contour, axis=0)
-        perimeter += float(np.hypot(delta[:, 0] * y_um, delta[:, 1] * x_um).sum())
-    return perimeter
+    horizontal_edges = np.count_nonzero(padded[:, 1:] != padded[:, :-1])
+    vertical_edges = np.count_nonzero(padded[1:, :] != padded[:-1, :])
+    return float(horizontal_edges * x_um + vertical_edges * y_um)
 
 
 def _measure(
