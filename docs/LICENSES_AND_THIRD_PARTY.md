@@ -15,6 +15,8 @@ BioNuclei's own code is MIT (`LICENSE`). This file lists what BioNuclei ships or
 
 The site loads no script, font or style from another domain. The People page shows GitHub avatars from github.com.
 
+The Studio's organelle modules (`organelle-core.js`, `lysosome.js`, `mitochondria.js`, `ergolgi.js`, `cytoskeleton.js`, `organelle-ui.js`) are written for this repository and add no third-party code or dependency. They implement published methods (Frangi vesselness, Zhang and Suen thinning, simple-point thinning after Bertrand and Malandain, the Felzenszwalb and Huttenlocher distance transform, the Hungarian algorithm, the linear assignment tracking framework of Jaqaman et al. 2008, structure tensors). Their tests compare against SciPy, scikit-image and NumPy, which are test dependencies only.
+
 ## Python dependencies (installed, not copied)
 
 | Package | Licence (package metadata) |

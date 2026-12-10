@@ -255,6 +255,74 @@ In 3-D a solid ring marks a spot centred on the plane shown and a dashed ring on
 
 Spots CSV, per-nucleus CSV, an annotated PNG and a JSON file with the image checksum, plane, parameters, nucleus source, manual edits, summary and limitations. Exports are refused if the image or plane changed after detection.
 
+## Organelles
+
+Status: Experimental. Step 7 of the Studio measures organelle shape and movement. Every module works on a 2-D plane or a whole Z-stack (3-D), on one time point or on every time point. Everything runs in the browser tab and nothing is uploaded. The code is in `docs/assets/studio/organelle-core.js`, `lysosome.js`, `mitochondria.js`, `ergolgi.js`, `cytoskeleton.js` and `organelle-ui.js`.
+
+### Switches and channels
+
+- Each organelle has an on/off switch, its own channel and its own Settings. Switch on every organelle the image shows and one press of Analyse runs them all. When a channel name in an OME-TIFF names a marker (LAMP1, TOM20, Sec61, GM130, phalloidin, tubulin and others), that module is switched on with that channel. Unnamed channels switch nothing on.
+- 3-D: analyse the whole Z-stack with the real voxel size, so a coarser Z step is handled. Off: the current plane.
+- All time points: analyse every time point and report trends per minute (when the frame interval is given) or per frame.
+- Proximity between organelles: for every pair that is switched on, the share of one organelle within a chosen distance of the other and the mean distance (for lysosomes, per lysosome centre). Close in light microscopy is not proof of a membrane contact site.
+- Batch: choose many files (for example 20 to 30) and every switched-on module runs on each, with the same channels and settings, one file at a time. Results come as one table per module with a row per file, a details table, proximity and a Problems list for files that could not be read or analysed. Open one representative image first to set the channels.
+- Show: draws each module's result on the image. 3-D overlays follow the Z slider.
+
+### Modules
+
+| Module | Method | Main measurements |
+|---|---|---|
+| Lysosomes | LoG spots per frame (the foci detector, 2-D or 3-D). Frame-to-frame global assignment minimising squared displacement (Hungarian algorithm), with a constant-velocity prediction from the previous step, then gap closing (Jaqaman et al. 2008 framework) | Tracks and paths, speed, straightness, MSD and its exponent alpha, diffusion coefficient, motion class (confined, diffusive, directed), fast runs, size, elongation and intensity trends along each track |
+| Mitochondria | Local-contrast threshold (optionally with a multi-scale Frangi tubeness filter), skeleton, skeleton graph | Per object: length, branches, junctions, free ends, loops, width, elongation and a class: punctate, large round, rod, network or donut. Per image: counts and size share per class, fragmentation index, network connectivity. Over time: candidate fission, fusion, donut formation and donut opening events from object overlap between frames |
+| Cristae | Inside each mitochondrion: ridge filter for lines (2-D) or plates (3-D), dark (EM) or bright (super-resolution) polarity, pieces parallel to the edge dropped as boundary membrane | Count, density, length density, matrix fraction, spacing along the long axis and its CV, angle to the long axis. Needs EM or super-resolution |
+| ER | Local-contrast threshold. Sheets: 2-D, what survives an opening with a disk; 3-D, voxels nearest a plate-like rather than tube-like Hessian core | Sheet and tubule fractions, tubule length, three-way junctions (per length and per area), free ends, segment length, polygons (2-D holes, 3-D skeleton loops), connectivity |
+| Golgi | Local-contrast threshold, elements as connected pieces, optional cells from nuclei | Elements, largest-element share, RMS radius, dispersion index, nearest-neighbour distance, state (compact, fragmented, dispersed), distance to the nucleus and perinuclear share |
+| Actin and microtubules | Multi-scale tubeness, skeleton, fibre axes from the Hessian at the filament scale, structure-tensor coherency | Order parameter and main direction (with elevation in 3-D), orientation histogram, filament length and density, junctions per length, width, bundling index, cortical share, radial alignment around the centrosome or cell centre |
+
+2-D uses 8-connectivity and 3-D 26-connectivity. Skeletons are Zhang and Suen thinning in 2-D and topology-preserving curve thinning in 3-D (simple points after Bertrand and Malandain), with staircase corners removed. Skeleton lengths sum voxel steps and read about 5 % long on curved paths, which is the usual bias of this estimate. Every export carries the parameters, the definitions and the status.
+
+### Evidence
+
+Everything below uses synthetic images with known answers. It shows that the code does what it was built to do. It is not evidence of accuracy on real microscopy data. 2-D and 3-D results are reported separately.
+
+Cross-checks against SciPy, scikit-image and NumPy (`tests/test_organelle_reference.py`, 16 checks): Gaussian derivatives in 2-D and 3-D, including anisotropic voxels, equal `scipy.ndimage.gaussian_filter` to 1e-9 relative. Distance transforms equal `distance_transform_edt` with sampling. Disk and ball openings equal `binary_opening` voxel for voxel. Hole filling equals `binary_fill_holes`. Labels match `scipy.ndimage.label` with full connectivity. Hessian eigenvalues equal `numpy.linalg.eigvalsh`. Ellipse axes equal `regionprops` in 2-D. The 2-D skeleton lies within one pixel of `skeletonize` with the same number of pieces and Euler number. The 3-D skeleton keeps the pieces and Euler number of a torus, a bent tube and a ball, as `skeletonize` does, and is one voxel thin.
+
+2-D, synthetic (`tests/js/*.test.mjs`):
+
+- Lysosomes, 18 particles over 30 frames: every particle followed by one track for at least 80 % of the movie, directed speed within 10 % of the truth, measured MSD within 15 % of the true trajectory's MSD, directed particles classed directed, confined median alpha below 0.6. Two directed particles passing 3 px apart keep their identities.
+- Mitochondria: 3 puncta, 1 swollen, 3 rods, 2 networks and 2 donuts classed exactly. A Y network has 1 junction, 3 branches and 3 ends. A scripted movie gives one fission, one fusion and one donut formation at the right frames.
+- Cristae: 7 dark cristae at 7 px spacing counted exactly, spacing within 0.5 px, angle above 80 degrees. 4 bright cristae at 12 px counted exactly.
+- ER: a honeycomb network's junctions within 8 % and its polygons within 1, the sheet found inside its disk.
+- Golgi: compact, fragmented and dispersed states told apart; two cells from expanded nuclei, with perinuclear shares.
+- Actin and microtubules: direction within 3 degrees, order above 0.9, filament length within 12 %; random fibres order below 0.3; an aster radial (alignment above 0.85) and concentric rings tangential (below 0.15); cortical fibres give a cortical share above 0.9.
+
+3-D, synthetic (separate tests, not the 2-D numbers):
+
+- Lysosomes in a 128 × 128 × 14 stack over 30 frames: the same coverage, speed, MSD and class checks pass in 3-D.
+- Mitochondria in a 9-plane stack: the same 11 objects classed exactly. A rod that splits in a Z-stack is one fission.
+- Cristae as sheets in a 25-plane stack: 5 counted exactly, spacing within 0.6 px, planes within 15 degrees of perpendicular to the axis.
+- ER in a 13-plane stack: junctions within 8 %, loops within 1, sheet voxels inside the plate.
+- Golgi: compact, fragmented and dispersed told apart in a 9-plane stack.
+- Fibres tilted 20 degrees out of the plane: azimuth within 4 and elevation within 5 degrees, order above 0.85, length within 20 %. A 3-D aster reads radial.
+
+Browser tests (`tests/browser/test_studio_organelles.py`): a 2-D lysosome movie gives 6 of 6 tracks with the three movers at the true speed; a two-channel OME-TIFF switches on lysosomes and mitochondria by channel name and gives the built proximity (1 lysosome in 6 on mitochondria in every frame); a 3-D stack gives one rod, one donut and one punctum; a fibre image gives the built direction; a batch of 25 files plus one broken file analyses 25 and lists the broken one. Each test checks that the page makes no request outside the site.
+
+Negative results found while building: the 2-D ring skeleton first read about 17 % long until staircase corners were removed; a fixed edge margin kept the bright outer membrane as two extra cristae until pieces parallel to the edge were dropped; in 3-D the flanks of ER tubules look plate-like, so a per-voxel Hessian rule called 81 % of a tubule network sheet until the decision was moved to confident core voxels.
+
+### Speed
+
+Measured in Node 22 on one thread of a 2-core Xeon test machine, synthetic networks. Peak is the whole Node process.
+
+| Module | 512 × 512 | 256 × 256 × 30 |
+|---|---|---|
+| Mitochondria | 0.6 s, 122 MiB | 4.6 s, 340 MiB |
+| ER | 0.6 s, 163 MiB | 18.6 s, 514 MiB |
+| Golgi | 0.3 s, 100 MiB | 3.2 s, 292 MiB |
+| Actin and microtubules | 1.0 s, 176 MiB | 13.5 s, 596 MiB |
+| Cristae | 0.7 s, 169 MiB | 6.7 s, 561 MiB |
+
+Lysosome tracking: 2.3 s for 256 × 256 × 50 frames with 60 tracks (172 MiB); 7.8 s for 128 × 128 × 20 planes × 20 frames with 18 tracks (263 MiB). In the browser test a batch of 25 small two-channel movies takes a few seconds. Work runs on the page's main thread with a pause between steps, so the page can be slow to respond during 3-D work.
+
 ## Validation
 
 Accuracy on real data has not been measured. The numbers below come from synthetic images with known spot positions. They show that the detector behaves as designed. They are not evidence of accuracy on microscopy data.
@@ -302,11 +370,12 @@ The image filters are checked against scipy and scikit-image in `tests/test_stud
 
 ## Limitations
 
-- 3-D detection uses LoG only. Nuclei are a 2-D mask applied at each spot's x and y. No tracking over time.
+- 3-D foci detection uses LoG only. Nuclei are a 2-D mask applied at each spot's x and y. Tracking over time exists only in the Organelles step (lysosomes), and it is Experimental.
 - No deconvolution and no chromatic shift correction between channels.
 - The simple threshold mask does not split touching nuclei.
 - Accuracy on real microscopy data is not yet measured. A validation set with hand-annotated spots is needed for that.
 - Large images are processed on the main thread, so the page pauses during long operations.
+- Organelle modules: see the Organelles section and `docs/LIMITATIONS.md`.
 
 ## Privacy
 

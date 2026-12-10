@@ -74,7 +74,7 @@ async function busy(label, work, { cancellable = false } = {}) {
 
 function setStep(step) {
   document.querySelectorAll('#studioSteps li').forEach(li => {
-    const order = ['open', 'inspect', 'process', 'morph', 'foci', 'chromatin', 'view3d', 'export'];
+    const order = ['open', 'inspect', 'process', 'morph', 'foci', 'chromatin', 'organelles', 'view3d', 'export'];
     li.classList.toggle('is-active', li.dataset.step === step);
     li.classList.toggle('is-done', order.indexOf(li.dataset.step) < order.indexOf(step));
   });
@@ -593,6 +593,10 @@ import('./morph-ui.js?v=1ad5ac9264').then(m => m.mount(studio, $('morphMount')))
 }));
 import('./chromatin-ui.js?v=eb98703fab').then(m => m.mount(studio, $('chromatinMount'))).catch(e => {
   $('chromatinMount').innerHTML = '<p class="st-note">The chromatin module could not be loaded. Reload the page to try again.</p>';
+  console.error(e);
+});
+import('./organelle-ui.js?v=6045635141').then(m => m.mount(studio, $('organelleMount'))).catch(e => {
+  $('organelleMount').innerHTML = '<p class="st-note">The organelle module could not be loaded. Reload the page to try again.</p>';
   console.error(e);
 });
 import('./view3d-ui.js?v=15f76bb759').then(m => m.mount(studio, $('view3dMount'))).catch(e => {
