@@ -28,6 +28,7 @@ All new code is native ES modules in `docs/assets/studio/`. Browsers load them w
 | `labels.js` | Connected-component labelling and region measurements shared by foci and masks. |
 | `export.js` | CSV, JSON provenance and TIFF writing for processed images. |
 | `history.js` | Processing history records and software version. |
+| `tour.js` | One-minute guided tour, opened only on request. Visits visible areas, offers the sample when no image is open, Escape closes. |
 | `session.js` | Save and reopen a whole session. The file holds steps, display settings and the source SHA-256, never pixels. Reopening replays every step and checks it against the saved pixel digest. |
 | `tasks.js`, `worker.js`, `offload.js` | Heavy operations (background, spot detection, classical segmentation) run in a Web Worker with a Cancel button. Same code inline where workers are missing. |
 

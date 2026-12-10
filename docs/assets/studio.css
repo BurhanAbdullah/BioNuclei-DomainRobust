@@ -104,6 +104,17 @@ body.studio h3{font-size:.95rem;margin:14px 0 6px}
 .v3-ortho input[type=range]{flex:1}
 #recVideo,#recGif{display:block;max-width:100%;margin:8px 0;border-radius:8px;background:#000}
 @media (max-width:820px){.v3-ortho{grid-template-columns:minmax(0,1fr)}}
+/* Experimental label and "what this means" note on analysis cards */
+.st-status-line{display:flex;align-items:center;gap:8px;margin:-4px 0 6px}
+.st-meaning{margin:0 0 14px;font-size:.88rem}
+.st-meaning summary{cursor:pointer;font-weight:650;color:var(--wine)}
+.st-meaning p{margin:8px 0 0;max-width:72ch;color:var(--grey)}
+/* Guided tour */
+.st-tour{position:fixed;right:24px;bottom:24px;z-index:60;width:min(380px,calc(100vw - 32px));padding:18px 20px;background:var(--surface-elevated,#fff);color:var(--ink);border:1px solid var(--border-subtle);border-radius:14px;box-shadow:0 18px 50px rgba(0,0,0,.22)}
+.st-tour h2{font-size:1.1rem;margin:2px 0 6px}
+.st-tour p{margin:0 0 12px;font-size:.92rem}
+.st-tour-target{outline:3px solid var(--wine);outline-offset:4px;scroll-margin-top:72px}
+@media (prefers-reduced-motion: reduce){.st-tour-target{scroll-behavior:auto}}
 /* Organelles step: on/off switches, module cards and result tabs */
 .st-switch{appearance:none;-webkit-appearance:none;width:36px;height:20px;margin:0;border-radius:999px;background:var(--border-subtle);position:relative;cursor:pointer;flex:none;transition:background .15s}
 .st-switch::after{content:"";position:absolute;top:2px;left:2px;width:16px;height:16px;border-radius:50%;background:#fff;box-shadow:0 1px 2px rgba(0,0,0,.35);transition:left .15s}
