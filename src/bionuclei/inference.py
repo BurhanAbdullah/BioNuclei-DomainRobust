@@ -99,14 +99,16 @@ def _split_instances(logits: torch.Tensor) -> np.ndarray:
 def _physical_perimeter(mask: np.ndarray, x_um: float, y_um: float) -> float:
     """Calculate the pixel-grid boundary length in µm for anisotropic pixels.
 
-    Each exposed horizontal pixel edge contributes x_um; each exposed
-    vertical pixel edge contributes y_um. This measures the perimeter of the
-    union of calibrated pixel squares and supports independent X/Y spacing.
+    A horizontal transition between neighboring array columns exposes
+    an edge parallel to Y, whose physical length is y_um. A vertical
+    transition between neighboring rows exposes an edge parallel to X,
+    whose physical length is x_um. This measures the perimeter of the union
+    of calibrated pixel squares with independent X/Y spacing.
     """
     padded = np.pad(mask.astype(bool), 1, mode="constant")
     horizontal_edges = np.count_nonzero(padded[:, 1:] != padded[:, :-1])
     vertical_edges = np.count_nonzero(padded[1:, :] != padded[:-1, :])
-    return float(horizontal_edges * x_um + vertical_edges * y_um)
+    return float(horizontal_edges * y_um + vertical_edges * x_um)
 
 
 def _measure(
