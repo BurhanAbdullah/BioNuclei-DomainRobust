@@ -1,0 +1,57 @@
+# DRAFT conda-forge recipe for staged-recipes. Not submitted.
+# Submit only after the first PyPI release exists. Fill in the sha256 of the PyPI sdist.
+{% set name = "bionuclei" %}
+{% set version = "0.1.0" %}
+
+package:
+  name: {{ name }}
+  version: {{ version }}
+
+source:
+  url: https://pypi.org/packages/source/{{ name[0] }}/{{ name }}/{{ name }}-{{ version }}.tar.gz
+  sha256: FILL_IN_FROM_PYPI
+
+build:
+  noarch: python
+  number: 0
+  script: {{ PYTHON }} -m pip install . -vv --no-deps --no-build-isolation
+  entry_points:
+    - bionuclei = bionuclei.cli:main
+
+requirements:
+  host:
+    - python >=3.10
+    - pip
+    - setuptools >=77
+    - setuptools-scm >=8
+  run:
+    - python >=3.10
+    - numpy >=1.24
+    - scipy >=1.10
+    - pandas >=2.0
+    - scikit-image >=0.21
+    - scikit-learn >=1.3
+    - tifffile >=2023.7.10
+    - pytorch >=2.1   # conda-forge builds a CPU variant. No GPU is needed.
+    - torchvision >=0.16
+    - pyyaml >=6.0
+    - tqdm >=4.66
+    - filelock >=4.3.0
+
+test:
+  imports:
+    - bionuclei
+  commands:
+    - bionuclei --version
+    - bionuclei doctor
+
+about:
+  home: https://burhanabdullah.github.io/BioNuclei-DomainRobust/
+  dev_url: https://github.com/BurhanAbdullah/BioNuclei-DomainRobust
+  license: MIT
+  license_file: LICENSE
+  summary: Domain-robust nuclear instance segmentation for fluorescence microscopy, CPU only
+
+extra:
+  recipe-maintainers:
+    - BurhanAbdullah

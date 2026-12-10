@@ -1,15 +1,29 @@
 [build-system]
-requires = ["setuptools>=77", "wheel"]
+requires = ["setuptools>=77", "setuptools-scm>=8", "wheel"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "bionuclei-domainrobust"
-version = "0.1.0"
+name = "bionuclei"
+# Version comes from the latest v* git tag (for example v0.2.0). See [tool.setuptools_scm].
+dynamic = ["version"]
 license = "MIT"
 license-files = ["LICENSE"]
 description = "Domain-robust nuclear instance segmentation for fluorescence bioimaging"
 readme = "README.md"
 requires-python = ">=3.10"
+authors = [{ name = "Burhan Abdullah" }]
+keywords = ["microscopy", "nuclei", "segmentation", "fluorescence", "bioimage analysis", "deep learning"]
+classifiers = [
+  "Development Status :: 3 - Alpha",
+  "Intended Audience :: Science/Research",
+  "Operating System :: OS Independent",
+  "Programming Language :: Python :: 3",
+  "Programming Language :: Python :: 3.10",
+  "Programming Language :: Python :: 3.11",
+  "Programming Language :: Python :: 3.12",
+  "Topic :: Scientific/Engineering :: Bio-Informatics",
+  "Topic :: Scientific/Engineering :: Image Processing",
+]
 dependencies = [
   "numpy>=1.24",
   "scipy>=1.10",
@@ -56,6 +70,20 @@ bionuclei-mcp = "bionuclei.mcp_server:main"
 bionuclei-mcp-http = "bionuclei.mcp_server:main_http"
 biomcp = "biomcp.cli:main"
 bionuclei-community = "webapp.community_app:main"
+
+[project.urls]
+Homepage = "https://burhanabdullah.github.io/BioNuclei-DomainRobust/"
+Source = "https://github.com/BurhanAbdullah/BioNuclei-DomainRobust"
+Issues = "https://github.com/BurhanAbdullah/BioNuclei-DomainRobust/issues"
+Documentation = "https://github.com/BurhanAbdullah/BioNuclei-DomainRobust/tree/main/docs"
+
+[tool.setuptools_scm]
+# Only release tags count. Other tags in this repository (checkpoint-*, evidence-package-*) are ignored.
+tag_regex = "^v(?P<version>[0-9]+(?:\\.[0-9]+)*(?:[a-z0-9.]*)?)$"
+git_describe_command = ["git", "describe", "--dirty", "--tags", "--long", "--match", "v[0-9]*"]
+# Used when there is no git history (Docker builds, source archives, shallow CI checkouts).
+fallback_version = "0.1.0"
+version_file = "src/bionuclei/_version.py"
 
 [tool.setuptools.packages.find]
 where = ["src"]

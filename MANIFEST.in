@@ -1,0 +1,12 @@
+# The source archive holds the package, its tests and the licence, not the website or CI.
+prune docs
+prune .github
+prune outputs
+prune results
+prune data
+prune configs
+prune scripts
+prune deploy
+prune webapp
+prune docker
+exclude files.zip render.yaml .gitattributes .gitignore .pre-commit-config.yaml .trivyignore .gitleaksignore Makefile CLAUDE.md STATUS.md
