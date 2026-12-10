@@ -89,4 +89,9 @@ Merged on 7 December 2026 and checked live: #204, #210, #213, #214, #203, #209, 
 
 Main CI after the merges: every workflow green, including Live public agent E2E against Render at `a9dde84`. Two release-audit workflows (ECC parallel release audit, Permanent evidence package) fail with HTTP 404 when they look up an earlier artifact. They have failed on every run since 24 November 2026, before this batch, and are left for a separate fix.
 
-Milestone progress (9 December 2026): M0, M1 and M1b done. M2 partly done: doctor, demo, model registry, CPU install guide, developer tooling, platform matrix, CPU Docker image, Studio Web Workers with Cancel. Not done in M2: Studio guided tour, light and dark themes, whole-session save, PyPI release, ONNX or quantised inference. M3 to M6 not started. Decisions for the maintainer are in `docs/DECISIONS_NEEDED.md` (D1 to D9).
+| Whole-session save and reopen, verified pixel for pixel | Yes (#237) | 5 Node tests, browser test | Live browser suite passes | Not applicable | Tested |
+| Dark theme on Studio, Lab and analysis pages | Yes (#238) | Browser test on 3 pages | Live: axe-core finds 0 contrast problems in either theme | Not applicable | Tested |
+| Guided tour, Experimental labels and result-meaning notes | Yes (#239) | 2 browser tests, unique-id and aria checks on 34 pages | Live: axe-core WCAG A/AA 0 violations with tour and notes open | Not applicable | Tested |
+| PyPI-ready package `bionuclei`, release workflow | Yes (#236) | Wheel install and demo in a clean environment | Not published (D10) | Not applicable | Tested |
+
+Milestone progress (10 December 2026): M0, M1, M1b and M2 done, except publishing to PyPI (waits on decision D10) and ONNX or quantised CPU inference (needs a frozen-split accuracy comparison, moved to M3). M3 to M6 not started.
