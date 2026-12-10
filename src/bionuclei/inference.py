@@ -22,6 +22,7 @@ from .data import decode_instance_mask
 from .decode import PRODUCT_DECODER, decode_instances
 from .metrics import boundary_f1, dice_coefficient, iou_score
 from .models import BoundaryUNet
+from .spatial_calibration import SpatialCalibration, read_spatial_calibration
 
 # Render's free instance has a tight memory budget.  Keep CPU inference
 # single-threaded and serialize model construction/inference so repeated
@@ -95,19 +96,50 @@ def _split_instances(logits: torch.Tensor) -> np.ndarray:
     return decode_instances(classes, PRODUCT_DECODER)
 
 
-def _measure(instances: np.ndarray) -> list[dict[str, float | int]]:
+def _measure(
+    instances: np.ndarray,
+    calibration: SpatialCalibration | None = None,
+) -> list[dict[str, float | int]]:
+    """Measure instances in pixels and, when calibrated, physical units.
+
+    Pixel-space columns are always retained. Physical columns use canonical
+    micrometres (µm), square micrometres (µm²), and explicitly named suffixes.
+    """
     measurements: list[dict[str, float | int]] = []
-    for prop in regionprops(instances):
-        measurements.append({
+    pixel_props = regionprops(instances)
+    physical_props = (
+        regionprops(instances, spacing=(calibration.y_um, calibration.x_um))
+        if calibration else []
+    )
+    physical_by_label = {prop.label: prop for prop in physical_props}
+    for prop in pixel_props:
+        row: dict[str, float | int] = {
             "instance_id": int(prop.label),
             "area_pixels": int(prop.area),
-            "centroid_row": float(prop.centroid[0]),
-            "centroid_col": float(prop.centroid[1]),
-            "bbox_min_row": int(prop.bbox[0]),
-            "bbox_min_col": int(prop.bbox[1]),
-            "bbox_max_row": int(prop.bbox[2]),
-            "bbox_max_col": int(prop.bbox[3]),
-        })
+            "centroid_row_px": float(prop.centroid[0]),
+            "centroid_col_px": float(prop.centroid[1]),
+            "bbox_min_row_px": int(prop.bbox[0]),
+            "bbox_min_col_px": int(prop.bbox[1]),
+            "bbox_max_row_px": int(prop.bbox[2]),
+            "bbox_max_col_px": int(prop.bbox[3]),
+        }
+        if calibration:
+            physical = physical_by_label[prop.label]
+            area_um2 = float(prop.area) * calibration.x_um * calibration.y_um
+            row.update({
+                "area_um2": area_um2,
+                "centroid_row_um": float(physical.centroid[0]),
+                "centroid_col_um": float(physical.centroid[1]),
+                "bbox_min_row_um": float(prop.bbox[0]) * calibration.y_um,
+                "bbox_min_col_um": float(prop.bbox[1]) * calibration.x_um,
+                "bbox_max_row_um": float(prop.bbox[2]) * calibration.y_um,
+                "bbox_max_col_um": float(prop.bbox[3]) * calibration.x_um,
+                "major_axis_length_um": float(physical.axis_major_length),
+                "minor_axis_length_um": float(physical.axis_minor_length),
+                "equivalent_diameter_um": float(np.sqrt(4.0 * area_um2 / np.pi)),
+                "perimeter_um": float(physical.perimeter),
+            })
+        measurements.append(row)
     return measurements
 
 
@@ -323,7 +355,14 @@ def evaluate(input_path: Path, ground_truth: Path, checkpoint: Path, output: Pat
     return result
 
 
-def _write_provenance(output: Path, input_path: Path, checkpoint: Path, device: str, command: str) -> None:
+def _write_provenance(
+    output: Path,
+    input_path: Path,
+    checkpoint: Path,
+    device: str,
+    command: str,
+    calibration: SpatialCalibration | None = None,
+) -> None:
     provenance = {
         "command": command,
         "input": str(input_path.resolve()),
@@ -333,5 +372,9 @@ def _write_provenance(output: Path, input_path: Path, checkpoint: Path, device: 
         "package": "bionuclei-domainrobust",
         "python": platform.python_version(),
         "timestamp_utc": datetime.now(timezone.utc).isoformat(),
+        "spatial_calibration": calibration.to_dict() if calibration else {
+            "available": False,
+            "physical_measurements": "not reported because calibrated pixel dimensions are unavailable",
+        },
     }
     (output / "provenance.json").write_text(json.dumps(provenance, indent=2) + "\n")
