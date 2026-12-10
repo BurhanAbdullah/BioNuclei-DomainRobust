@@ -3,6 +3,7 @@
 
 import { readTiff } from './tiff.js?v=5875baecf9';
 import { getPlane, planeStats, describe, StudioError, typeRange, SOFTWARE } from './stack.js?v=8ccf33ec96';
+import { buildSession, parseSession, replaySession } from './session.js?v=89fe2c3cec';
 import { runTask } from './offload.js?v=c0f6d12c33';
 import { crop, cropZT, splitChannel, mergeChannels, reinterpretPages, project, backgroundPreview, BACKGROUND_METHODS, estimateSeconds } from './ops.js?v=5cea3f5113';
 import { renderComposite, histogram, autoRange, windowFromBC, bcFromWindow } from './display.js?v=62d025bec9';
@@ -126,6 +127,7 @@ function setCurrent(stack, resetDisplay = false) {
   setCompare(false);
   $('compareBtn').disabled = !state.versions.length;
   $('resetBtn').disabled = state.current === state.original;
+  $('sessionSave').disabled = !state.current;
   draw();
   state.listeners.forEach(fn => fn(stack));
 }
@@ -507,6 +509,37 @@ function wire() {
     state.bgPreview = false; $('bgPreview').setAttribute('aria-pressed', 'false'); $('bgPreview').textContent = 'Preview on this plane';
   }));
 
+  $('sessionSave').addEventListener('click', () => {
+    try {
+      const session = buildSession({ original: state.original, current: state.current, display: state.display, z: state.z, t: state.t });
+      const base = (state.original.source.name || 'image').replace(/\.[^.]+$/, '');
+      const url = URL.createObjectURL(new Blob([JSON.stringify(session, null, 2)], { type: 'application/json' }));
+      const a = document.createElement('a'); a.href = url; a.download = `${base}.bionuclei-session.json`; a.click();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+      message(`Session saved: ${session.history.length} step(s) and the display settings. The image itself is not in the file.`);
+    } catch (e) { message(e.message, 'error'); }
+  });
+  $('sessionOpen').addEventListener('click', () => {
+    if (!state.original) { message('Open the original image first, then reopen its session.', 'warn'); return; }
+    $('sessionFile').value = ''; $('sessionFile').click();
+  });
+  $('sessionFile').addEventListener('change', async e => {
+    const file = e.target.files[0]; if (!file || !state.original) return;
+    const result = await busy('Reopening the session…', async signal => {
+      const session = parseSession(await file.text());
+      const run = (op, args) => runTask(op, args, { signal });
+      const out = await replaySession(state.original, session, { run, onStep: (i, n, op) => message(`Replaying step ${i} of ${n}: ${op.replace(/_/g, ' ')}…`, 'busy') });
+      return { ...out, session };
+    }, { cancellable: true });
+    if (!result) return;
+    state.versions = result.versions.slice(0, -1); state.redo = [];
+    setCurrent(result.stack);
+    const d = result.session.display;
+    if (Array.isArray(d) && d.length === state.display.length) { state.display = state.display.map((cur, i) => ({ ...cur, ...d[i] })); buildChannels(); }
+    if (result.session.view) { state.z = Math.min(result.session.view.z | 0, result.stack.sizeZ - 1); state.t = Math.min(result.session.view.t | 0, result.stack.sizeT - 1); buildSliders(); }
+    draw(); setStep('process');
+    message(`Session reopened: ${result.session.history.length} step(s) replayed and each one matched the saved pixels. Run analysis panels again if you need their results.`);
+  });
   $('undoBtn').addEventListener('click', () => {
     if (!state.versions.length) return;
     state.redo.push(state.current); setCurrent(state.versions.pop()); message('Last operation undone. Redo brings it back.');
