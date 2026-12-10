@@ -6,7 +6,7 @@
 
 import { makeVolume, round, trends, proximity } from './organelle-core.js?v=6456c7674d';
 import { analyseLysosomes, LYSOSOME_DEFINITIONS } from './lysosome.js?v=kinematics20261210';
-import { analyseMitochondria, mitoDynamics, analyseCristae, cristaeDynamics, MITO_SEGMENTATION, MITO_DEFINITIONS, MITO_CLASSES, CRISTAE_DEFINITIONS } from './mitochondria.js?v=ae607609a8';
+import { analyseMitochondria, mitoDynamics, analyseCristae, cristaeDynamics, MITO_SEGMENTATION, MITO_DEFINITIONS, MITO_CLASSES, CRISTAE_DEFINITIONS } from './mitochondria.js?v=mito-event-evidence-20261210';
 import { analyseER, analyseGolgi, ER_DEFINITIONS, GOLGI_DEFINITIONS } from './ergolgi.js?v=51cde2a3d1';
 import { analyseCytoskeleton, CYTO_PRESETS, CYTO_DEFINITIONS } from './cytoskeleton.js?v=7a76cfafe2';
 import { getPlane, SOFTWARE } from './stack.js?v=8ccf33ec96';
