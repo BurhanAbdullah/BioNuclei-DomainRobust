@@ -16,7 +16,7 @@ import torch
 import torch.nn.functional as F
 from scipy import ndimage
 from skimage.io import imread
-from skimage.measure import regionprops
+from skimage.measure import find_contours, regionprops
 
 from .data import decode_instance_mask
 from .decode import PRODUCT_DECODER, decode_instances
@@ -96,6 +96,23 @@ def _split_instances(logits: torch.Tensor) -> np.ndarray:
     return decode_instances(classes, PRODUCT_DECODER)
 
 
+def _physical_perimeter(mask: np.ndarray, x_um: float, y_um: float) -> float:
+    """Estimate a 2-D contour perimeter in µm for anisotropic pixel spacing.
+
+    Contours are traced on a one-pixel padded binary mask; each row and column
+    increment is scaled independently before Euclidean segment lengths are
+    summed. This avoids regionprops.perimeter, which only supports isotropic
+    spacing in scikit-image.
+    """
+    padded = np.pad(mask.astype(bool), 1, mode="constant")
+    contours = find_contours(padded.astype(np.uint8), level=0.5)
+    perimeter = 0.0
+    for contour in contours:
+        delta = np.diff(contour, axis=0)
+        perimeter += float(np.hypot(delta[:, 0] * y_um, delta[:, 1] * x_um).sum())
+    return perimeter
+
+
 def _measure(
     instances: np.ndarray,
     calibration: SpatialCalibration | None = None,
@@ -137,7 +154,7 @@ def _measure(
                 "major_axis_length_um": float(physical.axis_major_length),
                 "minor_axis_length_um": float(physical.axis_minor_length),
                 "equivalent_diameter_um": float(np.sqrt(4.0 * area_um2 / np.pi)),
-                "perimeter_um": float(physical.perimeter),
+                "perimeter_um": _physical_perimeter(prop.image, calibration.x_um, calibration.y_um),
             })
         measurements.append(row)
     return measurements
