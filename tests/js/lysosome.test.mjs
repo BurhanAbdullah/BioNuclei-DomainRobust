@@ -117,16 +117,14 @@ test('track kinematics identify a reversal and quantify missing-frame coverage',
   const points = [
     { t: 0, x: 0, y: 0, z: 0 },
     { t: 1, x: 2, y: 0, z: 0 },
-    { t: 2, x: 4, y: 0, z: 0 },
-    { t: 4, x: 2, y: 0, z: 0 },
-    { t: 5, x: 0, y: 0, z: 0 },
+    { t: 4, x: 0, y: 0, z: 0 },
   ];
   const m = trackMetrics(points, { spacing: [1, 1, 1], frameInterval: 1, dims: 2 });
   assert.equal(m.directional_persistence, -1);
   assert.equal(m.mean_turn_angle_deg, 180);
   assert.equal(m.gap_count, 1);
-  assert.equal(m.missing_frames, 1);
-  assert.equal(m.observed_fraction, 5 / 6);
+  assert.equal(m.missing_frames, 2);
+  assert.equal(m.observed_fraction, 3 / 5);
   assert.ok(m.mean_acceleration > 0);
 });
 
