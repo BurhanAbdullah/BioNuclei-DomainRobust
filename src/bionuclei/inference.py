@@ -158,6 +158,35 @@ def _measure(
     return measurements
 
 
+def _measurement_fieldnames(calibration: SpatialCalibration | None) -> list[str]:
+    """Return a stable CSV schema, including calibrated columns for empty masks."""
+    fields = [
+        "instance_id",
+        "area_pixels",
+        "centroid_row_px",
+        "centroid_col_px",
+        "bbox_min_row_px",
+        "bbox_min_col_px",
+        "bbox_max_row_px",
+        "bbox_max_col_px",
+    ]
+    if calibration:
+        fields.extend([
+            "area_um2",
+            "centroid_row_um",
+            "centroid_col_um",
+            "bbox_min_row_um",
+            "bbox_min_col_um",
+            "bbox_max_row_um",
+            "bbox_max_col_um",
+            "major_axis_length_um",
+            "minor_axis_length_um",
+            "equivalent_diameter_um",
+            "perimeter_um",
+        ])
+    return fields
+
+
 def _overlay(image: np.ndarray, instances: np.ndarray) -> np.ndarray:
     x = _normalise(image)
     base = np.repeat((x[..., None] * 255).astype(np.uint8), 3, axis=2)
@@ -342,10 +371,7 @@ def predict(input_path: Path, checkpoint: Path, output: Path, device: str = "cpu
     measurements = _measure(instances, calibration)
     import csv
 
-    measurement_fields = list(measurements[0]) if measurements else [
-        "instance_id", "area_pixels", "centroid_row_px", "centroid_col_px",
-        "bbox_min_row_px", "bbox_min_col_px", "bbox_max_row_px", "bbox_max_col_px",
-    ]
+    measurement_fields = _measurement_fieldnames(calibration)
     with (output / "measurements.csv").open("w", newline="", encoding="utf-8") as handle:
         writer = csv.DictWriter(handle, fieldnames=measurement_fields)
         writer.writeheader()
