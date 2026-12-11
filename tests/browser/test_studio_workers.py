@@ -9,7 +9,7 @@ import tifffile
 
 pytest.importorskip("playwright.sync_api")
 
-from test_studio_e2e import browser, server  # noqa: E402, F401  (fixtures)
+from test_studio_e2e import browser as _browser_fixture, server as _server_fixture  # noqa: E402, F401  (fixtures)
 
 
 def _big_image(path, size=1536):
