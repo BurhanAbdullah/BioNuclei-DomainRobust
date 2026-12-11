@@ -130,8 +130,10 @@ def test_shape_descriptors_use_anisotropic_physical_geometry():
     calibrated = _measure(labels, calibration)[0]
     pixel_only = _measure(labels)[0]
 
-    # The 8-column x 2-row object is 0.8 x 0.4 µm, not a 4:1 rectangle.
-    expected_eccentricity = np.sqrt(1.0 - (0.4 / 0.8) ** 2)
+    # Eccentricity is based on the covariance of pixel-centre coordinates.
+    # The calibrated second moments use 7 X intervals at 0.1 µm and
+    # 1 Y interval at 0.2 µm, rather than the uncalibrated 7:1 pixel ratio.
+    expected_eccentricity = np.sqrt(1.0 - (0.2**2) / (7.0 * 0.1**2))
     assert calibrated["eccentricity"] == pytest.approx(expected_eccentricity, abs=0.02)
     assert calibrated["eccentricity"] != pytest.approx(pixel_only["eccentricity"])
     assert 0.0 < calibrated["solidity"] <= 1.0
