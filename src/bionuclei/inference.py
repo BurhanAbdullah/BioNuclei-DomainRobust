@@ -138,11 +138,25 @@ def _measure(
             "bbox_max_row_px": int(prop.bbox[2]),
             "bbox_max_col_px": int(prop.bbox[3]),
         }
+        # Shape descriptors are calculated from calibrated geometry when
+        # available; otherwise they remain explicitly pixel-derived.
+        shape = physical_by_label[prop.label] if calibration else prop
+        area = float(prop.area) * calibration.x_um * calibration.y_um if calibration else float(prop.area)
+        perimeter = (
+            _physical_perimeter(prop.image, calibration.x_um, calibration.y_um)
+            if calibration else _physical_perimeter(prop.image, 1.0, 1.0)
+        )
+        row.update({
+            "eccentricity": float(shape.eccentricity),
+            "solidity": float(shape.solidity),
+            "extent": float(shape.extent),
+            "orientation_rad": float(shape.orientation),
+            "circularity": float(4.0 * np.pi * area / (perimeter * perimeter)) if perimeter else 0.0,
+        })
         if calibration:
             physical = physical_by_label[prop.label]
-            area_um2 = float(prop.area) * calibration.x_um * calibration.y_um
             row.update({
-                "area_um2": area_um2,
+                "area_um2": area,
                 "centroid_row_um": float(physical.centroid[0]),
                 "centroid_col_um": float(physical.centroid[1]),
                 "bbox_min_row_um": float(prop.bbox[0]) * calibration.y_um,
@@ -151,8 +165,8 @@ def _measure(
                 "bbox_max_col_um": float(prop.bbox[3]) * calibration.x_um,
                 "major_axis_length_um": float(physical.axis_major_length),
                 "minor_axis_length_um": float(physical.axis_minor_length),
-                "equivalent_diameter_um": float(np.sqrt(4.0 * area_um2 / np.pi)),
-                "perimeter_um": _physical_perimeter(prop.image, calibration.x_um, calibration.y_um),
+                "equivalent_diameter_um": float(np.sqrt(4.0 * area / np.pi)),
+                "perimeter_um": perimeter,
             })
         measurements.append(row)
     return measurements
@@ -372,6 +386,11 @@ def predict(input_path: Path, checkpoint: Path, output: Path, device: str = "cpu
             "minor_axis_length_um": "µm",
             "equivalent_diameter_um": "µm",
             "perimeter_um": "µm",
+            "eccentricity": "dimensionless",
+            "solidity": "dimensionless",
+            "extent": "dimensionless",
+            "orientation_rad": "rad",
+            "circularity": "dimensionless",
         },
     }
     (output / "results.json").write_text(json.dumps(results, indent=2) + "\n")
