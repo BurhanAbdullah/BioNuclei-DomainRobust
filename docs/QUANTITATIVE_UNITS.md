@@ -14,6 +14,8 @@ BioNuclei keeps image-coordinate measurements and calibrated physical measuremen
 | Major/minor axis length | `*_axis_length_um` | µm |
 | Equivalent diameter | `equivalent_diameter_um` | µm |
 | Perimeter | `perimeter_um` | µm |
+| Eccentricity, solidity, extent, circularity | matching field names | dimensionless |
+| Orientation | `orientation_rad` | rad |
 
 Dimensionless morphology values (for example, eccentricity, solidity and circularity) have no length unit. Fluorescence intensity remains in detector units (a.u.) and is not a spatial measurement.
 
@@ -52,3 +54,8 @@ Nanometres (nm) are valid input metadata units and are converted using 1 nm = 0.
 ## Limitations
 
 TIFF metadata can be absent, incomplete or incorrect. Calibration is traceable to metadata but is not independently verified against a microscope stage micrometer. Users should confirm acquisition calibration in the microscope software before interpreting physical dimensions.
+
+
+## Shape descriptors
+
+The per-instance output also reports eccentricity, solidity, extent, orientation and circularity. These descriptors are calculated from the calibrated physical geometry when X/Y pixel calibration is available; otherwise they are calculated in pixel coordinates. Eccentricity describes ellipse elongation, solidity is the object area divided by its convex-hull area, extent is the object area divided by its bounding-box area, and orientation is reported in radians. Circularity is calculated as (4\pi A/P^2), using the same area and pixel-edge perimeter convention as the corresponding coordinate system. These are geometric descriptors, not biological classifications.
