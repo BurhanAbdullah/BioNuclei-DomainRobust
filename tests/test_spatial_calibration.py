@@ -133,7 +133,7 @@ def test_shape_descriptors_use_anisotropic_physical_geometry():
     # Eccentricity is based on the covariance of pixel-centre coordinates.
     # The calibrated second moments use 7 X intervals at 0.1 µm and
     # 1 Y interval at 0.2 µm, rather than the uncalibrated 7:1 pixel ratio.
-    expected_eccentricity = np.sqrt(1.0 - (0.2**2) / (7.0 * 0.1**2))
+    expected_eccentricity = np.sqrt(1.0 - (3.0 * 0.2**2) / (63.0 * 0.1**2))
     assert calibrated["eccentricity"] == pytest.approx(expected_eccentricity, abs=0.02)
     assert calibrated["eccentricity"] != pytest.approx(pixel_only["eccentricity"])
     assert 0.0 < calibrated["solidity"] <= 1.0
