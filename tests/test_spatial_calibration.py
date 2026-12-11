@@ -119,3 +119,27 @@ def test_measure_without_calibration_reports_pixels_only():
     row = _measure(labels)[0]
     assert row["area_pixels"] == 4
     assert not any(key.endswith("_um") or key.endswith("_um2") for key in row)
+
+
+@pytest.mark.parametrize(
+    "xml",
+    [
+        '<OME><Pixels PhysicalSizeX="0.1" PhysicalSizeY="0"/></OME>',
+        '<OME><Pixels PhysicalSizeX="0.1" PhysicalSizeY="NaN"/></OME>',
+        '<OME><Pixels PhysicalSizeX="0.1" PhysicalSizeY="not-a-number"/></OME>',
+    ],
+)
+def test_ome_explicit_invalid_y_size_is_not_assumed_isotropic(xml):
+    assert _from_ome(xml) is None
+
+
+@pytest.mark.parametrize("bad_y", [0, -0.1, float("nan"), "not-a-number"])
+def test_imagej_explicit_invalid_y_size_is_not_assumed_isotropic(bad_y):
+    assert _from_imagej({"unit": "µm", "pixel_width": 0.1, "pixel_height": bad_y}) is None
+
+
+def test_missing_y_dimension_may_still_inherit_x():
+    ome = _from_ome('<OME><Pixels PhysicalSizeX="0.125"/></OME>')
+    imagej = _from_imagej({"unit": "µm", "pixel_width": 0.125})
+    assert ome is not None and ome.y_um == pytest.approx(ome.x_um)
+    assert imagej is not None and imagej.y_um == pytest.approx(imagej.x_um)
