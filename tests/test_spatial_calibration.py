@@ -119,3 +119,35 @@ def test_measure_without_calibration_reports_pixels_only():
     row = _measure(labels)[0]
     assert row["area_pixels"] == 4
     assert not any(key.endswith("_um") or key.endswith("_um2") for key in row)
+
+
+
+def test_shape_descriptors_use_anisotropic_physical_geometry():
+    labels = np.zeros((12, 16), dtype=np.int32)
+    labels[3:5, 2:10] = 1
+    calibration = SpatialCalibration(0.1, 0.2, "test", "µm")
+
+    calibrated = _measure(labels, calibration)[0]
+    pixel_only = _measure(labels)[0]
+
+    # The 8-column x 2-row object is 0.8 x 0.4 µm, not a 4:1 rectangle.
+    expected_eccentricity = np.sqrt(1.0 - (0.4 / 0.8) ** 2)
+    assert calibrated["eccentricity"] == pytest.approx(expected_eccentricity, abs=0.02)
+    assert calibrated["eccentricity"] != pytest.approx(pixel_only["eccentricity"])
+    assert 0.0 < calibrated["solidity"] <= 1.0
+    assert 0.0 < calibrated["extent"] <= 1.0
+    assert -np.pi / 2 <= calibrated["orientation_rad"] <= np.pi / 2
+    assert 0.0 < calibrated["circularity"] <= 1.0
+
+
+def test_shape_descriptors_are_available_without_physical_calibration():
+    labels = np.zeros((8, 8), dtype=np.int32)
+    labels[2:6, 2:6] = 1
+    row = _measure(labels)[0]
+
+    assert row["eccentricity"] == pytest.approx(0.0)
+    assert row["solidity"] == pytest.approx(1.0)
+    assert row["extent"] == pytest.approx(1.0)
+    assert row["circularity"] == pytest.approx(np.pi / 4.0)
+    assert "orientation_rad" in row
+    assert "area_um2" not in row
