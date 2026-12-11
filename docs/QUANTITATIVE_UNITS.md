@@ -59,3 +59,6 @@ TIFF metadata can be absent, incomplete or incorrect. Calibration is traceable t
 ## Shape descriptors
 
 The per-instance output also reports eccentricity, solidity, extent, orientation and circularity. These descriptors are calculated from the calibrated physical geometry when X/Y pixel calibration is available; otherwise they are calculated in pixel coordinates. Eccentricity describes ellipse elongation, solidity is the object area divided by its convex-hull area, extent is the object area divided by its bounding-box area, and orientation is reported in radians. Circularity is calculated as (4\pi A/P^2), using the same area and pixel-edge perimeter convention as the corresponding coordinate system. These are geometric descriptors, not biological classifications.
+
+
+The CSV header is defined independently of the number of detected nuclei. An empty segmentation therefore retains the same pixel/physical measurement schema that applies to non-empty predictions, while still containing zero data rows.
