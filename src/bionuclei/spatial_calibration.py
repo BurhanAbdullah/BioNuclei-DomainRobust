@@ -101,11 +101,14 @@ def _from_ome(xml: str) -> SpatialCalibration | None:
         if element.tag.rsplit("}", 1)[-1] != "Pixels":
             continue
         x = _positive_float(element.attrib.get("PhysicalSizeX"))
-        y = _positive_float(element.attrib.get("PhysicalSizeY")) or x
+        y_raw = element.attrib.get("PhysicalSizeY")
+        # OME permits an omitted Y size; only that case may inherit X. An
+        # explicitly present but invalid Y value must not be treated as square.
+        y = x if y_raw is None else _positive_float(y_raw)
         unit_x = element.attrib.get("PhysicalSizeXUnit", "µm")
         unit_y = element.attrib.get("PhysicalSizeYUnit", unit_x)
         factor_x, factor_y = _unit_factor_um(unit_x), _unit_factor_um(unit_y)
-        if x and y and factor_x and factor_y:
+        if x is not None and y is not None and factor_x and factor_y:
             return SpatialCalibration(x * factor_x, y * factor_y, "OME-XML", f"X:{unit_x};Y:{unit_y}")
     return None
 
@@ -115,8 +118,11 @@ def _from_imagej(metadata: dict[str, Any]) -> SpatialCalibration | None:
     unit = str(metadata.get("unit", "")).strip()
     factor = _unit_factor_um(unit)
     x = _positive_float(metadata.get("pixel_width"))
-    y = _positive_float(metadata.get("pixel_height")) or x
-    if x and y and factor:
+    y_raw = metadata.get("pixel_height")
+    # As with OME metadata, an omitted Y dimension may inherit X, but an
+    # explicitly invalid value is not evidence of isotropic sampling.
+    y = x if y_raw is None else _positive_float(y_raw)
+    if x is not None and y is not None and factor:
         return SpatialCalibration(x * factor, y * factor, "ImageJ", unit)
     return None
 

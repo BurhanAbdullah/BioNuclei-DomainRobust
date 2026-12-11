@@ -52,3 +52,8 @@ Nanometres (nm) are valid input metadata units and are converted using 1 nm = 0.
 ## Limitations
 
 TIFF metadata can be absent, incomplete or incorrect. Calibration is traceable to metadata but is not independently verified against a microscope stage micrometer. Users should confirm acquisition calibration in the microscope software before interpreting physical dimensions.
+
+
+## Invalid or incomplete calibration metadata
+
+A missing Y pixel dimension may inherit the X dimension when the source format omits Y. An explicitly present but non-positive, non-finite, or unparsable Y value is rejected rather than silently interpreted as an isotropic pixel. The reader then tries the next supported metadata source. This prevents malformed anisotropic metadata from producing plausible but incorrect physical measurements.
