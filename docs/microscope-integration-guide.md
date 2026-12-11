@@ -70,3 +70,8 @@ When requesting support, include:
 - Whether the desired workflow is file hand-off, live display, or live analysis.
 
 Open an adapter request: https://github.com/BurhanAbdullah/BioNuclei-DomainRobust/issues/new/choose
+
+
+## 6. Direct live camera streaming
+
+Direct live camera streaming is not currently implemented or supported by the public BioNuclei analyzer. The released workflow uses TIFF/TIF and supported Nikon ND2 file hand-off. Live acquisition requires a separately validated local acquisition bridge, hardware-specific adapter, bounded buffering, timestamp and calibration preservation, and tests on the exact microscope/camera combination. Do not describe this planned capability as available today.
