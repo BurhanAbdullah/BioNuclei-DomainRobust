@@ -233,7 +233,7 @@ jobs:
           PY
       - name: Upload fraction evidence and diagnostics
         if: ${{ always() }}
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: e6-fraction-${{ matrix.label }}-${{ github.run_id }}
           path: |
@@ -264,7 +264,7 @@ jobs:
             --root outputs/e6_fraction_evidence \
             --output outputs/e6_external_few_shot_final/aggregate_results.json
       - name: Upload final E6 evidence
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: e6-external-few-shot-${{ github.run_id }}
           path: outputs/e6_external_few_shot_final/**
