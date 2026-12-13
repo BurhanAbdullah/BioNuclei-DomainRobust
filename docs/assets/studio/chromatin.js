@@ -7,9 +7,9 @@
 // marker and the experiment, and is the researcher's interpretation.
 
 import { label, otsu, regions, watershed } from './labels.js?v=069e3be880';
-import { gaussianFilter, localMaxima } from './foci.js?v=6ae7f13640';
-import { distanceTransform } from './morphology.js?v=aa11fefef4';
-import { SOFTWARE } from './stack.js?v=8ccf33ec96';
+import { gaussianFilter, localMaxima } from './foci.js?v=314a84fdf4';
+import { distanceTransform } from './morphology.js?v=fd35a9071b';
+import { SOFTWARE } from './stack.js?v=6bec6dc6d3';
 
 export const DOMAIN_METHODS = {
   zscore: { label: 'Per-nucleus z-score', help: 'A pixel is in a domain when it is brighter than the nucleus mean by more than k standard deviations of that nucleus. Simple and comparable between nuclei with different total brightness.' },

@@ -2,12 +2,12 @@
 // the trained BioNuclei model (opt-in upload) or a loaded label image, measure
 // their shape, correct them by hand and export the results.
 
-import { MODELS, checkServer, runServerModel } from './models.js?v=57048603a2';
-import { segmentClassical, segment3d, measureObjects, measureObjects3d, deleteObject, mergeObjects, splitObject, relabel, SHAPE_DEFINITIONS } from './morphology.js?v=aa11fefef4';
+import { MODELS, checkServer, runServerModel } from './models.js?v=e7f89e7fa6';
+import { segmentClassical, segment3d, measureObjects, measureObjects3d, deleteObject, mergeObjects, splitObject, relabel, SHAPE_DEFINITIONS } from './morphology.js?v=fd35a9071b';
 import { label } from './labels.js?v=069e3be880';
-import { readTiff } from './tiff.js?v=5875baecf9';
-import { getPlane, makeStack, SOFTWARE, StudioError } from './stack.js?v=8ccf33ec96';
-import { toCsv, writeTiff } from './export.js?v=6f4770cdca';
+import { readTiff } from './tiff.js?v=ac117b5aeb';
+import { getPlane, makeStack, SOFTWARE, StudioError } from './stack.js?v=6bec6dc6d3';
+import { toCsv, writeTiff } from './export.js?v=94da9264b0';
 
 const html = String.raw;
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);

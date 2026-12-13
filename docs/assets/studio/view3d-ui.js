@@ -1,10 +1,10 @@
 // 3-D view, animation and recording panel for Image Studio.
 
-import { VolumeRenderer, RENDER_MODES } from './viewer3d.js?v=a0b219a283';
-import { downsampleFactors, channelTexture, boxExtent, orthoSlice, defaultCamera, cameraMatrices, lerpCamera, niceLength, VOLUME_LIMITS } from './volume.js?v=eda2576cd7';
+import { VolumeRenderer, RENDER_MODES } from './viewer3d.js?v=e2170f65a5';
+import { downsampleFactors, channelTexture, boxExtent, orthoSlice, defaultCamera, cameraMatrices, lerpCamera, niceLength, VOLUME_LIMITS } from './volume.js?v=dd20543bb5';
 import { hexToRgb, mapValue } from './display.js?v=62d025bec9';
 import { encodeGif } from './gif.js?v=73ec4b2162';
-import { SOFTWARE } from './stack.js?v=8ccf33ec96';
+import { SOFTWARE } from './stack.js?v=6bec6dc6d3';
 
 const html = String.raw;
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
