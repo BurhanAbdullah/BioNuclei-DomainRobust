@@ -1,12 +1,12 @@
 // Foci and puncta panel for Image Studio. Detection, nucleus assignment,
 // manual review and export. Everything runs in this browser tab.
 
-import { detect3d, measureSpot3d } from './foci3d.js?v=27dc3accf0';
-import { FOCI_METHODS, detect, measureSpot, assign, perNucleus, summarize } from './foci.js?v=6ae7f13640';
+import { detect3d, measureSpot3d } from './foci3d.js?v=20d452474d';
+import { FOCI_METHODS, detect, measureSpot, assign, perNucleus, summarize } from './foci.js?v=314a84fdf4';
 import { label, otsu, cleanMask } from './labels.js?v=069e3be880';
-import { readTiff } from './tiff.js?v=5875baecf9';
-import { getPlane, SOFTWARE, StudioError } from './stack.js?v=8ccf33ec96';
-import { toCsv } from './export.js?v=6f4770cdca';
+import { readTiff } from './tiff.js?v=ac117b5aeb';
+import { getPlane, SOFTWARE, StudioError } from './stack.js?v=6bec6dc6d3';
+import { toCsv } from './export.js?v=94da9264b0';
 
 const SPOT_COLUMNS = ['id', 'source', 'x', 'y', 'z', 'x_um', 'y_um', 'z_um', 'peak_x', 'peak_y', 'peak_z', 'nucleus_id', 'assignment', 'radial_position', 'volume_voxels', 'volume_um3', 'scale_diameter_px', 'area_px', 'area_um2', 'equivalent_diameter_px', 'equivalent_diameter_um', 'mean_intensity', 'max_intensity', 'integrated_intensity', 'integrated_intensity_bg_corrected', 'local_background', 'signal_to_noise', 'eccentricity', 'response'];
 const NUCLEUS_COLUMNS = ['nucleus_id', 'centroid_x', 'centroid_y', 'nucleus_area_px', 'nucleus_area_um2', 'spot_count', 'spots_per_100_px2', 'spots_per_um2', 'mean_spot_intensity', 'total_spot_integrated_intensity_bg_corrected', 'mean_spot_radial_position'];

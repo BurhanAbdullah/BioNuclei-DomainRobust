@@ -5,13 +5,13 @@
 // in this browser tab.
 
 import { makeVolume, round, trends, proximity } from './organelle-core.js?v=6456c7674d';
-import { analyseLysosomes, LYSOSOME_DEFINITIONS } from './lysosome.js?v=c506d93b98';
-import { analyseMitochondria, mitoDynamics, analyseCristae, cristaeDynamics, MITO_SEGMENTATION, MITO_DEFINITIONS, MITO_CLASSES, CRISTAE_DEFINITIONS } from './mitochondria.js?v=ae607609a8';
-import { analyseER, analyseGolgi, ER_DEFINITIONS, GOLGI_DEFINITIONS } from './ergolgi.js?v=51cde2a3d1';
-import { analyseCytoskeleton, CYTO_PRESETS, CYTO_DEFINITIONS } from './cytoskeleton.js?v=7a76cfafe2';
-import { getPlane, SOFTWARE } from './stack.js?v=8ccf33ec96';
-import { readTiff } from './tiff.js?v=5875baecf9';
-import { toCsv } from './export.js?v=6f4770cdca';
+import { analyseLysosomes, LYSOSOME_DEFINITIONS } from './lysosome.js?v=26c6710358';
+import { analyseMitochondria, mitoDynamics, analyseCristae, cristaeDynamics, MITO_SEGMENTATION, MITO_DEFINITIONS, MITO_CLASSES, CRISTAE_DEFINITIONS } from './mitochondria.js?v=52975ae321';
+import { analyseER, analyseGolgi, ER_DEFINITIONS, GOLGI_DEFINITIONS } from './ergolgi.js?v=07c8563ab6';
+import { analyseCytoskeleton, CYTO_PRESETS, CYTO_DEFINITIONS } from './cytoskeleton.js?v=a48fba37e0';
+import { getPlane, SOFTWARE } from './stack.js?v=6bec6dc6d3';
+import { readTiff } from './tiff.js?v=ac117b5aeb';
+import { toCsv } from './export.js?v=94da9264b0';
 
 const html = String.raw;
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
@@ -163,6 +163,9 @@ export function mount(studio, root) {
 
   function fill() {
     const s = studio.stack, opts = s.channels.map((ch, c) => `<option value="${c}">${c + 1}. ${esc(ch.name || `Channel ${c + 1}`)}</option>`).join('');
+    // A frame interval recorded in the file (ImageJ finterval or OME TimeIncrement) fills the
+    // field for each new image. The user can still change it.
+    q('#orgDt').value = s.calibration?.t ? +s.calibration.t.toPrecision(6) : '';
     const taken = new Set();
     for (const [k, m] of Object.entries(MODULES)) {
       const sel = q(`#ch-${k}`); sel.innerHTML = opts;

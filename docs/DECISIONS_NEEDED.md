@@ -49,3 +49,11 @@ Generate it with `scripts/make_signing_key.py`, set `BIONUCLEI_SIGNING_KEY` on R
 ## D10. First PyPI release
 
 The package is ready to publish as `bionuclei` (the name is free on PyPI and TestPyPI as of 9 December 2026). Publishing is public and permanent for that version number. Steps are in `docs/RELEASING.md`: add the trusted publisher on PyPI, create the `pypi` environment on GitHub, then push tag `v0.1.0`. Recommendation: do it, with yourself as required reviewer on the `pypi` environment. Nothing is published until you do.
+
+## D11. GPU analysis mode
+
+The December 2026 directive asks for local and remote GPU analysis (Cellpose, StarDist, CellSAM, micro-SAM, large 3-D, fine-tuning). Rule 6 says CPU only and asks for your approval before anything that costs money. Options: (a) stay CPU only, and add Cellpose and StarDist as optional CPU extras for local installs (`pip install bionuclei[cellpose]`), with no hosted GPU, (b) also document a "bring your own GPU" local mode that users run on their own machines, at no cost to the project, (c) rent a hosted GPU service, which costs money every month and changes the privacy terms. Recommendation: (a) now, (b) later if users ask. (c) needs a budget, a privacy review and an update to rule 6.
+
+## D12. Language model for the analysis assistant
+
+The directive asks for a natural-language assistant that plans and runs analyses. The planning can be done with fixed rules in the browser (no data leaves the page), or with a hosted language model (the request text, never the image, is sent to a provider, with consent). Options: (a) rule-based planner only, (b) hosted model with per-use consent and a stated provider, (c) both, with (a) as the default. Recommendation: (c), but build (a) first. Choosing a provider involves cost and a data-processing agreement, so it is yours to decide.
