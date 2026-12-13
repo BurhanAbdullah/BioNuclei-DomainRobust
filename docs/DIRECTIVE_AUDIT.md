@@ -59,21 +59,21 @@ The directive refers to an uploaded file, "New Additions.docx". It was not attac
 | Model adapter architecture with availability shown | Done | `models.js`: classical (browser), BioNuclei U-Net (server, CPU, opt-in upload), Cellpose and StarDist listed as not installed |
 | Point and box prompts | Missing | Needs a promptable model (SAM family). Not practical on CPU at interactive speed |
 | Manual correction, touching nuclei split | Done | Delete, merge, split, watershed |
-| Batch processing | Partly | Lab batch on the server. No Studio batch |
+| Batch processing | Partly | Lab batch on the server. Studio batch for the Organelles step. Not yet for the other steps |
 | Model comparison on the same image | Missing | Classical vs U-Net comparison is possible to build now |
 | Restoration: background, illumination | Done | Rolling ball, local mean and others (`ops.js`) |
 | Denoising, deconvolution, axial restoration, registration, bleach correction | Missing | Classical versions (median and Gaussian denoise, Richardson-Lucy with a stated PSF, phase-correlation registration, exponential bleach fit) can run on CPU in the browser. Each needs a measurement-stability check before use in analysis |
 | Foci: 2-D and 3-D, subpixel, per-nucleus counts | Experimental | Five detectors, 3-D LoG, assignment to nuclei |
 | Foci: per-cell counts | Missing | Needs cell segmentation |
 | Chromatin: domains, texture, radial, groups with replicates | Experimental | |
-| Mitochondria: network, length, branching, fragmentation, classes, fission/fusion candidates | Experimental | Added in PR #260, 2-D and 3-D and over time |
-| Lysosomes: count, size, morphology, movement, paths | Experimental | Tracking added in PR #260 |
-| Lysosome clustering and cell-level spatial analysis | Missing | Needs cell outlines. Clark-Evans and nearest-neighbour code exists in the foci and chromatin modules and can be reused |
-| ER, Golgi, cytoskeleton | Experimental | Added in PR #260 |
-| Mitochondria-lysosome proximity, labelled as proximity, not contact | Missing | Two-channel distance analysis. Planned next |
-| Cristae | Blocked | Below light-microscopy resolution. Needs super-resolution or EM data. See `LIMITATIONS.md` |
+| Mitochondria: network, length, branching, fragmentation, classes (including donut), fission and fusion events, shape changes | Experimental | PRs #241 to #244, 2-D and 3-D and over time. Real-data protocol in `ORGANELLE_VALIDATION_PROTOCOL.md` |
+| Lysosomes: count, size, morphology, speed, MSD, paths | Experimental | PRs #241 to #244. Hungarian linking with gap closing. Frame interval read from the file from PR #262 |
+| Lysosome clustering and cell-level spatial analysis | Partly | Per-cell assignment from nuclei exists for Golgi. Lysosome clustering per cell is still missing |
+| ER, Golgi, actin and microtubules | Experimental | PRs #241 to #244 |
+| Proximity between organelles, labelled as proximity, not contact | Experimental | Every pair of switched-on modules. The page says closeness is not proof of a contact site |
+| Cristae | Experimental | Works on EM (dark) or super-resolution (bright) images. Confocal and widefield images cannot resolve cristae, and the page says so |
 | Z browsing, volume rendering, orthogonal views, time browsing | Done | 3-D viewer with slices, MIP, volume, isosurface, recording |
-| Nucleus and cell tracking | Missing | Particle tracking exists. Object tracking by overlap of segmented nuclei is the next step |
+| Nucleus and cell tracking | Missing | Organelle tracking exists. Nucleus tracking by overlap of segmented nuclei is the next step |
 | Tracking metrics: completeness, identity switches | Missing | Needs ground-truth tracks. Synthetic first, then a real annotated movie (for example a Cell Tracking Challenge dataset, licence to check) |
 | Phenotyping: PCA, clustering, heatmaps, replicate-aware comparison | Missing | PCA and k-means run fine in the browser. UMAP needs a library (licence to check) |
 
@@ -103,12 +103,12 @@ The directive refers to an uploaded file, "New Additions.docx". It was not attac
 
 ## Plan, as focused pull requests
 
-1. Organelles, tracking, frame interval: PR #260.
+1. Organelles: already merged in #241 to #244 (PR #260 was closed as a duplicate). Frame interval from file metadata: PR #262.
 2. This audit, with decisions D11 and D12.
 3. Studio workstation layout: top bar, tool rail that switches steps, fixed inspector, bottom panel with metadata, history and log. Collapsible. No feature removed.
 4. Design tokens and homepage hero. Then the product pages, a few per PR.
 5. Image library: real images from BBBC and IDR with licences verified and recorded, optimised to WebP, lazy-loaded, with a comparison slider.
-6. Mitochondria-lysosome proximity, then lysosome clustering per cell.
+6. Lysosome clustering per cell.
 7. Image QC in the Inspect step: saturation, SNR, focus, with an exportable report.
 8. Restoration: denoise, registration and bleach correction, each with a stability check.
 9. Phenotyping: PCA, clustering, heatmap, replicate-aware comparison.
