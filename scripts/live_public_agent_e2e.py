@@ -31,6 +31,9 @@ API_BASE = os.environ.get(
     "BIONUCLEI_PUBLIC_API_URL",
     "https://bionuclei-community-analyzer.onrender.com",
 ).rstrip("/")
+# Pixel-space columns the server always writes to results/measurements.csv
+# (src/bionuclei/inference.py, docs/QUANTITATIVE_UNITS.md). Kept in step by a unit test.
+REQUIRED_MEASUREMENT_COLUMNS = frozenset({"instance_id", "area_pixels", "centroid_row_px", "centroid_col_px"})
 ANALYSIS_TIMEOUT_MS = int(os.environ.get("BIONUCLEI_ANALYSIS_TIMEOUT_MS", "1200000"))
 
 
@@ -958,7 +961,7 @@ def main() -> None:
                             f"ZIP overlay has invalid shape/dtype: {overlay.shape!r}/{overlay.dtype!r}")
 
                     measurement_fields, measurement_rows = read_zip_csv(archive, "results/measurements.csv")
-                    require({"instance_id", "area_pixels", "centroid_row", "centroid_col"}.issubset(measurement_fields),
+                    require(REQUIRED_MEASUREMENT_COLUMNS.issubset(measurement_fields),
                             f"ZIP measurements.csv has unexpected columns: {measurement_fields!r}")
                     require(len(measurement_rows) == nuclei_count,
                             "ZIP measurements.csv row count differs from the segmentation instance count")
