@@ -8,7 +8,7 @@
 <link rel="preload" href="assets/fonts/inter-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="assets/fonts/source-serif-4-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
 
-<link rel="stylesheet" href="assets/site.css?v=2983e810b9">
+<link rel="stylesheet" href="assets/site.css?v=cc5b7c2e39">
 <link rel="stylesheet" href="assets/home.css?v=e429790f2f">
 </head>
 <body class="home">
@@ -105,7 +105,8 @@
 </section>
 
 <section class="home-section" id="pipeline" aria-labelledby="pipeTitle">
-  <div class="wrap home-pipe-grid">
+  <div class="wrap"><div class="howto"><div class="howto-head"><h3>Watch it work</h3><p>Two screen recordings of the live software. No sound. Press play to start.</p></div><div class="howto-grid"><figure class="howto-clip"><video controls muted playsinline preload="none" width="1280" height="760" poster="assets/video/lab-how-it-works.jpg" aria-describedby="labHowtoText"><source src="assets/video/lab-how-it-works.mp4" type="video/mp4">Your browser cannot play this video. <a href="assets/video/lab-how-it-works.mp4">Download it</a>.</video><figcaption><b>The Lab, a real run</b> <span class="howto-len">27 s</span><span id="labHowtoText">A guest session on the live site analyses the public-domain BBBC039 sample with the released model: 131 nuclei, eight specialist reviews, a per-nucleus table, then the data is deleted from the server. The 42 seconds of server work are shown 8 times faster and labelled. Recorded 13 December 2026.</span></figcaption></figure><figure class="howto-clip"><video controls muted playsinline preload="none" width="1280" height="760" poster="assets/video/studio-how-it-works.jpg" aria-describedby="studioHowtoText"><source src="assets/video/studio-how-it-works.mp4" type="video/mp4">Your browser cannot play this video. <a href="assets/video/studio-how-it-works.mp4">Download it</a>.</video><figcaption><b>Image Studio, a real session</b> <span class="howto-len">20 s</span><span id="studioHowtoText">In the browser: open the BBBC039 sample, segment it with classical threshold and watershed (135 objects, not machine learning), measure chromatin domains (197 domains), then reach the export step. Nothing is uploaded. Recorded 13 December 2026.</span></figcaption></figure></div></div></div>
+    <div class="wrap home-pipe-grid">
     <div class="home-head">
       <h2 id="pipeTitle">From file to report in seven steps</h2>
       <p class="intro">In the Lab, BioNuclei is an automated analysis pipeline designed specifically for nuclear instance segmentation. This is what happens to an image there. Each step is code in the repository, named below so you can read it.</p>

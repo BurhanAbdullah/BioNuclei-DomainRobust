@@ -239,6 +239,23 @@ tbody tr:hover td{background:#fafbfc}
 .rm-filter button.selected{background:var(--wine)!important;border-color:var(--wine)!important;color:#fff!important}
 .rm-card:after{color:var(--wine);opacity:.85!important;font-weight:600}
 
+/* how-it-works recordings */
+.howto{margin-bottom:clamp(48px,7vw,88px)}
+.howto-head{max-width:720px;margin-bottom:var(--space-5)}
+.howto-head h3{font-family:var(--serif);font-size:var(--fs-xl);font-weight:600;letter-spacing:-.01em;margin-bottom:var(--space-2)}
+.howto-head p{color:var(--graphite);margin:0}
+.howto-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--space-5)}
+.howto-grid>*{min-width:0}
+.howto-single{grid-template-columns:minmax(0,1fr);max-width:960px;margin-top:var(--space-4)}
+.howto-clip{margin:0}
+.howto-clip video{display:block;width:100%;height:auto;aspect-ratio:1280/760;border-radius:var(--radius-md);border:1px solid var(--rule-strong);background:var(--midnight)}
+.howto-clip figcaption{margin-top:var(--space-3);font-size:var(--fs-sm);line-height:1.5;color:var(--graphite)}
+.howto-clip figcaption b{color:var(--ink)}
+.howto-clip figcaption span[id]{display:block;margin-top:4px}
+.howto-len{font-variant-numeric:tabular-nums;color:var(--graphite);margin-left:6px}
+.lab-howto summary{cursor:pointer;font-weight:600}
+@media(max-width:860px){.howto-grid{grid-template-columns:1fr}}
+
 /* ---------- footer ---------- */
 .site-footer{padding:var(--space-7) 0 var(--space-5);border-top:3px solid #7b1638;margin-top:0}
 .foot-grid,.footer-grid{display:grid;grid-template-columns:minmax(0,1.5fr) repeat(4,minmax(0,1fr));gap:var(--space-6)}
