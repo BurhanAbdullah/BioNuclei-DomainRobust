@@ -42,3 +42,16 @@ def test_homepage_shows_real_benchmark_output_with_its_source() -> None:
     # Both benchmarks, including the weaker independent one.
     for number in ("0.970", "0.873", "0.753", "0.550"):
         assert number in html
+
+
+def test_homepage_passes_the_deploy_time_website_check() -> None:
+    """The Pages deploy runs scripts/check_website.py on the published homepage. Run its list here."""
+    import importlib.util
+
+    spec = importlib.util.spec_from_file_location("check_website", ROOT / "scripts" / "check_website.py")
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    html = (DOCS / "index.html").read_text(encoding="utf-8")
+    assert re.search(r"<title[^>]*>[^<]*BioNuclei", html)
+    missing = [item for item in module.REQUIRED_HOMEPAGE_CONTENT if item not in html]
+    assert not missing, missing
