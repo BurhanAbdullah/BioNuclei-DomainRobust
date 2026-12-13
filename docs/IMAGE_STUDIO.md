@@ -150,6 +150,46 @@ Speed (Node 22, one thread): 0.2 s for 100 nuclei at 512 × 512, 1.3 s for 1600 
 
 Limitations: 2-D, on one plane. Results depend on segmentation and on the domain rule and k. Accuracy on real chromatin images is not measured here.
 
+## Organelles and dynamics
+
+Status: Experimental. Validated on synthetic images and movies only. Code: `assets/studio/track.js`, `assets/studio/network.js`, panel `assets/studio/organelles-ui.js`. Both run in the page's Web Worker and can be cancelled.
+
+Every analysis works on one of three inputs: the plane on screen, a maximum projection over z, or the whole 3-D volume. It runs at one time point or at all of them. Lengths are in micrometres when the file records the pixel size, otherwise in pixels. Time is in seconds when the file records the frame interval (ImageJ `finterval` or OME `TimeIncrement`), or when you type it in, otherwise in frames.
+
+### Lysosomes and vesicles: tracking
+
+1. Spots are found in every time point with the same LoG detector as the Foci step (3-D LoG in volumes).
+2. Each spot's size is the number of pixels above half its height over the local background. Its shape is the ratio of its longest to shortest axis from image moments.
+3. Spots in consecutive time points are paired so that the summed squared distance is smallest (Hungarian method, solved per group of nearby spots). No pair is longer than the largest step you set.
+4. A track that stops and a track that starts close by within the gap limit are joined. The allowed distance grows with the square root of the gap.
+5. Per track: speed of every step, mean, median and maximum speed, path length, net displacement, straightness, MSD curve, alpha, diffusion coefficient, motion class, mean size, size variation, size trend and mean elongation.
+
+Motion classes are rules, not biology: directed when alpha is at least 1.4, confined when alpha is at most 0.6, stationary when the net displacement is under one spot diameter, otherwise diffusive-like. Tracks with fewer than five points are not classed.
+
+Exports: tracks CSV, every track point CSV, and a JSON file with the image hash, calibration, settings and summary.
+
+### Mitochondria, ER, Golgi, actin and tubulin: shape
+
+1. Segment: Gaussian smoothing, then Otsu. In 2-D a ridge filter (multi-scale Hessian) can brighten thin tubules first.
+2. Skeleton: thinning that removes only simple points, so objects never split and holes never close. Curve ends are kept. End spurs shorter than a set length are removed in two rounds.
+3. Graph: endpoints, junctions (touching junction pixels count once), branches with lengths, and loops (branches minus nodes plus connected parts).
+4. Per object: area or volume, skeleton length, branches, junctions, loops, holes (2-D), elongation and class. A ring encloses a hole or has a loop with at most one junction. A network has a junction. A rod is elongated (ratio at least 2, or skeleton at least twice the equivalent diameter). Everything else is punctate.
+5. Per organelle:
+   - Mitochondria: counts and size share per class, fragments per unit skeleton length.
+   - ER: sheet core fraction (pixels deeper than half a chosen sheet width, 0.6 µm by default), junctions per unit length, mesh loops, enclosed holes.
+   - Golgi: fragment count, size-weighted dispersion from the common centre, largest fragment share.
+   - Actin and tubulin: structure-tensor orientation, dominant angle (2-D, degrees counter-clockwise from the x axis as displayed), order parameter, coherency, filament length per area. In 3-D the order parameter is the nematic order of the fibre directions.
+6. Over time: the same summary at every time point, plus fission and fusion candidates. A fission candidate is an object that overlaps two or more objects in the next time point. Fusion is the reverse. Check each by eye.
+
+Not measured: mitochondrial cristae, which lie below the resolution of confocal and widefield microscopy. See `LIMITATIONS.md`.
+
+### Checks
+
+- Node tests with known answers: three particles at set speeds give the right µm/s and straightness, a one-frame dropout is bridged, a random walk gives alpha near 1 and D near 0.5, a growing spot has a positive size trend, a particle moving in z is tracked in 3-D. A bar, a plus sign, a donut (2-D and 3-D) and a ladder give the right ends, junctions and loops. Fibres at 0, 30, 90 and 135 degrees give their angle with order above 0.95. Random fibres give order below 0.3. A rod breaking into pieces gives the right fission counts.
+- References: Gaussian derivatives and the anisotropic distance transform equal SciPy to 1e-9. The assignment equals SciPy's `linear_sum_assignment`. Skeleton topology (objects, loops, ends) matches scikit-image on five shapes in 2-D and a tube and ring in 3-D.
+- Browser: a synthetic movie gives three tracks with speeds in µm/s from the file's calibration, and a synthetic network is classed as one rod, one network and one ring.
+- Speed on one thread: tracking 512 x 512 x 30 time points with 200 spots in 6.2 s, mitochondria at 1024 x 1024 in 1.9 s, ER in 3-D at 256 x 256 x 30 in 1.8 s.
+
 ## 3-D view, animation and recording
 
 The 3-D step renders a Z-stack as a volume on the graphics card with WebGL 2. It is a ray caster written for Image Studio, with no extra library, so it loads with the page and works offline once the page is cached. A 2-D image cannot be shown in 3-D, and the page says so.

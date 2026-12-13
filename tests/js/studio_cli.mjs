@@ -90,3 +90,30 @@ else if (cmd === 'glcm') {
   const { a, b } = JSON.parse(args[0]);
   console.log(JSON.stringify({ welch: welchT(a, b), mw: mannWhitney(a, b), g: hedgesG(a, b), ibeta: incompleteBeta(2.5, 3.5, 0.4) }));
 }
+else if (cmd === 'gaussnd') {
+  // node studio_cli.mjs gaussnd <raw.f64> <w> <h> <d> <sx> <sy> <sz> <ox> <oy> <oz>  -> <raw.f64>.out float64
+  const [path, w, h, d, sx, sy, sz, ox, oy, oz] = args; const b = readFileSync(path);
+  const { gaussianNd } = await import('../../docs/assets/studio/network.js');
+  const out = gaussianNd(new Float64Array(b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength)), +w, +h, +d, [+sx, +sy, +sz], [+ox, +oy, +oz]);
+  writeFileSync(path + '.out', Buffer.from(Float64Array.from(out).buffer));
+} else if (cmd === 'edtnd') {
+  // node studio_cli.mjs edtnd <mask.u8> <w> <h> <d> <spx> <spy> <spz>  -> <mask.u8>.out float64
+  const [path, w, h, d, a, b2, c] = args;
+  const { distanceTransformNd } = await import('../../docs/assets/studio/network.js');
+  writeFileSync(path + '.out', Buffer.from(Float64Array.from(distanceTransformNd(new Uint8Array(readFileSync(path)), +w, +h, +d, [+a, +b2, +c])).buffer));
+} else if (cmd === 'skeleton') {
+  // node studio_cli.mjs skeleton <mask.u8> <w> <h> <d>  -> <mask.u8>.out uint8 and JSON graph summary
+  const [path, w, h, d] = args;
+  // Same steps as measureNetworkObjects: thinning, then two rounds of removing end spurs under 3 px.
+  const { skeletonize, skeletonGraph, labelNd, pruneSpurs } = await import('../../docs/assets/studio/network.js');
+  const m = new Uint8Array(readFileSync(path));
+  let sk = skeletonize(m, +w, +h, +d); for (let k = 0; k < 2; k++) sk = pruneSpurs(sk, +w, +h, +d, 3);
+  const g = skeletonGraph(sk, +w, +h, +d);
+  writeFileSync(path + '.out', Buffer.from(sk.buffer));
+  console.log(JSON.stringify({ pixels: sk.reduce((a, v) => a + v, 0), endpoints: g.endpoints, junctions: g.junctions, branches: g.branches, loops: g.loops, parts: g.parts, objects: labelNd(m, +w, +h, +d).count }));
+} else if (cmd === 'assign') {
+  // node studio_cli.mjs assign '<json square cost matrix>'  -> JSON row-to-column assignment and total cost
+  const { hungarian } = await import('../../docs/assets/studio/track.js');
+  const cost = JSON.parse(args[0]); const a = Array.from(hungarian(cost));
+  console.log(JSON.stringify({ assignment: a, cost: a.reduce((s, c, r) => s + cost[r][c], 0) }));
+}

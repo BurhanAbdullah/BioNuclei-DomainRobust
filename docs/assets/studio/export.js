@@ -2,7 +2,7 @@
 // metadata, calibration), CSV tables and JSON provenance. Exports are new files.
 // The source file is never written.
 
-import { provenance } from './history.js?v=1a1417be41';
+import { provenance } from './history.js?v=4c09946402';
 
 const TYPE = { BYTE: 1, ASCII: 2, SHORT: 3, LONG: 4, RATIONAL: 5 };
 const SIZE = { 1: 1, 2: 1, 3: 2, 4: 4, 5: 8 };

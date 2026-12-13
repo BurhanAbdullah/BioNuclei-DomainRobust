@@ -123,6 +123,7 @@ export function describe(stack) {
     dtype: stack.dtype, axes: stack.axes || 'YX',
     pixelSize: cal && cal.x ? `${cal.x} x ${cal.y ?? cal.x} ${cal.unit || ''}`.trim() : 'not recorded',
     zSpacing: cal && cal.z ? `${cal.z} ${cal.unit || ''}`.trim() : (stack.sizeZ > 1 ? 'not recorded' : 'n/a'),
+    frameInterval: cal && cal.t ? `${+cal.t.toPrecision(4)} s` : (stack.sizeT > 1 ? 'not recorded' : 'n/a'),
     channelNames: stack.channels.map(c => c.name),
   };
 }

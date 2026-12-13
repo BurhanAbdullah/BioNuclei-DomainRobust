@@ -7,6 +7,7 @@ export const STEPS = [
   { target: '#viewerCard', title: 'Look at it', text: 'Zoom, pan, choose the Z plane and time point, and set the display range per channel. Display settings never change the pixel values.' },
   { target: '#procCard', title: 'Preprocess', text: 'Crop, project or subtract background. Every step is recorded with its parameters. Undo, Redo, Compare and Save session are below the steps.' },
   { target: '#morphCard', title: 'Measure', text: 'Segmentation, spot counting and chromatin measures are marked Experimental: they are validated on synthetic data only. Open "What this result does and does not mean" in each one.' },
+  { target: '#organellesCard', title: 'Organelles', text: 'Track lysosomes and other moving puncta, and measure mitochondria, ER, Golgi, actin and tubulin in 2-D or 3-D and over time. Experimental: validated on synthetic data only.' },
   { target: '#view3dCard', title: '3-D', text: 'For Z stacks: volume view, slices and recordings. Drawing uses your graphics card. Measurements stay on the CPU.' },
   { target: '#exportCard', title: 'Export', text: 'Export images, tables and a provenance file that lists every step. Exports are new files. Your original file is never changed.' },
 ];

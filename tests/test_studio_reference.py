@@ -420,3 +420,113 @@ def test_gif_decodes_exactly(tmp_path, kind, w, h, n):
     for f in range(n):
         im.seek(f)
         np.testing.assert_array_equal(np.asarray(im.convert("RGB")), expected[f])
+
+
+# ---------- organelle and dynamics modules (network.js, track.js) ----------
+
+@pytest.mark.parametrize("orders", [(0, 0, 0), (1, 0, 0), (0, 2, 0), (1, 1, 0), (0, 0, 1)])
+def test_gaussian_derivatives_match_scipy(tmp_path, rng, orders):
+    vol = rng.normal(size=(6, 20, 23))  # Z Y X
+    path = tmp_path / "vol.f64"
+    vol.astype("<f8").tofile(path)
+    run("gaussnd", str(path), "23", "20", "6", "1.5", "1.2", "1.0", str(orders[0]), str(orders[1]), str(orders[2]))
+    got = np.fromfile(str(path) + ".out", dtype="<f8").reshape(vol.shape)
+    want = ndimage.gaussian_filter(vol, sigma=(1.0, 1.2, 1.5), order=(orders[2], orders[1], orders[0]), mode="reflect", truncate=4.0)
+    np.testing.assert_allclose(got, want, atol=1e-9)
+
+
+@pytest.mark.parametrize("shape,spacing", [((1, 37, 41), (1, 1, 1)), ((9, 30, 33), (2.0, 0.5, 0.5))])
+def test_anisotropic_distance_transform_matches_scipy(tmp_path, rng, shape, spacing):
+    mask = ndimage.binary_opening(rng.random(shape) > 0.35, iterations=1).astype(np.uint8)
+    path = tmp_path / "m.u8"
+    mask.tofile(path)
+    run("edtnd", str(path), str(shape[2]), str(shape[1]), str(shape[0]), str(spacing[2]), str(spacing[1]), str(spacing[0]))
+    got = np.fromfile(str(path) + ".out", dtype="<f8").reshape(shape)
+    want = ndimage.distance_transform_edt(mask, sampling=spacing) * (mask > 0)
+    np.testing.assert_allclose(got, want, atol=1e-9)
+
+
+def _graph_counts(skel: np.ndarray) -> tuple[int, int]:
+    """Endpoints and junction clusters of a skeleton, from 8/26-neighbour counts."""
+    conn = np.ones((3,) * skel.ndim)
+    nb = ndimage.convolve(skel.astype(int), conn.astype(int), mode="constant") - skel
+    ends = int(((nb == 1) & (skel > 0)).sum())
+    junction_clusters = ndimage.label((nb >= 3) & (skel > 0), structure=conn)[1]
+    return ends, junction_clusters
+
+
+@pytest.mark.parametrize("name", ["bar", "plus", "ring", "ladder", "blobs"])
+def test_2d_skeleton_topology_matches_skimage(tmp_path, name):
+    from skimage.morphology import skeletonize
+    h, w = 64, 80
+    yy, xx = np.mgrid[:h, :w]
+    if name == "bar":
+        m = (yy >= 28) & (yy < 33) & (xx >= 6) & (xx < 74)
+    elif name == "plus":
+        m = ((yy >= 30) & (yy < 34) & (xx >= 6) & (xx < 74)) | ((xx >= 38) & (xx < 42) & (yy >= 4) & (yy < 60))
+    elif name == "ring":
+        r = np.hypot(xx - 40, yy - 32)
+        m = (r >= 12) & (r <= 17)
+    elif name == "ladder":
+        m = (((yy >= 10) & (yy < 13)) | ((yy >= 40) & (yy < 43))) & (xx >= 5) & (xx < 75)
+        for c in (10, 30, 50, 70):
+            m |= (xx >= c) & (xx < c + 3) & (yy >= 10) & (yy < 43)
+    else:
+        g = np.random.default_rng(3)
+        m = np.zeros((h, w), bool)
+        for _ in range(12):
+            cy, cx, rr = g.uniform(6, h - 6), g.uniform(6, w - 6), g.uniform(2, 5)
+            m |= np.hypot(xx - cx, yy - cy) <= rr
+    m = m.astype(np.uint8)
+    path = tmp_path / "m.u8"
+    m.tofile(path)
+    out = json.loads(run("skeleton", str(path), str(w), str(h), "1"))
+    ref = skeletonize(m > 0)
+    # Same number of objects and the same independent loops (holes) as scikit-image's skeleton.
+    labelled, n_ref = ndimage.label(ref, structure=np.ones((3, 3)))
+    assert out["parts"] == n_ref
+    assert out["objects"] == ndimage.label(m, structure=np.ones((3, 3)))[1]
+    euler_ref = sum(1 - (ndimage.label(~(labelled == i), structure=[[0, 1, 0], [1, 1, 1], [0, 1, 0]])[1] - 1) for i in range(1, n_ref + 1))
+    assert out["parts"] - out["loops"] == euler_ref
+    # Skeleton length within 10 % of scikit-image's (plus one pixel per object: small round blobs
+    # thin to a point there and to a two-pixel stub here), and the same end count for simple shapes.
+    assert abs(out["pixels"] - int(ref.sum())) <= max(4, 0.1 * ref.sum() + out["objects"])
+    if name in ("bar", "plus", "ring", "ladder"):
+        ends_ref, _ = _graph_counts(ref.astype(np.uint8))
+        assert out["endpoints"] == ends_ref
+
+
+def test_3d_skeleton_topology_matches_skimage(tmp_path):
+    from skimage.morphology import skeletonize
+    d, h, w = 14, 48, 60
+    zz, yy, xx = np.mgrid[:d, :h, :w]
+    tube = (np.hypot(yy - 12, zz - 7) <= 2.5) & (xx >= 5) & (xx < 55)
+    ring = (np.abs(np.hypot(xx - 30, yy - 32) - 11) <= 2) & (np.abs(zz - 7) <= 2)
+    m = (tube | ring).astype(np.uint8)
+    path = tmp_path / "m.u8"
+    m.tofile(path)
+    out = json.loads(run("skeleton", str(path), str(w), str(h), str(d)))
+    ref = skeletonize(m > 0)
+    n_ref = ndimage.label(ref, structure=np.ones((3, 3, 3)))[1]
+    assert out["objects"] == 2 and out["parts"] == n_ref == 2
+    assert out["loops"] >= 1  # the ring keeps its tunnel
+    assert abs(out["pixels"] - int(ref.sum())) <= 0.25 * ref.sum()
+
+
+@pytest.mark.parametrize("seed", [1, 2, 3])
+def test_hungarian_matches_scipy(seed):
+    from scipy.optimize import linear_sum_assignment
+    cost = np.random.default_rng(seed).uniform(0, 10, size=(7, 7)).round(3)
+    out = json.loads(run("assign", json.dumps(cost.tolist())))
+    r, c = linear_sum_assignment(cost)
+    assert out["cost"] == pytest.approx(cost[r, c].sum(), abs=1e-9)
+
+
+def test_frame_interval_is_read_from_imagej_and_ome(tmp_path, rng):
+    arr = rng.integers(0, 1000, size=(4, 16, 16), dtype=np.uint16)
+    p1 = tmp_path / "ij.tif"
+    tifffile.imwrite(p1, arr, imagej=True, resolution=(10, 10), metadata={"axes": "TYX", "finterval": 2.5, "unit": "um"})
+    assert read(p1)["calibration"]["t"] == pytest.approx(2.5)
+    p2 = tmp_path / "ome.ome.tif"
+    tifffile.imwrite(p2, arr, ome=True, metadata={"axes": "TYX", "PhysicalSizeX": 0.1, "PhysicalSizeY": 0.1, "TimeIncrement": 500, "TimeIncrementUnit": "ms"})
+    assert read(p2)["calibration"]["t"] == pytest.approx(0.5)

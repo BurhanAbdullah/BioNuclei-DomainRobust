@@ -22,7 +22,17 @@ test('Node has no Worker, so tasks run inline', () => {
 });
 
 test('every task in the table is reachable through runTask', () => {
-  assert.deepEqual(Object.keys(TASKS).sort(), ['detect', 'detect3d', 'segment3d', 'segmentClassical', 'subtractBackground']);
+  assert.deepEqual(Object.keys(TASKS).sort(), ['analyzeNetwork', 'detect', 'detect3d', 'segment3d', 'segmentClassical', 'subtractBackground', 'trackParticles']);
+});
+
+test('organelle tasks give the same result through runTask as a direct call', async () => {
+  const { trackParticles } = await import('../../docs/assets/studio/track.js');
+  const { analyzeNetwork } = await import('../../docs/assets/studio/network.js');
+  const w = 40, h = 30, frames = Array.from({ length: 6 }, (_, t) => Float32Array.from({ length: w * h }, (_, i) => 100 + 400 * Math.exp(-(((i % w) - 8 - 3 * t) ** 2 + (Math.floor(i / w) - 15) ** 2) / 3)));
+  const o = { diameter: 3, maxDistance: 5, minLength: 4 };
+  assert.deepEqual(JSON.stringify((await runTask('trackParticles', [frames, w, h, o])).summary), JSON.stringify(trackParticles(frames, w, h, o).summary));
+  const n = { organelle: 'golgi' };
+  assert.deepEqual((await runTask('analyzeNetwork', [[[frames[0]]], w, h, n])).perFrame, analyzeNetwork([[frames[0]]], w, h, n).perFrame);
 });
 
 test('inline background subtraction equals the direct call, pixel for pixel', async () => {

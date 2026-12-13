@@ -2,8 +2,8 @@
 // Where workers are not available (Node tests, very old browsers) the same task
 // runs on the main thread, with the same code.
 
-import { StudioError } from './stack.js?v=8ccf33ec96';
-import { TASKS } from './tasks.js?v=02f0910f45';
+import { StudioError } from './stack.js?v=6bec6dc6d3';
+import { TASKS } from './tasks.js?v=5073617850';
 
 export class CancelledError extends Error {
   constructor() { super('Cancelled. Nothing was changed.'); this.name = 'CancelledError'; }
@@ -20,7 +20,7 @@ export async function runTask(op, args, { signal } = {}) {
     return TASKS[op](...args);
   }
   return new Promise((resolve, reject) => {
-    const worker = new Worker(new URL('./worker.js?v=54945088d0', import.meta.url), { type: 'module' });
+    const worker = new Worker(new URL('./worker.js?v=79b9bd7420', import.meta.url), { type: 'module' });
     const stop = () => { worker.terminate(); signal?.removeEventListener('abort', onAbort); };
     const onAbort = () => { stop(); reject(new CancelledError()); };
     signal?.addEventListener('abort', onAbort, { once: true });

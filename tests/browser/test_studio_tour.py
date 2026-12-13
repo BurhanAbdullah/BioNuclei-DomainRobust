@@ -32,7 +32,7 @@ def test_tour_walks_every_area_and_closes_with_escape(server, browser):
             page.wait_for_function("document.getElementById('tourTitle')?.textContent === 'Look at it'", timeout=60000)
             continue
         page.click(".st-tour >> text=Next")
-    assert seen == ["Open an image", "Look at it", "Preprocess", "Measure", "3-D", "Export"]
+    assert seen == ["Open an image", "Look at it", "Preprocess", "Measure", "Organelles", "3-D", "Export"]
     page.click(".st-tour >> text=Back")
     assert page.inner_text("#tourTitle") == "3-D"
     page.keyboard.press("Escape")
@@ -44,7 +44,7 @@ def test_tour_walks_every_area_and_closes_with_escape(server, browser):
 def test_analysis_cards_say_experimental_and_explain_what_results_mean(server, browser):
     page = browser.new_page()
     page.goto(f"{server}/bionuclei-studio.html", wait_until="networkidle")
-    for card in ("#morphCard", "#fociCard", "#chromatinCard"):
+    for card in ("#morphCard", "#fociCard", "#chromatinCard", "#organellesCard"):
         assert page.locator(f"{card} .st-exp").inner_text() == "Experimental"
         meaning = page.locator(f"{card} .st-meaning")
         assert "synthetic" in meaning.inner_text().lower() and "not for clinical use" in meaning.inner_text().lower()

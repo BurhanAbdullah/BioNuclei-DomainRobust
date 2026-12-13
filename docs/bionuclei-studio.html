@@ -38,8 +38,9 @@
       <li data-step="morph"><span>4</span><div><b>Morphology</b><small>Segment objects, measure shape</small></div></li>
       <li data-step="foci"><span>5</span><div><b>Foci</b><small>Spot detection and counts</small></div></li>
       <li data-step="chromatin"><span>6</span><div><b>Chromatin</b><small>Domains, texture, group comparison</small></div></li>
-      <li data-step="view3d"><span>7</span><div><b>3-D view</b><small>Volume, slices, animation, recording</small></div></li>
-      <li data-step="export"><span>8</span><div><b>Export</b><small>Images, tables, provenance</small></div></li>
+      <li data-step="organelles"><span>7</span><div><b>Organelles</b><small>Tracking, mitochondria, ER, Golgi, cytoskeleton</small></div></li>
+      <li data-step="view3d"><span>8</span><div><b>3-D view</b><small>Volume, slices, animation, recording</small></div></li>
+      <li data-step="export"><span>9</span><div><b>Export</b><small>Images, tables, provenance</small></div></li>
     </ol>
     <div class="ws-rail-note">
       <p class="ws-label">Private by design</p>
@@ -212,14 +213,22 @@
         <div id="chromatinMount"><p class="ws-muted">Loading the chromatin module.</p></div>
       </section>
 
+      <section class="ws-card" aria-labelledby="orgTitle" id="organellesCard">
+        <p class="ws-label">Step 7 · Organelles and dynamics</p>
+        <h2 id="orgTitle">Organelles, tracking and dynamics</h2>
+        <p class="st-status-line"><span class="ws-badge is-plane st-exp" title="Validated on synthetic data only">Experimental</span> <span class="ws-muted">Validated on synthetic data only.</span></p>
+        <details class="st-meaning"><summary>What this result does and does not mean</summary><p>Tracking, skeleton, shape and orientation measures checked on synthetic images and movies with known answers, and against SciPy and scikit-image. They have not yet been compared with manual tracking or annotation on real images. A motion class, a shape class or a fission or fusion candidate is a rule applied to pixels, not proof of a biological process. Cristae are not measured: they are below the resolution of confocal and widefield light microscopy. Not for clinical use.</p></details>
+        <div id="organellesMount"><p class="ws-muted">Loading the organelles module.</p></div>
+      </section>
+
       <section class="ws-card" aria-labelledby="v3Title" id="view3dCard">
-        <p class="ws-label">Step 7 · 3-D view</p>
+        <p class="ws-label">Step 8 · 3-D view</p>
         <h2 id="v3Title">3-D volume, animation and recording</h2>
         <div id="view3dMount"><p class="ws-muted">Loading the 3-D module.</p></div>
       </section>
 
       <section class="ws-card" aria-labelledby="expTitle" id="exportCard">
-        <p class="ws-label">Step 8 · Export</p>
+        <p class="ws-label">Step 9 · Export</p>
         <h2 id="expTitle">Export</h2>
         <p class="ws-muted">Exports are new files. The original file is never changed.</p>
         <div class="st-row">
@@ -245,6 +254,6 @@
 <script src="assets/studio/boot.js?v=f1e6a9a0a7"></script>
 <script src="assets/bionuclei-config.js"></script>
 <script src="assets/vendor/UTIF-3.1.0.js?v=e3e76115f4"></script>
-<script type="module" src="assets/studio/app.js?v=41dcee3197"></script>
+<script type="module" src="assets/studio/app.js?v=5a63b9e30b"></script>
 </body>
 </html>

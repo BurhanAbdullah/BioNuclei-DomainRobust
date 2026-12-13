@@ -3,7 +3,7 @@
 // metadata, and builds a Stack with X, Y, Z, C and T axes. Every assumption the
 // reader has to make is written to stack.notes.
 
-import { makeStack, sha256, StudioError, LIMITS, DEFAULT_COLORS } from './stack.js?v=8ccf33ec96';
+import { makeStack, sha256, StudioError, LIMITS, DEFAULT_COLORS } from './stack.js?v=6bec6dc6d3';
 
 const UNIT_ALIASES = { micron: 'µm', microns: 'µm', um: 'µm', 'µm': 'µm', 'μm': 'µm', nm: 'nm', mm: 'mm', cm: 'cm', m: 'm' };
 const TO_MICRON = { 'µm': 1, nm: 1e-3, mm: 1e3, cm: 1e4, m: 1e6 };
@@ -41,7 +41,9 @@ export function parseImageJ(desc) {
   const num = k => (out[k] != null && out[k] !== '' && Number.isFinite(+out[k]) ? +out[k] : null);
   return {
     channels: num('channels') || 1, slices: num('slices') || 1, frames: num('frames') || 1,
-    images: num('images'), unit: normUnit(out.unit), spacing: num('spacing'), raw: out,
+    images: num('images'), unit: normUnit(out.unit), spacing: num('spacing'),
+    // Seconds between time points: finterval, or 1/fps. ImageJ writes either.
+    frameInterval: num('finterval') || (num('fps') ? 1 / num('fps') : null), raw: out,
   };
 }
 
@@ -74,6 +76,8 @@ export function parseOme(desc) {
     x: phys('PhysicalSizeX'), y: phys('PhysicalSizeY'), z: phys('PhysicalSizeZ'),
     unitX: normUnit(attr(desc, 'Pixels', 'PhysicalSizeXUnit') || 'µm'),
     unitZ: normUnit(attr(desc, 'Pixels', 'PhysicalSizeZUnit') || 'µm'),
+    // Seconds between time points (OME TimeIncrement, converted from its unit).
+    timeIncrement: (() => { const v = phys('TimeIncrement'); if (v == null || !(v > 0)) return null; const u = (attr(desc, 'Pixels', 'TimeIncrementUnit') || 's').trim(); const f = { s: 1, ms: 1e-3, 'µs': 1e-6, us: 1e-6, min: 60, h: 3600 }[u]; return f ? v * f : null; })(),
     channelNames, imageCount,
     externalData: /<(?:\w+:)?UUID\b[^>]*FileName="/.test(desc),
   };
@@ -202,6 +206,7 @@ export async function readTiff(buffer, { UTIF, name = 'image.tif' } = {}) {
       const at = omeIndexer(ome.order, { C: sizeC, Z: sizeZ, T: sizeT });
       for (let i = 0; i < P; i++) { const { c, z, t } = at(i); planes[(t * sizeZ + z) * sizeC + c] = pageChannels[i][0]; }
       if (ome.x) calibration = { x: ome.x, y: ome.y || ome.x, z: ome.z, unit: ome.unitX || 'µm' };
+      if (ome.timeIncrement) calibration = { ...(calibration || { x: null, y: null, z: null, unit: null }), t: ome.timeIncrement };
       if (ome.channelNames.length === sizeC && ome.channelNames.some(Boolean)) names = ome.channelNames.map((n, i) => ({ name: n || `Channel ${i + 1}`, color: DEFAULT_COLORS[i % DEFAULT_COLORS.length] }));
     }
   } else if (ij && !(keep > 1)) {
@@ -226,7 +231,9 @@ export async function readTiff(buffer, { UTIF, name = 'image.tif' } = {}) {
     if (P > 1) notes.push('The file has no axis metadata. Pages were treated as Z planes. Use Reinterpret pages if they are channels or time points.');
   }
 
-  if (!calibration) {
+  if (!(calibration && calibration.x)) {
+    const keepT = calibration && calibration.t;
+    calibration = null;
     const xres = rational(p0, 282), yres = rational(p0, 283);
     const resUnit = first(p0, 296, 2);
     if (ij && xres) {
@@ -237,11 +244,14 @@ export async function readTiff(buffer, { UTIF, name = 'image.tif' } = {}) {
     } else if (xres && resUnit === 2 && ![72, 96, 150, 300, 600].includes(Math.round(xres))) {
       calibration = { x: 25400 / xres, y: 25400 / (yres || xres), z: null, unit: 'µm' };
     }
-    if (!calibration) notes.push('No pixel size was found in the file. Measurements are in pixels.');
+    if (calibration && keepT) calibration.t = keepT;
+    if (!calibration && keepT) calibration = { x: null, y: null, z: null, unit: null, t: keepT };
+    if (!(calibration && calibration.x)) notes.push('No pixel size was found in the file. Measurements are in pixels.');
   }
+  if (ij && ij.frameInterval > 0 && !(calibration && calibration.t)) calibration = { ...(calibration || { x: null, y: null, z: null, unit: null }), t: ij.frameInterval };
   if (calibration && calibration.unit && calibration.unit !== 'µm' && TO_MICRON[calibration.unit]) {
     const f = TO_MICRON[calibration.unit];
-    calibration = { x: calibration.x * f, y: calibration.y * f, z: calibration.z != null ? calibration.z * f : null, unit: 'µm' };
+    calibration = { ...calibration, x: calibration.x * f, y: calibration.y * f, z: calibration.z != null ? calibration.z * f : null, unit: 'µm' };
   }
 
   let dtype = fmt0.dtype;

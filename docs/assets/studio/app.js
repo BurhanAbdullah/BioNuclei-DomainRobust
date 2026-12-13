@@ -1,15 +1,15 @@
 // Image Studio page controller. Wires the interface to the tested engine
 // modules. All processing happens in this browser tab.
 
-import { readTiff } from './tiff.js?v=5875baecf9';
-import { getPlane, planeStats, describe, StudioError, typeRange, SOFTWARE } from './stack.js?v=8ccf33ec96';
-import { mountTour } from './tour.js?v=87a59a6e31';
-import { buildSession, parseSession, replaySession } from './session.js?v=89fe2c3cec';
-import { runTask } from './offload.js?v=c0f6d12c33';
-import { crop, cropZT, splitChannel, mergeChannels, reinterpretPages, project, backgroundPreview, BACKGROUND_METHODS, estimateSeconds } from './ops.js?v=5cea3f5113';
+import { readTiff } from './tiff.js?v=ac117b5aeb';
+import { getPlane, planeStats, describe, StudioError, typeRange, SOFTWARE } from './stack.js?v=6bec6dc6d3';
+import { mountTour } from './tour.js?v=2e56730fcd';
+import { buildSession, parseSession, replaySession } from './session.js?v=63b31ae50e';
+import { runTask } from './offload.js?v=6300a5de00';
+import { crop, cropZT, splitChannel, mergeChannels, reinterpretPages, project, backgroundPreview, BACKGROUND_METHODS, estimateSeconds } from './ops.js?v=3511a9de80';
 import { renderComposite, histogram, autoRange, windowFromBC, bcFromWindow } from './display.js?v=62d025bec9';
 import { renderFigure } from './figure.js?v=e120c97f7a';
-import { writeTiff, provenanceJson } from './export.js?v=6f4770cdca';
+import { writeTiff, provenanceJson } from './export.js?v=94da9264b0';
 
 const $ = id => document.getElementById(id);
 const state = { original: null, current: null, versions: [], redo: [], compare: false, compareDisplay: null, display: [], z: 0, t: 0, zoom: null, cropping: false, sel: null, bgPreview: false, previewCache: null, listeners: [] };
@@ -75,7 +75,7 @@ async function busy(label, work, { cancellable = false } = {}) {
 
 function setStep(step) {
   document.querySelectorAll('#studioSteps li').forEach(li => {
-    const order = ['open', 'inspect', 'process', 'morph', 'foci', 'chromatin', 'view3d', 'export'];
+    const order = ['open', 'inspect', 'process', 'morph', 'foci', 'chromatin', 'organelles', 'view3d', 'export'];
     li.classList.toggle('is-active', li.dataset.step === step);
     li.classList.toggle('is-done', order.indexOf(li.dataset.step) < order.indexOf(step));
   });
@@ -586,18 +586,22 @@ wire();
 setStep('open');
 document.documentElement.dataset.studio = SOFTWARE;
 // Morphology mounts first so that its objects can feed the foci panel.
-import('./morph-ui.js?v=1ad5ac9264').then(m => m.mount(studio, $('morphMount'))).catch(e => {
+import('./morph-ui.js?v=97bdb1b527').then(m => m.mount(studio, $('morphMount'))).catch(e => {
   $('morphMount').innerHTML = '<p class="st-note">The morphology module could not be loaded. Reload the page to try again.</p>';
   console.error(e);
-}).finally(() => import('./foci-ui.js?v=59294f2c0f').then(m => m.mount(studio, $('fociMount'))).catch(e => {
+}).finally(() => import('./foci-ui.js?v=fad118e585').then(m => m.mount(studio, $('fociMount'))).catch(e => {
   $('fociMount').innerHTML = '<p class="st-note">The foci module could not be loaded. Reload the page to try again.</p>';
   console.error(e);
 }));
-import('./chromatin-ui.js?v=eb98703fab').then(m => m.mount(studio, $('chromatinMount'))).catch(e => {
+import('./chromatin-ui.js?v=702fc74032').then(m => m.mount(studio, $('chromatinMount'))).catch(e => {
   $('chromatinMount').innerHTML = '<p class="st-note">The chromatin module could not be loaded. Reload the page to try again.</p>';
   console.error(e);
 });
-import('./view3d-ui.js?v=15f76bb759').then(m => m.mount(studio, $('view3dMount'))).catch(e => {
+import('./organelles-ui.js?v=27bfe563f0').then(m => m.mount(studio, $('organellesMount'))).catch(e => {
+  $('organellesMount').innerHTML = '<p class="st-note">The organelles module could not be loaded. Reload the page to try again.</p>';
+  console.error(e);
+});
+import('./view3d-ui.js?v=a3c1412dd4').then(m => m.mount(studio, $('view3dMount'))).catch(e => {
   $('view3dMount').innerHTML = '<p class="st-note">The 3-D module could not be loaded. Reload the page to try again.</p>';
   console.error(e);
 });
