@@ -1,0 +1,44 @@
+"""Every content page carries the same navigation and footer, written by scripts/site_chrome.py."""
+from __future__ import annotations
+
+import re
+import subprocess
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+DOCS = ROOT / "docs"
+
+
+def test_pages_match_the_shared_navigation_and_footer() -> None:
+    done = subprocess.run([sys.executable, str(ROOT / "scripts" / "site_chrome.py"), "--check"], capture_output=True, text=True)
+    assert done.returncode == 0, done.stdout + done.stderr
+
+
+def test_every_content_page_marks_itself_once_and_links_resolve() -> None:
+    pages = [p for p in DOCS.glob("*.html") if 'class="site-nav"' in p.read_text(encoding="utf-8")]
+    assert len(pages) >= 25
+    names = {p.name for p in DOCS.glob("*.html")}
+    for page in pages:
+        html = page.read_text(encoding="utf-8")
+        nav = re.search(r'<nav class="site-nav".*?</nav>', html, re.S).group(0)
+        assert nav.count('aria-current="page"') <= 1, page.name
+        assert 'href="#main"' in html and 'id="main"' in html, f"{page.name} needs a skip link and a main landmark"
+        for href in re.findall(r'href="([^"#:]+\.html)"', nav + re.search(r'<footer class="site-footer".*?</footer>', html, re.S).group(0)):
+            assert href in names, f"{page.name} links to missing {href}"
+
+
+def test_the_site_script_no_longer_rewrites_pages() -> None:
+    js = (DOCS / "assets" / "site.js").read_text(encoding="utf-8")
+    for removed in ("innerHTML", "head>style", "eyepiece", "addSection"):
+        assert removed not in js, f"site.js must not {removed}: page content belongs in the HTML"
+
+
+def test_homepage_shows_real_benchmark_output_with_its_source() -> None:
+    html = (DOCS / "index.html").read_text(encoding="utf-8")
+    for src in ("showcase_truth.webp", "showcase_prediction.webp", "showcase_raw.webp"):
+        assert f"assets/showcase/{src}" in html
+    assert "public domain (CC0)" in html and "not because it is the best" in html
+    # Both benchmarks, including the weaker independent one.
+    for number in ("0.970", "0.873", "0.753", "0.550"):
+        assert number in html
