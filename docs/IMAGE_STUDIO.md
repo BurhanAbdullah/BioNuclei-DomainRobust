@@ -2,6 +2,10 @@
 
 Image Studio is the browser workspace at `bionuclei-studio.html`. It opens microscopy TIFF files, prepares them for analysis and counts foci and puncta. All processing runs in the browser tab. Images are not uploaded to any server, and the page makes no network requests with image data. The end-to-end browser test checks this on every run.
 
+
+## Layout
+
+On screens 1200 pixels wide or more the Studio works like a desktop application. The image stays in view in the centre while the tools scroll in a column beside it. The rail on the left lists the nine steps, jumps to a step when clicked and highlights the step in view. The top bar shows the open image with its size, channels, Z planes, time points and pixel type, plus Undo, Redo and Export. The status bar at the bottom shows progress and messages, the Cancel button for long tasks and the number of operations in the history. Ctrl+Z (Cmd+Z) undoes and Ctrl+Shift+Z redoes, except while typing in a field. On narrower screens the page is one column, as before.
 ## What it reads
 
 TIFF, multipage TIFF, ImageJ hyperstacks and OME-TIFF. Pixel types are 8 and 16-bit unsigned integers and 32-bit float. Uncompressed, LZW, Deflate and PackBits files are supported. Files up to 200 MiB and planes up to 50 million pixels are accepted.

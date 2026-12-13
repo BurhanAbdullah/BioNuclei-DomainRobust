@@ -10,9 +10,9 @@
 <link rel="preload" href="assets/fonts/inter-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="assets/site.css?v=e0c4e69e35">
 <link rel="stylesheet" href="assets/workstation.css?v=a9b9efa535">
-<link rel="stylesheet" href="assets/theme.css?v=3636d31a9d">
+<link rel="stylesheet" href="assets/theme.css?v=cc4579ecf3">
 <script src="assets/theme.js?v=6fa4932db6"></script>
-<link rel="stylesheet" href="assets/studio.css?v=ace1e7632e">
+<link rel="stylesheet" href="assets/studio.css?v=99bfdcf071">
 </head>
 <body class="ws studio">
 <a class="ws-skip" href="#studioMain">Skip to workspace</a>
@@ -25,6 +25,12 @@
     <a href="research.html">Research</a>
     <a href="https://github.com/BurhanAbdullah/BioNuclei-DomainRobust/blob/main/docs/IMAGE_STUDIO.md">Docs</a>
   </nav>
+  <div class="st-bar-doc" aria-live="off"><span class="st-bar-name" id="barImage">No image open</span></div>
+  <div class="st-bar-actions" role="group" aria-label="Image actions">
+    <button class="ws-btn ghost small" type="button" id="barUndo" disabled title="Undo the last operation (Ctrl+Z)">Undo</button>
+    <button class="ws-btn ghost small" type="button" id="barRedo" disabled title="Redo (Ctrl+Shift+Z)">Redo</button>
+    <a class="ws-btn ghost small" href="#exportCard" id="barExport">Export</a>
+  </div>
   <div class="ws-bar-end"><span class="st-local" title="Image Studio runs in this browser tab. Images are not uploaded."><i aria-hidden="true"></i>Runs on your device</span></div>
 </header>
 
@@ -32,15 +38,15 @@
   <aside class="ws-rail" aria-label="Studio steps">
     <p class="ws-label">Workflow</p>
     <ol class="ws-steps" id="studioSteps">
-      <li data-step="open"><span>1</span><div><b>Open</b><small>TIFF or OME-TIFF</small></div></li>
-      <li data-step="inspect"><span>2</span><div><b>Inspect</b><small>Axes, channels, calibration</small></div></li>
-      <li data-step="process"><span>3</span><div><b>Preprocess</b><small>Channels, crop, background, projection</small></div></li>
-      <li data-step="morph"><span>4</span><div><b>Morphology</b><small>Segment objects, measure shape</small></div></li>
-      <li data-step="foci"><span>5</span><div><b>Foci</b><small>Spot detection and counts</small></div></li>
-      <li data-step="chromatin"><span>6</span><div><b>Chromatin</b><small>Domains, texture, group comparison</small></div></li>
-      <li data-step="organelles"><span>7</span><div><b>Organelles</b><small>Lysosomes, mitochondria, ER, Golgi, cytoskeleton</small></div></li>
-      <li data-step="view3d"><span>8</span><div><b>3-D view</b><small>Volume, slices, animation, recording</small></div></li>
-      <li data-step="export"><span>9</span><div><b>Export</b><small>Images, tables, provenance</small></div></li>
+      <li data-step="open"><a href="#openCard"><span>1</span><div><b>Open</b><small>TIFF or OME-TIFF</small></div></a></li>
+      <li data-step="inspect"><a href="#inspCard"><span>2</span><div><b>Inspect</b><small>Axes, channels, calibration</small></div></a></li>
+      <li data-step="process"><a href="#procCard"><span>3</span><div><b>Preprocess</b><small>Channels, crop, background, projection</small></div></a></li>
+      <li data-step="morph"><a href="#morphCard"><span>4</span><div><b>Morphology</b><small>Segment objects, measure shape</small></div></a></li>
+      <li data-step="foci"><a href="#fociCard"><span>5</span><div><b>Foci</b><small>Spot detection and counts</small></div></a></li>
+      <li data-step="chromatin"><a href="#chromatinCard"><span>6</span><div><b>Chromatin</b><small>Domains, texture, group comparison</small></div></a></li>
+      <li data-step="organelles"><a href="#organelleCard"><span>7</span><div><b>Organelles</b><small>Lysosomes, mitochondria, ER, Golgi, cytoskeleton</small></div></a></li>
+      <li data-step="view3d"><a href="#view3dCard"><span>8</span><div><b>3-D view</b><small>Volume, slices, animation, recording</small></div></a></li>
+      <li data-step="export"><a href="#exportCard"><span>9</span><div><b>Export</b><small>Images, tables, provenance</small></div></a></li>
     </ol>
     <div class="ws-rail-note">
       <p class="ws-label">Private by design</p>
@@ -60,8 +66,6 @@
       </label>
       <p class="ws-sample"><span>No image at hand?</span> <button id="studioSample" class="ws-btn ghost small" type="button">Use a sample image</button> <span class="ws-muted">BBBC039 U2OS nuclei, public domain (CC0), 16-bit.</span></p>
         <p class="ws-sample"><span>New here?</span> <button id="tourStart" class="ws-btn ghost small" type="button">Take the one-minute tour</button></p>
-      <div id="studioMsg" class="st-msg" role="status" aria-live="polite" hidden></div>
-      <button id="studioCancel" class="ws-btn ghost small" type="button" hidden>Cancel</button>
     </section>
 
     <div id="studioWork" hidden>
@@ -89,12 +93,12 @@
       </section>
 
       <div class="st-grid">
-        <section class="ws-card" aria-labelledby="chTitle">
+        <section class="ws-card" aria-labelledby="chTitle" id="channelsCard">
           <h2 id="chTitle">Channels and display</h2>
           <div id="channelList" class="st-channels"></div>
         </section>
 
-        <section class="ws-card" aria-labelledby="inspTitle">
+        <section class="ws-card" aria-labelledby="inspTitle" id="inspCard">
           <p class="ws-label">Step 2 · Inspect</p>
           <h2 id="inspTitle">Image details</h2>
           <dl id="metaList" class="st-meta"></dl>
@@ -247,11 +251,17 @@
     </div>
   </main>
 </div>
+<div class="st-statusbar" role="region" aria-label="Status">
+  <span class="st-status-idle" id="statusIdle">Ready</span>
+  <div id="studioMsg" class="st-msg" role="status" aria-live="polite" hidden></div>
+  <button id="studioCancel" class="ws-btn ghost small" type="button" hidden>Cancel</button>
+  <a class="st-status-link" href="#procCard" id="barHistory">History: original image</a>
+</div>
 
 <script src="assets/vendor/pako_inflate-1.0.11.min.js?v=2ca27e9a8d"></script>
 <script src="assets/studio/boot.js?v=f1e6a9a0a7"></script>
 <script src="assets/bionuclei-config.js"></script>
 <script src="assets/vendor/UTIF-3.1.0.js?v=e3e76115f4"></script>
-<script type="module" src="assets/studio/app.js?v=ed118e54f0"></script>
+<script type="module" src="assets/studio/app.js?v=4af8fed774"></script>
 </body>
 </html>
