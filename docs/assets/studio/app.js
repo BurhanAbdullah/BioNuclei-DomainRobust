@@ -4,6 +4,7 @@
 import { readTiff } from './tiff.js?v=ac117b5aeb';
 import { getPlane, planeStats, describe, StudioError, typeRange, SOFTWARE } from './stack.js?v=6bec6dc6d3';
 import { mountTour } from './tour.js?v=87a59a6e31';
+import { mountWorkstation } from './workstation.js?v=ade5262f57';
 import { buildSession, parseSession, replaySession } from './session.js?v=aa62b36daf';
 import { runTask } from './offload.js?v=d4ccd32c14';
 import { crop, cropZT, splitChannel, mergeChannels, reinterpretPages, project, backgroundPreview, BACKGROUND_METHODS, estimateSeconds } from './ops.js?v=3511a9de80';
@@ -439,6 +440,7 @@ function wire() {
   ['dragleave', 'drop'].forEach(t => drop.addEventListener(t, () => drop.classList.remove('is-over')));
   drop.addEventListener('drop', e => { e.preventDefault(); const f = e.dataTransfer.files[0]; if (f) openFile(f); });
   $('studioSample').addEventListener('click', openSample);
+  mountWorkstation(studio);
   if ($('tourStart')) mountTour($('tourStart'), { openSample: async () => { if (!state.current) await openSample(); } });
   $('studioCancel')?.addEventListener('click', () => activeCancel?.abort());
 
