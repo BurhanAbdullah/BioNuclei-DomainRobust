@@ -55,3 +55,20 @@ def test_homepage_passes_the_deploy_time_website_check() -> None:
     assert re.search(r"<title[^>]*>[^<]*BioNuclei", html)
     missing = [item for item in module.REQUIRED_HOMEPAGE_CONTENT if item not in html]
     assert not missing, missing
+
+
+def test_how_it_works_recordings_are_real_files_with_posters_and_captions() -> None:
+    """Recordings exist, stay small, never autoplay, and each has a poster and a caption."""
+    pages = {"index.html": 2, "bionuclei.html": 2, "bionuclei-lab.html": 1}
+    for page, expected in pages.items():
+        html = (DOCS / page).read_text(encoding="utf-8")
+        videos = re.findall(r"<video[^>]*>.*?</video>", html, re.S)
+        assert len(videos) == expected, page
+        for tag in videos:
+            assert "autoplay" not in tag and "controls" in tag and "muted" in tag, page
+            poster = re.search(r'poster="([^"]+)"', tag).group(1)
+            source = re.search(r'<source src="([^"]+)" type="video/mp4"', tag).group(1)
+            described = re.search(r'aria-describedby="([^"]+)"', tag).group(1)
+            assert (DOCS / poster).stat().st_size < 300_000, poster
+            assert (DOCS / source).stat().st_size < 2_000_000, source
+            assert f'id="{described}"' in html, f"{page}: caption {described} missing"
