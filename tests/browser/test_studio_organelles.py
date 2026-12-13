@@ -373,3 +373,21 @@ def test_cristae_changes_over_time_2d(server, browser, tmp_path):
     assert not errors, errors
     assert not external, external
     page.close()
+
+
+def test_frame_interval_from_the_file_fills_the_form(server, browser, tmp_path):
+    rng = np.random.default_rng(4)
+    arr = (100 + rng.normal(0, 3, (5, 32, 32))).astype(np.uint16)
+    with_dt = tmp_path / "with_interval.tif"
+    tifffile.imwrite(with_dt, arr, imagej=True, resolution=(10, 10), metadata={"axes": "TYX", "finterval": 2.5, "unit": "um"})
+    page, errors, external = open_page(server, browser, with_dt)
+    assert page.input_value("#orgDt") == "2.5"
+    assert "2.5 s" in page.inner_text("#metaList")
+    page.close()
+    without = tmp_path / "no_interval.tif"
+    tifffile.imwrite(without, arr, photometric="minisblack")
+    page, errors2, _ = open_page(server, browser, without)
+    assert page.input_value("#orgDt") == "", "no interval is invented when the file has none"
+    assert not errors and not errors2, errors + errors2
+    assert not external, external
+    page.close()
