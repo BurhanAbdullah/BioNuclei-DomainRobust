@@ -6,13 +6,13 @@
 .home-hero-line{color:#f0b8ca;font-size:var(--fs-sm);font-weight:600;margin:0 0 var(--space-4)}
 .home-hero h1{color:#fff;font-size:clamp(2.15rem,3.9vw,3.5rem);line-height:1.04;letter-spacing:-.02em;max-width:none;margin-bottom:var(--space-5)}
 .home-hero h1 span{display:block}
-.home-hero-lead{color:#c7cfdc;font-size:clamp(1.0625rem,1.4vw,1.1875rem);line-height:1.6;max-width:46ch;margin:0}
+.home-hero-lead{color:#c7cfdc;font-size:clamp(1.0625rem,1.4vw,1.1875rem);line-height:1.6;max-width:none;margin:0}
 .home-hero .actions{margin-top:var(--space-6)}
 .home-btn-light{background:transparent;color:#fff;border-color:#3a4a68}
 .home-btn-light:hover,.home-btn-light:focus-visible{border-color:#fff;color:#fff;background:rgba(255,255,255,.06)}
 .home-hero-link{color:#fff;font-weight:600;font-size:var(--fs-sm);text-underline-offset:4px;margin-left:var(--space-2)}
 .home-hero-link:hover,.home-hero-link:focus-visible{color:#f0b8ca}
-.home-hero-note{color:#93a0b6;font-size:var(--fs-xs);line-height:1.55;max-width:46ch;margin:var(--space-5) 0 0;padding-top:var(--space-4);border-top:1px solid #1f2d47}
+.home-hero-note{color:#93a0b6;font-size:var(--fs-xs);line-height:1.55;max-width:none;margin:var(--space-5) 0 0;padding-top:var(--space-4);border-top:1px solid #1f2d47}
 
 /* The specimen viewer */
 .specimen{margin:0;color:#c7cfdc}
@@ -42,24 +42,32 @@
 .specimen figcaption a{color:#fff}
 
 /* Record sections */
-.home-section{padding:clamp(64px,9vw,112px) 0}
+.home-section{padding:clamp(48px,6vw,96px) 0}
 .home-alt{background:var(--lab);border-top:1px solid var(--rule);border-bottom:1px solid var(--rule)}
-.home-head{max-width:720px;margin-bottom:var(--space-6)}
+.home-head{margin-bottom:var(--space-6)}
+@media(min-width:1081px){
+  .home-head:not(.home-head-stack){display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);column-gap:clamp(40px,6vw,96px);align-items:end}
+  .home-head:not(.home-head-stack)>h2{grid-column:1;margin:0}
+  .home-head:not(.home-head-stack)>:not(h2){grid-column:2;margin:0;justify-self:end;text-align:right}
+  .home-head:not(.home-head-stack)>.intro{max-width:none}
+}
 .home-head .intro{margin:0}
 .home-more{display:flex;flex-wrap:wrap;gap:var(--space-3) var(--space-6);margin:var(--space-6) 0 0;max-width:none}
 
-/* Benchmarks: the numbers are the point, so they are large. */
-.home-bench{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0;border-top:2px solid var(--ink)}
-.bench{padding:var(--space-6) var(--space-6) var(--space-5) 0}
-.bench+.bench{padding-left:var(--space-6);border-left:1px solid var(--rule)}
-.bench h3{font-size:var(--fs-md);margin-bottom:4px}
-.bench-scope{color:var(--graphite);font-size:var(--fs-sm);margin:0}
-.bench-figures{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:var(--space-4);margin:var(--space-5) 0}
-.bench-figures dt{font-size:var(--fs-xs);color:var(--graphite);font-weight:600}
-.bench-figures dd{margin:2px 0 0;font-family:var(--serif);font-size:clamp(2rem,3.6vw,3rem);font-weight:600;line-height:1;color:var(--ink);font-variant-numeric:tabular-nums;letter-spacing:-.01em}
-.bench-figures dd small{display:block;font-family:var(--sans);font-size:var(--fs-xs);font-weight:500;color:var(--graphite);letter-spacing:0;margin-top:6px}
+/* Benchmarks: two equal panels, the numbers are the point. */
+.home-title{margin:0 0 var(--space-6);max-width:none}
+.bench-panels{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--space-5)}
+.bench{display:flex;flex-direction:column;padding:var(--space-6);border:1px solid var(--rule);border-top:3px solid var(--ink);border-radius:var(--radius-sm);background:#fff}
+.bench-hard{border-top-color:var(--wine)}
+.bench header{display:flex;align-items:baseline;justify-content:space-between;gap:var(--space-4);flex-wrap:wrap}
+.bench h3{font-family:var(--serif);font-size:var(--fs-xl);font-weight:600;margin:0}
+.bench header p{margin:0;color:var(--graphite);font-size:var(--fs-sm)}
+.bench-figures{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:var(--space-5);margin:var(--space-6) 0 var(--space-5)}
+.bench-figures dt{font-size:var(--fs-sm);color:var(--graphite);font-weight:600}
+.bench-figures dd{margin:4px 0 0;font-family:var(--serif);font-size:clamp(2.25rem,4vw,3.6rem);font-weight:600;line-height:1;color:var(--ink);font-variant-numeric:tabular-nums;letter-spacing:-.015em}
+.bench-figures dd small{display:block;font-family:var(--sans);font-size:var(--fs-xs);font-weight:500;color:var(--graphite);letter-spacing:0;margin-top:8px}
 .bench-hard .bench-figures dd{color:var(--wine)}
-.bench-note{font-size:var(--fs-sm);color:var(--graphite);margin:0}
+.bench-note{margin:auto 0 0;padding-top:var(--space-4);border-top:1px solid var(--rule);font-size:var(--fs-sm);color:var(--ink);max-width:none}
 
 /* Capabilities: a list, because the rows are compared with each other. */
 .home-head .ev{margin:0 2px}
@@ -102,10 +110,12 @@
   .cap-where{grid-column:2;grid-row:1}
   .cap-status{grid-column:2}
 }
+@media(max-width:900px){
+  .bench-panels{grid-template-columns:1fr}
+}
 @media(max-width:720px){
-  .home-bench{grid-template-columns:1fr}
-  .bench{padding-right:0}
-  .bench+.bench{padding-left:0;border-left:0;border-top:1px solid var(--rule)}
+  .bench{padding:var(--space-5)}
+  .bench-figures{gap:var(--space-3)}
   .capabilities li{grid-template-columns:1fr;gap:var(--space-2)}
   .cap-where,.cap-status{grid-column:auto;grid-row:auto}
   .cap-status{flex-direction:row;align-items:center;gap:8px}
@@ -113,3 +123,13 @@
   .home-compare th[scope="row"]{white-space:normal}
 }
 @media(prefers-reduced-motion:reduce){.specimen-view{animation:none}}
+
+/* Evidence key, compact */
+.ev-key{display:flex;flex-wrap:wrap;gap:var(--space-2) var(--space-5);margin:0}
+.ev-key div{display:flex;align-items:center;gap:8px}
+.ev-key dt,.ev-key dd{margin:0}
+.ev-key dd{font-size:var(--fs-sm);color:var(--graphite)}
+.bench-figures{margin-bottom:var(--space-3)}
+.capabilities li{padding:var(--space-4) 0}
+@media(min-width:1081px){.capabilities li{grid-template-columns:minmax(0,1fr) 220px 150px}}
+.pipeline-steps li{padding-bottom:var(--space-5)}
