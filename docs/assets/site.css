@@ -259,6 +259,15 @@ tbody tr:hover td{background:#fafbfc}
 .rm-filter button.selected{background:var(--wine)!important;border-color:var(--wine)!important;color:#fff!important}
 .rm-card:after{color:var(--wine);opacity:.85!important;font-weight:600}
 
+/* real image panels from the image library */
+.domain-strip{margin:var(--space-5) 0}
+.domain-grid{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:var(--space-2)}
+.domain-grid figure{margin:0}
+.domain-grid img{display:block;width:100%;height:auto;aspect-ratio:1;object-fit:cover;border-radius:var(--radius-sm);background:var(--midnight)}
+.domain-grid figcaption{font-size:var(--fs-xs);color:var(--graphite);margin-top:6px;line-height:1.35}
+.domain-strip>.caption{max-width:var(--measure)}
+@media(max-width:860px){.domain-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
+
 /* how-it-works recordings */
 .howto{margin-bottom:clamp(48px,7vw,88px)}
 .howto-head{max-width:720px;margin-bottom:var(--space-5)}
