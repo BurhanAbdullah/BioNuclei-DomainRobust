@@ -6,13 +6,13 @@
 .home-hero-line{color:#f0b8ca;font-size:var(--fs-sm);font-weight:600;margin:0 0 var(--space-4)}
 .home-hero h1{color:#fff;font-size:clamp(2.15rem,3.9vw,3.5rem);line-height:1.04;letter-spacing:-.02em;max-width:none;margin-bottom:var(--space-5)}
 .home-hero h1 span{display:block}
-.home-hero-lead{color:#c7cfdc;font-size:clamp(1.0625rem,1.4vw,1.1875rem);line-height:1.6;max-width:46ch;margin:0}
+.home-hero-lead{color:#c7cfdc;font-size:clamp(1.0625rem,1.4vw,1.1875rem);line-height:1.6;max-width:none;margin:0}
 .home-hero .actions{margin-top:var(--space-6)}
 .home-btn-light{background:transparent;color:#fff;border-color:#3a4a68}
 .home-btn-light:hover,.home-btn-light:focus-visible{border-color:#fff;color:#fff;background:rgba(255,255,255,.06)}
 .home-hero-link{color:#fff;font-weight:600;font-size:var(--fs-sm);text-underline-offset:4px;margin-left:var(--space-2)}
 .home-hero-link:hover,.home-hero-link:focus-visible{color:#f0b8ca}
-.home-hero-note{color:#93a0b6;font-size:var(--fs-xs);line-height:1.55;max-width:46ch;margin:var(--space-5) 0 0;padding-top:var(--space-4);border-top:1px solid #1f2d47}
+.home-hero-note{color:#93a0b6;font-size:var(--fs-xs);line-height:1.55;max-width:none;margin:var(--space-5) 0 0;padding-top:var(--space-4);border-top:1px solid #1f2d47}
 
 /* The specimen viewer */
 .specimen{margin:0;color:#c7cfdc}
@@ -49,7 +49,7 @@
   .home-head:not(.home-head-stack){display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);column-gap:clamp(40px,6vw,96px);align-items:end}
   .home-head:not(.home-head-stack)>h2{grid-column:1;margin:0}
   .home-head:not(.home-head-stack)>:not(h2){grid-column:2;margin:0;justify-self:end;text-align:right}
-  .home-head:not(.home-head-stack)>.intro{max-width:44ch}
+  .home-head:not(.home-head-stack)>.intro{max-width:none}
 }
 .home-head .intro{margin:0}
 .home-more{display:flex;flex-wrap:wrap;gap:var(--space-3) var(--space-6);margin:var(--space-6) 0 0;max-width:none}
@@ -130,5 +130,6 @@
 .ev-key dt,.ev-key dd{margin:0}
 .ev-key dd{font-size:var(--fs-sm);color:var(--graphite)}
 .bench-figures{margin-bottom:var(--space-3)}
-.capabilities li{grid-template-columns:minmax(0,1fr) 220px 150px;padding:var(--space-4) 0}
+.capabilities li{padding:var(--space-4) 0}
+@media(min-width:1081px){.capabilities li{grid-template-columns:minmax(0,1fr) 220px 150px}}
 .pipeline-steps li{padding-bottom:var(--space-5)}

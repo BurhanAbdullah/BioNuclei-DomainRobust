@@ -43,7 +43,7 @@ MENUS = [
         ("bioskills.html", "BioSkills", "Packaged analysis skills"),
     ]),
 ]
-LINKS = [("bionuclei-roadmap.html", "Roadmap"), ("vision.html", "Vision"), ("team.html", "People")]
+LINKS = [("vision.html", "Vision"), ("team.html", "People")]
 # Pages that belong to a menu without being listed in it.
 EXTRA = {"dataset-bbbc038.html": "Evidence", "dataset-bbbc039.html": "Evidence", "dataset-s-biad634.html": "Evidence",
          "dataset-s-bsst265.html": "Evidence", "e5-status.html": "Evidence", "products.html": "Platform",
@@ -86,7 +86,7 @@ FOOTER = (
     '<a href="bionuclei-analysis.html">Analyses</a><a href="bionuclei-formats.html">Formats</a><a href="bionuclei-use.html">How to use</a></div>'
     '<div><h3>Evidence</h3><a href="research.html">Research record</a><a href="results.html">Results</a>'
     '<a href="datasets.html">Datasets</a><a href="bionuclei-science.html">Model and data</a><a href="architecture.html">Architecture</a></div>'
-    '<div><h3>Project</h3><a href="bionuclei-roadmap.html">Roadmap</a><a href="vision.html">Vision</a><a href="team.html">People</a>'
+    '<div><h3>Project</h3><a href="vision.html">Vision</a><a href="team.html">People</a>'
     '<a href="community.html">Community</a><a href="biomcp.html">Ecosystem</a></div>'
     f'<div><h3>Code</h3><a href="{REPO}">GitHub repository</a><a href="{REPO}/blob/main/docs/LIMITATIONS.md">Limitations</a>'
     f'<a href="{REPO}/blob/main/SECURITY.md">Security</a><a href="{REPO}/blob/main/docs/LICENSES_AND_THIRD_PARTY.md">Licences</a></div>'
