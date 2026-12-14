@@ -21,3 +21,10 @@ Draft. Trademark registration has not been done and is a maintainer decision (D7
 ## Claims in our own text
 
 No "best", "state of the art" or "world-class" unless a retained benchmark supports the exact claim. No clinical claims. Experimental features are labelled Experimental.
+
+## Logo, colours and type (December 2026)
+
+- Mark: two touching nuclei, each with its own outline, meeting at one cut line. It shows the task BioNuclei exists for: separating touching nuclei. Files: `docs/assets/logo-mark.svg`, `logo-lockup.svg` (dark text), `logo-lockup-light.svg` (white text), `favicon.ico`, `favicon-32.png`, `apple-touch-icon.png`, `icon-192.png`, `icon-512.png`. The wordmark in the lockups is outlined Red Hat Display 600.
+- Colours: midnight `#0a1424` (bars, image bands), nucleus blue `#4a8bff`, outline pink `#ff5c93` (accents on dark), wine `#7b1638` (primary buttons and focus on light), white page.
+- Type: Red Hat Display for headings, Red Hat Text for body text. Both SIL OFL 1.1, self-hosted.
+- Keep clear space of half the mark's width around it. Do not recolour the nuclei or add effects.

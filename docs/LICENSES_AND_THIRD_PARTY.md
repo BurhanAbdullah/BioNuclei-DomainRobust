@@ -9,8 +9,10 @@ BioNuclei's own code is MIT (`LICENSE`). This file lists what BioNuclei ships or
 | UTIF.js (Photopea) | 3.1.0 | MIT | `docs/assets/vendor/UTIF-3.1.0.js`, licence `UTIF-LICENSE.txt` | Image Studio, Lab previews |
 | pako (inflate) | 1.0.11 | MIT | `docs/assets/vendor/pako_inflate-1.0.11.min.js`, licence `pako-LICENSE.txt` | Compressed TIFF decoding |
 | supabase-js | 2.120.0 | MIT | `docs/assets/vendor/supabase-js-2.120.0.js`, licence `supabase-js-LICENSE.txt`. Taken from the npm package, whose SHA-512 matched the registry | Account sign-in on the analysis page |
-| Inter | variable, latin | SIL Open Font License 1.1 | `docs/assets/fonts/LICENSE-inter.txt` | Site text |
-| Source Serif 4 | variable, latin | SIL Open Font License 1.1 | `docs/assets/fonts/LICENSE-source-serif-4.txt` | Headings |
+| Red Hat Text | variable, latin, from @fontsource-variable/red-hat-text 5.3.1 | SIL Open Font License 1.1 | `docs/assets/fonts/LICENSE-red-hat-text.txt` | Site text |
+| Inter | variable, latin | SIL Open Font License 1.1 | `docs/assets/fonts/LICENSE-inter.txt` | Fallback text face |
+| Red Hat Display | variable, latin, from @fontsource-variable/red-hat-display 5.3.1 | SIL Open Font License 1.1 | `docs/assets/fonts/LICENSE-red-hat-display.txt` | Headings |
+| Source Serif 4 | variable, latin | SIL Open Font License 1.1 | `docs/assets/fonts/LICENSE-source-serif-4.txt` | No longer used for headings; files kept for pages that may reference it |
 | JetBrains Mono | variable, latin | SIL Open Font License 1.1 | `docs/assets/fonts/LICENSE-jetbrains-mono.txt` | Code |
 
 The site loads no script, font or style from another domain. The People page shows GitHub avatars from github.com.

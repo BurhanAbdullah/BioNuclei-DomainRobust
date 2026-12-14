@@ -17,6 +17,14 @@ Every microscopy image on the site is listed here with its source, licence and a
 - Display changes: a square centre crop resized to 480 px. Greyscale fluorescence images also get a percentile contrast stretch (0.5 to 99.8) so dim images are visible. The originals are unchanged in the dataset. Each source file's SHA-256 is in `library.json`.
 - Descriptions say only what is visible. BBBC038 records stains per project group, not per image, so no stain is named for any single image.
 
+## Banners and product tiles (`../banners/`)
+
+- `hero-fluorescence.webp`: the BBBC039 test image (`showcase_raw.webp`) and BBBC038 `0a849e0eb1` and `550450e4bf`, side by side. `strip.webp`: BBBC039 plus all six BBBC038 images in one row.
+- Display changes: fluorescence images get the same percentile stretch, then a blue pseudo-colour look-up table (a standard microscopy display; pixel values are not changed in any dataset). The two stained tissue images keep their original colour. Images are resized to a common height.
+- `tile-analyses.webp`: BBBC038 `0a849e0eb1`, same processing, 4:3 crop. `tile-results.webp`: `showcase_prediction.webp`, 4:3 crop.
+- `tile-studio.webp` and `tile-lab.webp`: crops of the how-it-works recording posters, which are screenshots of real BioNuclei sessions on the BBBC039 sample image.
+- Licence: CC0 1.0, as for the source images. Recording posters are BioNuclei's own screenshots.
+
 ## Checked and not used
 
 - BBBC021 (MCF7, DAPI, actin, tubulin): the page states the images are copyright AstraZeneca and names no open licence. Not used.
