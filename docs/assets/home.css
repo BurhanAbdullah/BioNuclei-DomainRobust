@@ -135,7 +135,7 @@
 .pipeline-steps li{padding-bottom:var(--space-5)}
 
 /* ---------- imaging-software look (2026-12) ---------- */
-.home-hero{background:linear-gradient(90deg,rgba(10,20,36,.96) 0%,rgba(10,20,36,.88) 45%,rgba(10,20,36,.93) 100%),url("banners/hero-fluorescence.webp") center/cover no-repeat,var(--midnight)}
+.home-hero{background:linear-gradient(90deg,rgba(10,20,36,.94) 0%,rgba(10,20,36,.78) 45%,rgba(10,20,36,.9) 100%),url("banners/hero-tissue.webp") center/cover no-repeat,var(--midnight)}
 .home-hero h1{font-weight:400;font-size:clamp(2.4rem,4.6vw,4.25rem);letter-spacing:-.03em}
 .home-hero a:not(.btn):hover,.home-hero a:not(.btn):focus-visible{color:#f0b8ca}
 .specimen-data dd{font-family:var(--display);font-weight:500}

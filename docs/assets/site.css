@@ -377,7 +377,7 @@ h3,h4{font-weight:600}
 }
 
 /* page headers: dark band over a real fluorescence image */
-body .page-hero,body main>.hero,body main>section.hero,body .site-hero{background:linear-gradient(90deg,rgba(10,20,36,.97) 0%,rgba(10,20,36,.92) 50%,rgba(10,20,36,.8) 100%),url("banners/hero-fluorescence.webp") right center/cover no-repeat,#0a1424;color:#c7cfdc;border-bottom:0}
+body .page-hero,body main>.hero,body main>section.hero,body .site-hero{background:linear-gradient(90deg,#0a1424 0%,#0a1424 48%,rgba(10,20,36,.9) 66%,rgba(10,20,36,.84) 84%,rgba(10,20,36,.45) 100%),url("banners/header-lily.webp") right center/auto 140% no-repeat,#0a1424;color:#c7cfdc;border-bottom:0}
 body .page-hero :is(h1,h2,h3),body main>.hero :is(h1,h2,h3){color:#fff}
 body .page-hero :is(p,.lead,.intro,li,dd,dt,small,span:not(.pill):not(.ev):not(.status):not(.tag):not(.badge)),body main>.hero :is(p,.lead,.intro,li,dd,dt,small,span:not(.pill):not(.ev):not(.status):not(.tag):not(.badge)){color:#c7cfdc}
 body .page-hero .eyebrow,body main>.hero .eyebrow,body .page-hero .kicker,body main>.hero .kicker{color:#f0b8ca!important}
@@ -395,3 +395,4 @@ body .site-hero .btn:not(.primary){background:transparent;color:#fff;border-colo
 body .site-hero .btn:not(.primary):hover,body .site-hero .btn:not(.primary):focus-visible{border-color:#fff;color:#fff;background:rgba(255,255,255,.06)}
 body .site-hero :focus-visible{outline-color:#f0b8ca!important}
 body .site-hero::before,body .site-hero::after{display:none}
+@media(max-width:1080px){body .page-hero,body main>.hero,body main>section.hero,body .site-hero{background:linear-gradient(rgba(10,20,36,.9),rgba(10,20,36,.9)),url("banners/header-lily.webp") right center/cover no-repeat,#0a1424}}

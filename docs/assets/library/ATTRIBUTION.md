@@ -19,11 +19,21 @@ Every microscopy image on the site is listed here with its source, licence and a
 
 ## Banners and product tiles (`../banners/`)
 
-- `hero-fluorescence.webp`: the BBBC039 test image (`showcase_raw.webp`) and BBBC038 `0a849e0eb1` and `550450e4bf`, side by side. `strip.webp`: BBBC039 plus all six BBBC038 images in one row.
-- Display changes: fluorescence images get the same percentile stretch, then a blue pseudo-colour look-up table (a standard microscopy display; pixel values are not changed in any dataset). The two stained tissue images keep their original colour. Images are resized to a common height.
-- `tile-analyses.webp`: BBBC038 `0a849e0eb1`, same processing, 4:3 crop. `tile-results.webp`: `showcase_prediction.webp`, 4:3 crop.
-- `tile-studio.webp` and `tile-lab.webp`: crops of the how-it-works recording posters, which are screenshots of real BioNuclei sessions on the BBBC039 sample image.
-- Licence: CC0 1.0, as for the source images. Recording posters are BioNuclei's own screenshots.
+Sources (all distributed with scikit-image 0.26 as `skimage.data` samples; licences as stated in the scikit-image API docs, https://scikit-image.org/docs/stable/api/skimage.data.html):
+
+- `kidney`: mouse kidney tissue, 3-D confocal stack, 16 planes, three channels. "This image was acquired by Genevieve Buckley at Monasoh Micro Imaging in 2018. License: CC0".
+- `lily`: lily of the valley root section, four fluorescence channels. Same author and licence (CC0).
+- `human_mitosis`: human cell nuclei in mitosis. "Copyright David Root. Licensed under CC-0".
+- `cells3d` was checked and not used: no licence is stated.
+
+Files and display changes (pixel data in the sources is unchanged):
+
+- `hero-tissue.webp` (homepage header): kidney maximum projection, lily composite and kidney depth-coded projection, side by side.
+- `header-lily.webp` (page headers): lily composite.
+- `strip.webp` (homepage image band): kidney, lily, mitosis, kidney depth code and the BBBC039 test image.
+- `tile-studio.webp`: kidney projection. `tile-lab.webp`: mitosis. `tile-analyses.webp`: lily. `tile-results.webp`: BioNuclei outlines on the BBBC039 test image (`showcase_prediction.webp`).
+- Processing: per-channel percentile stretch (0.5 to 99.8), gamma 0.85 to 0.95, one display colour per channel added together; maximum projection over z for the kidney; the depth code colours each z plane with the turbo colour map and keeps the brightest; the mitosis image uses the inferno colour map; BBBC039 uses a blue look-up table. Resized and cropped to fit.
+- These images are product visuals. They are not BioNuclei results, except `tile-results.webp`.
 
 ## Checked and not used
 
