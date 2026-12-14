@@ -33,6 +33,7 @@ Files and display changes (pixel data in the sources is unchanged):
 - `strip.webp` (homepage image band): kidney, lily, mitosis, kidney depth code and the BBBC039 test image.
 - `tile-studio.webp`: kidney projection. `tile-lab.webp`: mitosis. `tile-analyses.webp`: lily. `tile-results.webp`: BioNuclei outlines on the BBBC039 test image (`showcase_prediction.webp`).
 - Processing: per-channel percentile stretch (0.5 to 99.8), gamma 0.85 to 0.95, one display colour per channel added together; maximum projection over z for the kidney; the depth code colours each z plane with the turbo colour map and keeps the brightest; the mitosis image uses the inferno colour map; BBBC039 uses a blue look-up table. Resized and cropped to fit.
+- `gallery-*.webp` (Gallery page): kidney projection, kidney depth code, lily composite, mitosis, BioNuclei outlines on BBBC039, and BBBC038 `472b1c5ff9` in its original colours.
 - These images are product visuals. They are not BioNuclei results, except `tile-results.webp`.
 
 ## Checked and not used

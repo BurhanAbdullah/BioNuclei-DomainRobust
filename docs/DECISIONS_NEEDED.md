@@ -57,3 +57,20 @@ The December 2026 directive asks for local and remote GPU analysis (Cellpose, St
 ## D12. Language model for the analysis assistant
 
 The directive asks for a natural-language assistant that plans and runs analyses. The planning can be done with fixed rules in the browser (no data leaves the page), or with a hosted language model (the request text, never the image, is sent to a provider, with consent). Options: (a) rule-based planner only, (b) hosted model with per-use consent and a stated provider, (c) both, with (a) as the default. Recommendation: (c), but build (a) first. Choosing a provider involves cost and a data-processing agreement, so it is yours to decide.
+
+## D13. Capacity for very large simultaneous use (asked: 100,000 people at once)
+
+What scales today at no cost:
+- Image Studio runs in each visitor's browser. More users add no server load.
+- The website is static files. Pages are cached by GitHub's CDN. GitHub Pages has a soft limit of 100 GB of traffic per month. 100,000 first visits at about 1.5 MB each is about 150 GB.
+
+What does not scale: the Lab server. It runs on one Render starter instance with 2 analyses at a time (`BIONUCLEI_MAX_CONCURRENT_JOBS=2`). Extra jobs queue, and past the queue limit the server answers HTTP 429 with Retry-After. It degrades safely but serves a few analyses per minute, not thousands.
+
+Options:
+1. Keep the Lab as a limited demo and send heavy use to Studio and the local package (`bionuclei predict`). Cost: none. Recommended now.
+2. Move the static site to a host without a bandwidth cap (for example Cloudflare Pages free tier). Cost: none, needs a maintainer account and a DNS or URL decision.
+3. Scale the Lab horizontally: several CPU instances behind a shared job queue and shared storage, with autoscaling. Cost: recurring hosting fees that grow with use. Needs a budget before any work.
+
+Recommendation: 1 and 2 now. Decide 3 only with a budget and real usage numbers.
+
+Decision (maintainer, 2026-12-14): no budget. Option 1 applies: the Lab stays a limited demo, and the site points heavy use to Image Studio and the local package. Option 2 is still open and needs the maintainer's account.
