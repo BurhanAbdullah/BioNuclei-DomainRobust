@@ -32,4 +32,30 @@ document.addEventListener('DOMContentLoaded', function () {
     range.disabled = on;
   });
   set(+range.value);
+
+  // One orchestrated moment: on first view the divider sweeps across the field once,
+  // showing expert outlines, then BioNuclei outlines, and settles in the middle.
+  // Skipped for reduced motion, and stopped the moment the visitor touches the control.
+  var reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  var touched = false;
+  ['pointerdown', 'keydown', 'input'].forEach(function (e) { (e === 'pointerdown' ? view : range).addEventListener(e, function () { touched = true; }); });
+  if (!reduce && 'IntersectionObserver' in window) {
+    var io = new IntersectionObserver(function (entries) {
+      if (!entries[0].isIntersecting) return;
+      io.disconnect();
+      var keys = [[0, 50], [900, 96], [2000, 4], [2900, 50]], t0 = null;
+      function ease(x) { return x < .5 ? 2 * x * x : 1 - Math.pow(-2 * x + 2, 2) / 2; }
+      function step(ts) {
+        if (touched) return;
+        if (t0 === null) t0 = ts;
+        var t = ts - t0, i = 1;
+        while (i < keys.length - 1 && t > keys[i][0]) i++;
+        var a = keys[i - 1], b = keys[i], f = Math.min(1, Math.max(0, (t - a[0]) / (b[0] - a[0])));
+        set(a[1] + (b[1] - a[1]) * ease(f));
+        if (t < keys[keys.length - 1][0]) requestAnimationFrame(step);
+      }
+      setTimeout(function () { requestAnimationFrame(step); }, 700);
+    }, { threshold: .5 });
+    io.observe(view);
+  }
 });

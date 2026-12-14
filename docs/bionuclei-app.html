@@ -4,8 +4,8 @@
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Lab workspace | BioNuclei</title>
 <meta name="description" content="Private, disposable BioNuclei microscopy image analysis workspace with interactive nuclear review.">
-<link rel="icon" href="assets/logo-mark.svg" type="image/svg+xml">
-<link rel="preload" href="assets/fonts/inter-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin><link rel="stylesheet" href="assets/site.css?v=43b448e008">
+<link rel="icon" href="assets/logo-mark.svg" type="image/svg+xml"><link rel="icon" href="assets/favicon-32.png" type="image/png" sizes="32x32"><link rel="apple-touch-icon" href="assets/apple-touch-icon.png"><meta name="theme-color" content="#7b1638">
+<link rel="preload" href="assets/fonts/red-hat-text-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin><link rel="stylesheet" href="assets/site.css?v=3351404e9d">
 <link rel="stylesheet" href="assets/workstation.css?v=119f9e5dd5">
 <link rel="stylesheet" href="assets/theme.css?v=cc4579ecf3">
 <script src="assets/theme.js?v=6fa4932db6"></script>
@@ -112,7 +112,7 @@
           <label class="ws-btn ghost"><input id="batchInput" type="file" accept=".tif,.tiff,.nd2" multiple hidden>Add images</label>
         </div>
         <div class="ws-exp-empty" data-exp-empty>
-          <p><b>What the tray checks:</b> format, dimensions, bit depth, channels and stacks, fluorophores named in metadata or file names, brightfield-like contrast, and exact duplicates by SHA-256. File names such as <code>ctrl_rep1.tif</code> become condition and replicate labels you can edit.</p>
+          <p><b>What the tray checks:</b> format, dimensions, bit depth, channels and stacks, fluorophores named in metadata or file names, brightfield-like contrast, and exact duplicates by SHA-256. File names such as <code>ctrl_rep1.tif</code> become editable condition and replicate labels.</p>
         </div>
         <div class="ws-table ws-exp-table" data-exp-table hidden>
           <table>
@@ -188,7 +188,7 @@
         <div><dt>Deployed commit</dt><dd data-server-commit>Pending</dd></div>
         <div><dt>Upload limit</dt><dd data-server-limit>Pending</dd></div>
       </dl>
-      <p class="ws-fine" data-server-note>The free server sleeps when idle. The first request can take about a minute while it wakes. This panel checks it for you.</p>
+      <p class="ws-fine" data-server-note>The free server sleeps when idle. The first request takes up to a minute while it wakes. This panel checks it for you.</p>
       <button type="button" class="ws-btn ghost small" data-server-retry hidden>Check again</button>
     </section>
     <section id="privacy" class="ws-insp-block">

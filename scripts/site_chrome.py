@@ -24,17 +24,10 @@ MENUS = [
         ("bionuclei.html", "Overview", "What BioNuclei does and how"),
         ("bionuclei-studio.html", "Image Studio", "Analyse images in your browser"),
         ("bionuclei-lab.html", "Lab", "Trained nuclei model on the server"),
-        ("bionuclei-analysis.html", "Analyses", "Every measurement and its status"),
+        ("bionuclei-analysis.html", "Analyses", "Every measurement"),
         ("bionuclei-formats.html", "Formats", "TIFF, OME-TIFF, ND2 and more"),
         ("microscope-integration.html", "Microscopes", "Exporting from your system"),
         ("bionuclei-use.html", "How to use", "From image to report"),
-    ]),
-    ("Evidence", [
-        ("research.html", "Research record", "Experiments, protocols, negative results"),
-        ("results.html", "Results", "Verified numbers only"),
-        ("datasets.html", "Datasets", "Sources, licences, splits"),
-        ("bionuclei-science.html", "Model and data", "How the model was trained"),
-        ("architecture.html", "Architecture", "How the parts fit together"),
     ]),
     ("Ecosystem", [
         ("biomcp.html", "BioMCP", "Agent access to validated operations"),
@@ -43,7 +36,7 @@ MENUS = [
         ("bioskills.html", "BioSkills", "Packaged analysis skills"),
     ]),
 ]
-LINKS = [("vision.html", "Vision"), ("team.html", "People")]
+LINKS = [("gallery.html", "Gallery"), ("team.html", "People")]
 # Pages that belong to a menu without being listed in it.
 EXTRA = {"dataset-bbbc038.html": "Evidence", "dataset-bbbc039.html": "Evidence", "dataset-s-biad634.html": "Evidence",
          "dataset-s-bsst265.html": "Evidence", "e5-status.html": "Evidence", "products.html": "Platform",
@@ -80,17 +73,16 @@ def nav_html(page: str) -> str:
 FOOTER = (
     '<footer class="site-footer"><div class="wrap"><div class="foot-grid">'
     '<div><a class="foot-brand" href="index.html"><img src="assets/logo-mark.svg" alt="" width="28" height="28"><span>BioNuclei</span></a>'
-    '<p>Open software for measuring nuclei and organelles in fluorescence microscopy images, with every step recorded. '
-    'Built and maintained by Burhan Abdullah.</p></div>'
+    '<p>Open software for fluorescence microscopy. Built by Burhan Abdullah.</p></div>'
     '<div><h3>Use</h3><a href="bionuclei-studio.html">Image Studio</a><a href="bionuclei-lab.html">Lab</a>'
     '<a href="bionuclei-analysis.html">Analyses</a><a href="bionuclei-formats.html">Formats</a><a href="bionuclei-use.html">How to use</a></div>'
-    '<div><h3>Evidence</h3><a href="research.html">Research record</a><a href="results.html">Results</a>'
+    '<div><h3>Research</h3><a href="results.html">Results</a><a href="research.html">Research record</a>'
     '<a href="datasets.html">Datasets</a><a href="bionuclei-science.html">Model and data</a><a href="architecture.html">Architecture</a></div>'
-    '<div><h3>Project</h3><a href="vision.html">Vision</a><a href="team.html">People</a>'
+    '<div><h3>Project</h3><a href="gallery.html">Gallery</a><a href="team.html">People</a>'
     '<a href="community.html">Community</a><a href="biomcp.html">Ecosystem</a></div>'
     f'<div><h3>Code</h3><a href="{REPO}">GitHub repository</a><a href="{REPO}/blob/main/docs/LIMITATIONS.md">Limitations</a>'
     f'<a href="{REPO}/blob/main/SECURITY.md">Security</a><a href="{REPO}/blob/main/docs/LICENSES_AND_THIRD_PARTY.md">Licences</a></div>'
-    '</div><div class="foot-bottom"><span>&copy; <span data-year>2026</span> Burhan Abdullah. Open code, public evidence.</span>'
+    '</div><div class="foot-bottom"><span>&copy; <span data-year>2026</span> Burhan Abdullah. Open source.</span>'
     '<span>Research software. Not for clinical diagnosis.</span></div></div></footer>'
 )
 
