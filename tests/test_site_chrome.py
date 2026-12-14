@@ -72,3 +72,22 @@ def test_how_it_works_recordings_are_real_files_with_posters_and_captions() -> N
             assert (DOCS / poster).stat().st_size < 300_000, poster
             assert (DOCS / source).stat().st_size < 2_000_000, source
             assert f'id="{described}"' in html, f"{page}: caption {described} missing"
+
+
+def test_every_library_image_has_a_recorded_source_and_licence() -> None:
+    """Real microscopy images only, each with source, licence and display changes recorded."""
+    import json as _json
+
+    lib = DOCS / "assets" / "library"
+    records = {r["file"]: r for r in _json.loads((lib / "library.json").read_text(encoding="utf-8"))}
+    attribution = (lib / "ATTRIBUTION.md").read_text(encoding="utf-8")
+    files = {p.name for p in lib.glob("*.webp")}
+    assert files and files == set(records), "every image needs a library.json record and vice versa"
+    for name, r in records.items():
+        for key in ("dataset", "image_id", "source_png_sha256", "licence", "source", "display_processing", "description"):
+            assert r.get(key), f"{name}: {key} missing"
+        assert re.fullmatch(r"[0-9a-f]{64}", r["source_png_sha256"]), name
+        assert r["dataset"].split()[0].rstrip("v1") in attribution or "BBBC038" in attribution
+    for page in DOCS.glob("*.html"):
+        for src in re.findall(r'src="assets/library/([^"]+)"', page.read_text(encoding="utf-8")):
+            assert src in records, f"{page.name} shows {src}, which has no provenance record"
