@@ -98,7 +98,10 @@ def main() -> int:
             page.write_text(new, encoding="utf-8")
             changed += 1
     print(f"stamped {changed} page(s)")
-    return 0
+    # The installable-app service worker lists fingerprinted URLs, so rebuild it last.
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    import build_app
+    return build_app.main([])
 
 
 if __name__ == "__main__":

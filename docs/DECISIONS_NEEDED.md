@@ -74,3 +74,9 @@ Options:
 Recommendation: 1 and 2 now. Decide 3 only with a budget and real usage numbers.
 
 Decision (maintainer, 2026-12-14): no budget. Option 1 applies: the Lab stays a limited demo, and the site points heavy use to Image Studio and the local package. Option 2 is still open and needs the maintainer's account.
+
+Update (15 Dec 2026): installable app and load test.
+- BioNuclei installs as an app from the browser (Chrome, Edge, Android, iPhone, Mac Safari). Image Studio then runs offline on each device. Each install downloads about 2 MB once, so app users add no server load.
+- A local copy of the Lab server with production limits answered 1000 simultaneous users and 1000 simultaneous uploads with no failures (see `COMPUTE_BUDGET.md`). It runs 2 analyses at a time and queues 8. Everyone else gets a clear "busy, try again in a minute".
+- For a million app installs, GitHub Pages traffic becomes the limit: about 2 TB in total over time, against a soft cap of 100 GB a month. Option 2 above (a host without a bandwidth cap) covers this at no cost.
+- App store listings (Apple App Store, Google Play) cost money (Apple 99 USD a year, Google 25 USD once) and were not set up.
