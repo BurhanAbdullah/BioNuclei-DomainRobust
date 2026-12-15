@@ -34,3 +34,10 @@ This file lists what BioNuclei cannot do, or cannot yet claim. It is updated wit
 
 - Python 3.10 works, but cannot get the patched `filelock` (4.3.0 and later need Python 3.11). Use Python 3.11 or newer where you can.
 - On Windows, the local server's key file is protected by the access rules of your user folder, not by POSIX `0600` permissions.
+
+## Local runtime
+
+- The runtime is Experimental and tested on Linux. macOS and Windows are expected to work through Python but have not been run in CI yet.
+- Encryption at rest protects copies of the workspace, not the running account: any program running as the same user can read the key file.
+- A browser may block a public website from reaching 127.0.0.1, or ask first. Safari is untested.
+- No language model is connected yet. The tool list, approvals and cancellation are in place for it.

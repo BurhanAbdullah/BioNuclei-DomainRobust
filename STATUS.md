@@ -2,7 +2,7 @@
 
 Baseline before Image Studio: commit `c0583a6`, 243 Python tests passed, 1 skipped, no JavaScript tests.
 
-Image Studio is live at https://burhanabdullah.github.io/BioNuclei-DomainRobust/bionuclei-studio.html. Every merge below was checked by comparing each live studio file byte for byte with the merge commit, and by all CI checks on main passing.
+Image Studio is live at https://burhanabdullah.github.io/BioNuclei-OpenLab/bionuclei-studio.html. Every merge below was checked by comparing each live studio file byte for byte with the merge commit, and by all CI checks on main passing.
 
 | PR | Adds | Merge commit |
 |---|---|---|

@@ -9,6 +9,7 @@ Every compute-heavy step, measured on CPU. A number appears here only after it w
 | Install, default `pip install -e .` | clean venv, Python 3.13 | 134 s | | | Linux, 2 cores, 7 GB, datacenter network | 6 Dec 2026 |
 | Install, CPU PyTorch index then `pip install -e .` | clean venv | 21 s | | | same | 6 Dec 2026 |
 | `bionuclei predict`, 2-D | 256 x 256 uint16 synthetic, 22 nuclei found | 6 to 7 s including start-up | | default PyTorch threads | same | 6 Dec 2026 |
+| Local runtime, `predict_image` through the bridge and MCP | the user's 512 x 512 uint16 DAPI image, 56 nuclei found | 3 s per call after the server is up; restart after cancel reloads PyTorch | | default PyTorch threads | Linux, 2 cores, 7 GB | 16 Dec 2026 |
 | Server worker, tiled 2-D inference and reports | 512 x 512 uint16 fixture | passes | under 470 MiB cgroup peak on main | 1 CPU | GitHub Actions, Docker, `--cpus=1` | CI on every change |
 | Studio operations | 512² to 2048² | see `STATUS.md` performance table | | 1 (Node) | test machine | Studio stack |
 | Studio organelles, 2-D, per module | 512 × 512 synthetic network | 0.3 to 0.9 s | 100 to 183 MiB (whole Node process) | 1 (Node 22) | Linux, 2-core Xeon | 10 Dec 2026 |

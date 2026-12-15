@@ -228,8 +228,8 @@ See [`docs/RELEASE_CHECKLIST.md`](docs/RELEASE_CHECKLIST.md) and [`docs/PROGRESS
 Clone and install:
 
 ```bash
-git clone https://github.com/BurhanAbdullah/BioNuclei-DomainRobust.git
-cd BioNuclei-DomainRobust
+git clone https://github.com/BurhanAbdullah/BioNuclei-OpenLab.git
+cd BioNuclei-OpenLab
 python -m pip install -e .
 ```
 
@@ -254,7 +254,7 @@ The CLI currently expects a 2-D fluorescence image and a compatible checkpoint. 
 ## Repository structure
 
 ```text
-BioNuclei-DomainRobust/
+BioNuclei-OpenLab/
 ├── src/bionuclei/        Reusable scientific package and CLI
 ├── configs/              Experiment configurations
 ├── scripts/              Reproducibility, training and evaluation entry points
@@ -363,4 +363,4 @@ Code in this repository is released under the MIT License. Third-party datasets 
 
 ## Repository
 
-[GitHub](https://github.com/BurhanAbdullah/BioNuclei-DomainRobust)
+[GitHub](https://github.com/BurhanAbdullah/BioNuclei-OpenLab)

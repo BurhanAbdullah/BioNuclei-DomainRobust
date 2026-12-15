@@ -25,7 +25,7 @@ from playwright.sync_api import sync_playwright
 
 SITE_URL = os.environ.get(
     "BIONUCLEI_PUBLIC_SITE_URL",
-    "https://burhanabdullah.github.io/BioNuclei-DomainRobust/bionuclei-app.html",
+    "https://burhanabdullah.github.io/BioNuclei-OpenLab/bionuclei-app.html",
 )
 API_BASE = os.environ.get(
     "BIONUCLEI_PUBLIC_API_URL",
@@ -284,7 +284,7 @@ def main() -> None:
             # commit. A healthy Render instance can still be stale after a merge;
             # it must not be used to validate a code revision it does not contain.
             main_commit_response = requests.get(
-                "https://api.github.com/repos/BurhanAbdullah/BioNuclei-DomainRobust/commits/main",
+                "https://api.github.com/repos/BurhanAbdullah/BioNuclei-OpenLab/commits/main",
                 headers=github_api_headers(),
                 timeout=20,
             )
@@ -300,7 +300,7 @@ def main() -> None:
             # look stale, but any runtime, dependency, asset, or Render-config change
             # still blocks the upload. This fails closed on divergence/truncation.
             comparison = requests.get(
-                "https://api.github.com/repos/BurhanAbdullah/BioNuclei-DomainRobust/compare/"
+                "https://api.github.com/repos/BurhanAbdullah/BioNuclei-OpenLab/compare/"
                 f"{deployed_commit}...{expected_main_commit}",
                 headers=github_api_headers(),
                 timeout=20,
