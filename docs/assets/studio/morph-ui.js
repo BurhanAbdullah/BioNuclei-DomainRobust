@@ -8,12 +8,13 @@ import { label } from './labels.js?v=069e3be880';
 import { readTiff } from './tiff.js?v=ac117b5aeb';
 import { getPlane, makeStack, SOFTWARE, StudioError } from './stack.js?v=6bec6dc6d3';
 import { toCsv, writeTiff } from './export.js?v=94da9264b0';
+import { parseFilter, sortRows, toCsv as rowsToCsv } from './results-table.js?v=0e506f9d61';
 
 const html = String.raw;
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 
 export function mount(studio, root) {
-  const st = { labels: null, count: 0, rows: [], is3d: false, params: null, source: null, edits: [], selected: null, merging: false, stale: false, at: null, server: null, showOutlines: true, showIds: false };
+  const st = { sortKey: null, sortDir: 'asc', filter: '', hidden: new Set(['perimeter_px', 'equivalent_diameter_px', 'major_axis_length_px', 'minor_axis_length_px', 'orientation_deg', 'centroid_x', 'centroid_y']), shownRows: [], labels: null, count: 0, rows: [], is3d: false, params: null, source: null, edits: [], selected: null, merging: false, stale: false, at: null, server: null, showOutlines: true, showIds: false };
   const q = sel => root.querySelector(sel);
   const opts = [...MODELS, { id: 'file', name: 'Load a label image (TIFF)', available: true, kind: 'your own segmentation', runs: 'In this browser', note: 'A label image (each object a different number) or a binary mask of the same width and height, for example segmentation_mask.tif from the Lab or a mask from Cellpose, StarDist or ImageJ.' }];
 
@@ -72,10 +73,17 @@ export function mount(studio, root) {
       </div>
       <div id="morphTableWrap" hidden>
         <h3>Measurements</h3>
+        <div class="st-tablebar">
+          <label class="st-filter"><span class="st-sr">Filter objects</span><input id="morphFilter" type="search" placeholder="Filter: 12, or area > 500 and circularity < 0.8" autocomplete="off" spellcheck="false"></label>
+          <details class="st-colpick"><summary>Columns</summary><div id="morphCols"></div></details>
+          <span class="ws-muted" id="morphCount" aria-live="polite"></span>
+        </div>
+        <p class="st-filter-err" id="morphFilterErr" role="alert" hidden></p>
         <div class="st-table-wrap" tabindex="0" role="region" aria-label="Object measurements"><table class="st-table" id="morphTable"></table></div>
         <details class="st-defs"><summary>How each measurement is defined</summary><dl id="morphDefs"></dl></details>
         <div class="st-row">
           <button class="ws-btn small" type="button" id="morphCsv">Objects CSV</button>
+          <button class="ws-btn ghost small" type="button" id="morphCsvShown">Shown rows CSV</button>
           <button class="ws-btn ghost small" type="button" id="morphMask">Label image TIFF</button>
           <button class="ws-btn ghost small" type="button" id="morphJson">Settings and edits (JSON)</button>
         </div>
@@ -180,6 +188,18 @@ export function mount(studio, root) {
   }
 
   // ---------- results ----------
+  // Columns for the table: shape measures, plus physical units when the image is calibrated.
+  // Columns with no values in any row are left out.
+  function tableColumns() {
+    const has = k => st.rows.some(r => r[k] != null);
+    const base = st.is3d
+      ? [['object_id', 'Object'], ['volume_voxels', 'Voxels'], ['volume_um3', 'Volume µm³'], ['equivalent_sphere_diameter_um', 'Diameter µm'], ['sphericity_from_faces', 'Sphericity'], ['centroid_x', 'x'], ['centroid_y', 'y'], ['centroid_z', 'z']]
+      : [['object_id', 'Object'], ['area_px', 'Area px'], ['area_um2', 'Area µm²'], ['perimeter_px', 'Perimeter px'], ['perimeter_um', 'Perimeter µm'],
+        ['equivalent_diameter_px', 'Diameter px'], ['equivalent_diameter_um', 'Diameter µm'], ['major_axis_length_px', 'Major axis px'], ['minor_axis_length_px', 'Minor axis px'],
+        ['circularity', 'Circularity'], ['solidity', 'Solidity'], ['aspect_ratio', 'Aspect'], ['eccentricity', 'Eccentricity'], ['orientation_deg', 'Orientation °'],
+        ['touching_neighbours', 'Neighbours'], ['centroid_x', 'x'], ['centroid_y', 'y']];
+    return base.filter(([k]) => k === 'object_id' || has(k));
+  }
   function render() {
     q('#morphResults').hidden = !st.labels; q('#morphTableWrap').hidden = !st.labels;
     if (!st.labels) return;
@@ -190,10 +210,23 @@ export function mount(studio, root) {
       ['Objects', st.count], ['Source', st.source], ['Median area (px)', med('area_px')], ['Median area (µm²)', med('area_um2')], ['Median circularity', med('circularity')], ['Median solidity', med('solidity')], ['Median aspect ratio', med('aspect_ratio')], ['Touching the edge', st.rows.filter(r => r.touches_border).length], ['Edits by hand', st.edits.length],
     ];
     q('#morphSummary').innerHTML = items.map(([k, v]) => `<dt>${k}</dt><dd>${esc(fmt(v))}</dd>`).join('');
-    const cols = st.is3d ? [['object_id', 'Object'], ['volume_voxels', 'Voxels'], ['volume_um3', 'µm³'], ['equivalent_sphere_diameter_um', 'Diameter µm'], ['centroid_z', 'z']]
-      : [['object_id', 'Object'], ['area_px', 'Area px'], ['circularity', 'Circularity'], ['solidity', 'Solidity'], ['aspect_ratio', 'Aspect'], ['eccentricity', 'Eccentricity'], ['touching_neighbours', 'Neighbours']];
-    const shown = st.rows.slice(0, 200);
-    q('#morphTable').innerHTML = `<thead><tr>${cols.map(([, l]) => `<th>${l}</th>`).join('')}</tr></thead><tbody>${shown.map(r => `<tr data-id="${r.object_id}"${r.object_id === st.selected ? ' class="is-selected"' : ''}>${cols.map(([k]) => `<td>${esc(fmt(r[k]))}</td>`).join('')}</tr>`).join('')}</tbody>${st.rows.length > 200 ? `<caption>First 200 of ${st.rows.length}. The CSV has all of them.</caption>` : ''}`;
+    const all = tableColumns();
+    const cols = all.filter(([k]) => k === 'object_id' || !st.hidden.has(k));
+    const parsed = parseFilter(st.filter, all);
+    q('#morphFilterErr').hidden = parsed.ok; q('#morphFilterErr').textContent = parsed.ok ? '' : parsed.error;
+    const kept = parsed.ok ? st.rows.filter(parsed.test) : st.rows;
+    const ordered = sortRows(kept, st.sortKey, st.sortDir);
+    st.shownRows = ordered;
+    const shown = ordered.slice(0, 200);
+    q('#morphCount').textContent = kept.length === st.rows.length ? `${st.rows.length} objects` : `${kept.length} of ${st.rows.length} objects`;
+    q('#morphCols').innerHTML = all.filter(([k]) => k !== 'object_id').map(([k, l]) => `<label><input type="checkbox" data-col="${k}"${st.hidden.has(k) ? '' : ' checked'}> ${esc(l)}</label>`).join('');
+    const sortAttr = k => k === st.sortKey ? (st.sortDir === 'asc' ? 'ascending' : 'descending') : 'none';
+    q('#morphTable').innerHTML = `<thead><tr>${cols.map(([k, l]) => `<th aria-sort="${sortAttr(k)}"><button type="button" class="st-sort" data-sort="${k}">${esc(l)}</button></th>`).join('')}</tr></thead><tbody>${shown.map(r => `<tr data-id="${r.object_id}"${r.object_id === st.selected ? ' class="is-selected"' : ''}>${cols.map(([k]) => `<td>${esc(fmt(r[k]))}</td>`).join('')}</tr>`).join('')}</tbody>${ordered.length > 200 ? `<caption>First 200 of ${ordered.length} shown. The CSV has all of them.</caption>` : ''}`;
+    const selRow = q('#morphTable tr.is-selected');
+    if (selRow) {
+      const wrap = selRow.closest('.st-table-wrap');
+      if (selRow.offsetTop < wrap.scrollTop + 30 || selRow.offsetTop > wrap.scrollTop + wrap.clientHeight - 30) wrap.scrollTop = Math.max(0, selRow.offsetTop - wrap.clientHeight / 2);
+    }
     q('#morphEditRow').hidden = st.is3d;
     q('#morphStale').hidden = !st.stale;
     const sel = st.rows.find(r => r.object_id === st.selected);
@@ -284,7 +317,21 @@ export function mount(studio, root) {
     if (!on) { st.selected = null; st.merging = false; if (st.labels) render(); }
     studio.canvas().parentElement.classList.toggle('is-reviewing', !!e.detail);
   });
-  q('#morphTable').addEventListener('click', e => { const tr = e.target.closest('tr[data-id]'); if (!tr || st.is3d) return; st.selected = +tr.dataset.id; render(); studio.redraw(); });
+  q('#morphTable').addEventListener('click', e => {
+    const sortBtn = e.target.closest('button[data-sort]');
+    if (sortBtn) {
+      const k = sortBtn.dataset.sort;
+      if (st.sortKey === k) st.sortDir = st.sortDir === 'asc' ? 'desc' : 'asc'; else { st.sortKey = k; st.sortDir = 'asc'; }
+      render(); q(`#morphTable button[data-sort="${k}"]`)?.focus(); return;
+    }
+    const tr = e.target.closest('tr[data-id]'); if (!tr || st.is3d) return; st.selected = +tr.dataset.id; render(); studio.redraw();
+  });
+  q('#morphFilter').addEventListener('input', e => { st.filter = e.target.value; render(); });
+  q('#morphCols').addEventListener('change', e => { const k = e.target.dataset.col; if (!k) return; if (e.target.checked) st.hidden.delete(k); else st.hidden.add(k); render(); });
+  q('#morphCsvShown').addEventListener('click', () => {
+    const cols = tableColumns().filter(([k]) => k === 'object_id' || !st.hidden.has(k));
+    studio.download(`${(studio.stack?.source?.name || 'image').replace(/\.[^.]+$/, '')}_objects_shown.csv`, rowsToCsv(st.shownRows, cols), 'text/csv');
+  });
   q('#morphDelete').addEventListener('click', () => { const id = st.selected; edit('delete', () => deleteObject(st.labels, id), { objects: [id] }); });
   q('#morphMerge').addEventListener('click', () => { if (studio.clickOwner !== 'morph') studio.claimClick('morph'); st.merging = true; render(); });
   q('#morphSplitOne').addEventListener('click', () => { const id = st.selected; edit('split', () => splitObject(st.labels, studio.stack.width, studio.stack.height, id, Math.max(3, Math.round(num('#morphSeed', 8) / 2))), { objects: [id] }); });

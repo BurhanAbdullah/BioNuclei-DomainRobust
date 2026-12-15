@@ -109,6 +109,10 @@ The Morphology step outlines each nucleus or cell, measures its size and shape, 
 
 Area, centroid, perimeter, axis lengths, eccentricity, extent and equivalent diameter equal scikit-image `regionprops` on a test set of ellipses at several angles, a rectangle, a lobed blob and a cross. Solidity agrees within 0.005. The distance transform equals `scipy.ndimage.distance_transform_edt`.
 
+### Measurements table
+
+Click a column title to sort, and again to reverse. The filter box takes object numbers (`12` or `3, 7, 12`) or conditions joined by "and", such as `area > 500 and circularity < 0.8`. A column is named by its title or key, and a mistake is explained under the box. Columns lets you show or hide measurements. Physical columns (µm, µm²) appear only when the image records a pixel size. Selecting an object on the image highlights its row and scrolls it into view. "Shown rows CSV" saves the rows and columns as filtered and sorted. "Objects CSV" always saves every object and every measurement.
+
 ### Corrections
 
 Select an object by clicking it or its row in the table. Delete removes it. Merge joins it with the next object you click. Split separates it along the distance transform, and says so when the object has a single centre. Every edit is listed in the settings file and the foci counts follow the edited objects. Editing by hand works on 2-D segmentations.
