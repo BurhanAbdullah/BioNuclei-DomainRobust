@@ -104,7 +104,7 @@ export function mount(studio, root) {
         <p class="ws-muted">A detected spot is a local intensity peak. It is not assumed to be one molecule or one particle.</p>
         <div id="nucTableWrap" hidden>
           <h3>Per nucleus</h3>
-          <div class="st-table-wrap"><table class="st-table" id="nucTable"></table></div>
+          <div class="st-table-wrap" tabindex="0" role="region" aria-label="Foci per nucleus"><table class="st-table" id="nucTable"></table></div>
         </div>
         <div class="st-row">
           <button class="ws-btn small" type="button" id="fociCsv">Spots CSV</button>

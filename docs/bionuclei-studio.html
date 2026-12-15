@@ -13,45 +13,88 @@
 <link rel="stylesheet" href="assets/theme.css?v=cc4579ecf3">
 <script src="assets/theme.js?v=6fa4932db6"></script>
 <link rel="stylesheet" href="assets/studio.css?v=e96ea44f71">
+<link rel="stylesheet" href="assets/studio-pro.css?v=325804f6ce">
 </head>
 <body class="ws studio">
 <a class="ws-skip" href="#studioMain">Skip to workspace</a>
-<header class="ws-bar">
-  <a class="ws-brand" href="index.html"><img src="assets/logo-mark.svg" alt="" width="28" height="28"><span>BioNuclei <b>Studio</b></span></a>
+<svg class="st-sprite" aria-hidden="true" focusable="false">
+  <symbol id="i-open" viewBox="0 0 24 24"><path d="M3.5 6.5h6l2 2h9v10h-17z"/></symbol>
+  <symbol id="i-inspect" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 11v6M12 7.5v.5"/></symbol>
+  <symbol id="i-channels" viewBox="0 0 24 24"><circle cx="9" cy="10" r="5"/><circle cx="15" cy="10" r="5"/><circle cx="12" cy="15" r="5"/></symbol>
+  <symbol id="i-process" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/><circle cx="9" cy="7" r="1.8"/><circle cx="15" cy="12" r="1.8"/><circle cx="7" cy="17" r="1.8"/></symbol>
+  <symbol id="i-segment" viewBox="0 0 24 24"><ellipse cx="8.5" cy="9" rx="4.5" ry="3.5"/><ellipse cx="15.5" cy="15" rx="4.5" ry="3.5"/></symbol>
+  <symbol id="i-foci" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><circle cx="9" cy="10" r="1"/><circle cx="14" cy="9" r="1"/><circle cx="13" cy="14.5" r="1"/><circle cx="9.5" cy="15" r="1"/></symbol>
+  <symbol id="i-chromatin" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M7.5 10c2-2 4 2 6 0s3-1 3-1M7 14.5c2-1.5 4 1.5 6 0s3.5-.5 3.5-.5"/></symbol>
+  <symbol id="i-organelle" viewBox="0 0 24 24"><path d="M5 14c0-5 4-8 9-8 3 0 5 2 5 4 0 5-5 8-10 8-2.5 0-4-1.5-4-4z"/><path d="M8.5 13c1.5-2 2.5 1 4-1s2.5 1 4-1"/></symbol>
+  <symbol id="i-track" viewBox="0 0 24 24"><circle cx="5" cy="17" r="2"/><circle cx="12" cy="9" r="2"/><circle cx="19" cy="13" r="2"/><path d="M6.4 15.6l4.2-5.2M13.8 9.8l3.4 2.4"/></symbol>
+  <symbol id="i-view2d" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="1"/><path d="M4 15l5-4 4 3 3-2 4 3"/></symbol>
+  <symbol id="i-view3d" viewBox="0 0 24 24"><path d="M12 3.5l7.5 4.2v8.6L12 20.5l-7.5-4.2V7.7z"/><path d="M4.5 7.7L12 12l7.5-4.3M12 12v8.5"/></symbol>
+  <symbol id="i-export" viewBox="0 0 24 24"><path d="M12 15V4M7.5 8.5L12 4l4.5 4.5"/><path d="M5 13v6.5h14V13"/></symbol>
+  <symbol id="i-assistant" viewBox="0 0 24 24"><path d="M4.5 5.5h15v10h-8l-4.5 3.5v-3.5h-2.5z"/><path d="M8.5 10.5h7"/></symbol>
+  <symbol id="i-device" viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="11" rx="1"/><path d="M9 20h6M12 16v4"/></symbol>
+  <symbol id="i-rail" viewBox="0 0 24 24"><path d="M14.5 7l-5 5 5 5"/></symbol>
+  <symbol id="i-full" viewBox="0 0 24 24"><path d="M4.5 9V4.5H9M15 4.5h4.5V9M19.5 15v4.5H15M9 19.5H4.5V15"/></symbol>
+  <symbol id="i-crop" viewBox="0 0 24 24"><path d="M7 3.5V17h13.5M3.5 7H17v13.5"/></symbol>
+  <symbol id="i-keys" viewBox="0 0 24 24"><rect x="3" y="7" width="18" height="11" rx="1.5"/><path d="M7 11h.5M10.5 11h.5M14 11h.5M17 11h.5M8 14.5h8"/></symbol>
+</svg>
+<a class="ws-skip" href="#studioMain">Skip to workspace</a>
+<header class="ws-bar st-appbar">
+  <a class="ws-brand" href="index.html"><img src="assets/logo-mark.svg" alt="" width="24" height="24"><span>BioNuclei <b>Studio</b></span></a>
   <nav class="ws-nav" aria-label="Primary">
     <a href="bionuclei-lab.html">Lab</a>
     <a href="bionuclei-studio.html" aria-current="page">Image Studio</a>
     <a href="bionuclei-analysis.html">Analyses</a>
     <a href="research.html">Research</a>
-    <a href="https://github.com/BurhanAbdullah/BioNuclei-DomainRobust/blob/main/docs/IMAGE_STUDIO.md">Docs</a>
   </nav>
   <div class="st-bar-doc" aria-live="off"><span class="st-bar-name" id="barImage">No image open</span></div>
   <div class="st-bar-actions" role="group" aria-label="Image actions">
     <button class="ws-btn ghost small" type="button" id="barUndo" disabled title="Undo the last operation (Ctrl+Z)">Undo</button>
     <button class="ws-btn ghost small" type="button" id="barRedo" disabled title="Redo (Ctrl+Shift+Z)">Redo</button>
-    <a class="ws-btn ghost small" href="#exportCard" id="barExport">Export</a>
+    <button class="ws-btn ghost small" type="button" id="barSave" disabled title="Save the steps and display settings as a session file">Save session</button>
+    <a class="ws-btn small st-primary" href="#exportCard" id="barExport">Export</a>
   </div>
-  <div class="ws-bar-end"><span class="st-local" title="Image Studio runs in this browser tab. Images are not uploaded."><i aria-hidden="true"></i>Runs on your device</span></div>
+  <div class="ws-bar-end">
+    <span class="st-chip" id="chipLocal" title="Image Studio runs in this browser tab. Images are not uploaded."><svg class="st-ic"><use href="#i-device"/></svg><span>Local processing</span></span>
+    <span class="st-chip" id="chipModel" title="The trained model runs on the Lab server. Its availability is checked only when you choose it in Segmentation." data-state="unchecked"><span>Trained model: not checked</span></span>
+    <button class="ws-btn ghost small st-icon-btn" type="button" id="keysOpen" title="Keyboard shortcuts (?)" aria-haspopup="dialog"><svg class="st-ic"><use href="#i-keys"/></svg><span class="st-sr">Keyboard shortcuts</span></button>
+    <a class="ws-btn ghost small" href="https://github.com/BurhanAbdullah/BioNuclei-DomainRobust/blob/main/docs/IMAGE_STUDIO.md" id="barHelp">Help</a>
+  </div>
 </header>
 
 <div class="ws-shell">
-  <aside class="ws-rail" aria-label="Studio steps">
-    <p class="ws-label">Workflow</p>
-    <ol class="ws-steps" id="studioSteps">
-      <li data-step="open"><a href="#openCard"><span>1</span><div><b>Open</b><small>TIFF or OME-TIFF</small></div></a></li>
-      <li data-step="inspect"><a href="#inspCard"><span>2</span><div><b>Inspect</b><small>Axes, channels, calibration</small></div></a></li>
-      <li data-step="process"><a href="#procCard"><span>3</span><div><b>Preprocess</b><small>Channels, crop, background, projection</small></div></a></li>
-      <li data-step="morph"><a href="#morphCard"><span>4</span><div><b>Morphology</b><small>Segment objects, measure shape</small></div></a></li>
-      <li data-step="foci"><a href="#fociCard"><span>5</span><div><b>Foci</b><small>Spot detection and counts</small></div></a></li>
-      <li data-step="chromatin"><a href="#chromatinCard"><span>6</span><div><b>Chromatin</b><small>Domains, texture, group comparison</small></div></a></li>
-      <li data-step="organelles"><a href="#organelleCard"><span>7</span><div><b>Organelles</b><small>Lysosomes, mitochondria, ER, Golgi, cytoskeleton</small></div></a></li>
-      <li data-step="view3d"><a href="#view3dCard"><span>8</span><div><b>3-D view</b><small>Volume, slices, animation, recording</small></div></a></li>
-      <li data-step="export"><a href="#exportCard"><span>9</span><div><b>Export</b><small>Images, tables, provenance</small></div></a></li>
-    </ol>
-    <div class="ws-rail-note">
-      <p class="ws-label">Private by design</p>
-      <p>Everything on this page runs in your browser. Your image is not uploaded. Nuclear segmentation with the trained model runs in the <a href="bionuclei-app.html">Lab</a>.</p>
-    </div>
+  <aside class="ws-rail st-rail" aria-label="Studio tools">
+    <button class="st-rail-toggle" type="button" id="railToggle" aria-expanded="true" aria-controls="studioSteps" title="Collapse the tool rail"><svg class="st-ic"><use href="#i-rail"/></svg><span class="st-sr">Collapse the tool rail</span></button>
+    <nav id="studioSteps" class="st-tools" aria-label="Tools">
+      <p class="st-group">Project</p>
+      <ul>
+        <li data-step="open"><a href="#openCard" title="Open an image, a sample or a session"><svg class="st-ic"><use href="#i-open"/></svg><span>Open and sessions</span></a></li>
+      </ul>
+      <p class="st-group">Image</p>
+      <ul>
+        <li data-step="inspect"><a href="#inspCard" title="Axes, channels, calibration"><svg class="st-ic"><use href="#i-inspect"/></svg><span>Inspect</span></a></li>
+        <li data-step="channels"><a href="#channelsCard" title="Colour, range, brightness and contrast per channel"><svg class="st-ic"><use href="#i-channels"/></svg><span>Channels</span></a></li>
+        <li data-step="process"><a href="#procCard" title="Crop, channels, projection, background, history"><svg class="st-ic"><use href="#i-process"/></svg><span>Preprocess</span></a></li>
+      </ul>
+      <p class="st-group">Analysis</p>
+      <ul>
+        <li data-step="morph"><a href="#morphCard" title="Segment objects and measure their shape"><svg class="st-ic"><use href="#i-segment"/></svg><span>Segmentation</span></a></li>
+        <li data-step="foci"><a href="#fociCard" title="Spot detection and counts per nucleus"><svg class="st-ic"><use href="#i-foci"/></svg><span>Foci</span></a></li>
+        <li data-step="chromatin"><a href="#chromatinCard" title="Domains, texture, radial profile, group comparison"><svg class="st-ic"><use href="#i-chromatin"/></svg><span>Chromatin</span></a></li>
+        <li data-step="organelles"><a href="#organelleCard" title="Lysosomes, mitochondria, ER, Golgi, cytoskeleton"><svg class="st-ic"><use href="#i-organelle"/></svg><span>Organelles</span></a></li>
+        <li data-step="tracking" class="is-planned" aria-disabled="true"><span class="st-planned" title="Object tracking over time is not implemented yet"><svg class="st-ic"><use href="#i-track"/></svg><span>Tracking</span><em>Planned</em></span></li>
+      </ul>
+      <p class="st-group">View</p>
+      <ul>
+        <li data-step="viewer"><a href="#viewerCard" title="2-D viewer"><svg class="st-ic"><use href="#i-view2d"/></svg><span>2-D viewer</span></a></li>
+        <li data-step="view3d"><a href="#view3dCard" title="Volume, slices, time, animation, recording"><svg class="st-ic"><use href="#i-view3d"/></svg><span>3-D and time</span></a></li>
+      </ul>
+      <p class="st-group">Output</p>
+      <ul>
+        <li data-step="export"><a href="#exportCard" title="Images, tables, figures, provenance"><svg class="st-ic"><use href="#i-export"/></svg><span>Export and figures</span></a></li>
+        <li data-step="assistant" class="is-planned" aria-disabled="true"><span class="st-planned" title="An assistant that proposes a workflow for your approval is planned. Nothing runs from here yet."><svg class="st-ic"><use href="#i-assistant"/></svg><span>Assistant</span><em>Planned</em></span></li>
+      </ul>
+    </nav>
+    <p class="st-rail-note">Images stay in this browser. The trained model in Segmentation sends one plane to the Lab server, only after you agree.</p>
   </aside>
 
   <main class="ws-main" id="studioMain">
@@ -71,25 +114,31 @@
     <div id="studioWork" hidden>
       <section class="ws-card st-viewer-card" aria-labelledby="viewTitle" id="viewerCard">
         <div class="st-viewer-head">
-          <h2 id="viewTitle">Image</h2>
-          <div class="st-viewer-tools">
-            <button class="ws-btn ghost small" type="button" id="cropMode" aria-pressed="false">Select crop area</button>
-            <button class="ws-btn ghost small" type="button" id="zoomOut" aria-label="Zoom out">−</button>
-            <span class="ws-muted st-zoom" id="zoomLevel" aria-live="polite">100%</span>
-            <button class="ws-btn ghost small" type="button" id="zoomIn" aria-label="Zoom in">+</button>
-            <button class="ws-btn ghost small" type="button" id="fitView">Fit</button>
+          <h2 id="viewTitle" class="st-sr">Image viewer</h2>
+          <div class="st-viewer-tools" role="toolbar" aria-label="Viewer">
+            <button class="st-tool" type="button" id="cropMode" aria-pressed="false" title="Select a crop area (C)"><svg class="st-ic"><use href="#i-crop"/></svg><span>Select crop area</span></button>
+            <span class="st-tool-sep" aria-hidden="true"></span>
+            <button class="st-tool" type="button" id="zoomOut" aria-label="Zoom out" title="Zoom out (-)">−</button>
+            <span class="st-zoom" id="zoomLevel" aria-live="polite">100%</span>
+            <button class="st-tool" type="button" id="zoomIn" aria-label="Zoom in" title="Zoom in (+)">+</button>
+            <button class="st-tool" type="button" id="fitView" title="Fit to the viewer (F)">Fit</button>
+            <button class="st-tool" type="button" id="zoomActual" title="Actual size, one image pixel per screen pixel (1)">1:1</button>
+            <span class="st-tool-sep" aria-hidden="true"></span>
+            <button class="st-tool" type="button" id="overlayToggle" aria-pressed="true" title="Show or hide overlays (O)">Overlays</button>
+            <button class="st-tool" type="button" id="viewFull" title="Full screen (Shift+F)"><svg class="st-ic"><use href="#i-full"/></svg><span class="st-sr">Full screen</span></button>
           </div>
         </div>
         <div class="st-canvas-wrap" id="canvasWrap">
           <canvas id="studioCanvas" aria-label="Image preview. Display settings change only this view, not the data."></canvas>
           <canvas id="overlayCanvas" aria-hidden="true"></canvas>
         </div>
+        <div class="st-scalebar" id="scaleBar" hidden><i></i><span></span></div>
         <div class="st-sliders">
-          <label id="zWrap" hidden>Z plane <input id="zSlider" type="range" min="0" value="0"> <output id="zOut">1</output></label>
-          <label id="tWrap" hidden>Time point <input id="tSlider" type="range" min="0" value="0"> <output id="tOut">1</output></label>
-          <span class="ws-muted" id="cursorInfo" aria-live="off">Move over the image to read pixel values.</span>
+          <label id="zWrap" hidden>Z <input id="zSlider" type="range" min="0" value="0"> <output id="zOut">1</output></label>
+          <label id="tWrap" hidden>Time <input id="tSlider" type="range" min="0" value="0"> <output id="tOut">1</output></label>
+          <span class="st-cursor" id="cursorInfo" aria-live="off">Move over the image to read pixel values.</span>
         </div>
-        <p class="ws-fine">Display settings below change only what you see. Pixel values stay as recorded until you apply an operation, and every applied operation is listed in the history.</p>
+        <p class="ws-fine st-viewer-note">Display settings change only this view. Pixel values change only through an operation, and every operation is listed in the history.</p>
       </section>
 
       <div class="st-grid">
@@ -251,6 +300,25 @@
     </div>
   </main>
 </div>
+<dialog class="st-keys" id="keysDialog" aria-labelledby="keysTitle">
+  <h2 id="keysTitle">Keyboard shortcuts</h2>
+  <dl>
+    <dt><kbd>Ctrl</kbd> <kbd>Z</kbd></dt><dd>Undo</dd>
+    <dt><kbd>Ctrl</kbd> <kbd>Shift</kbd> <kbd>Z</kbd></dt><dd>Redo</dd>
+    <dt><kbd>F</kbd></dt><dd>Fit image to the viewer</dd>
+    <dt><kbd>1</kbd></dt><dd>Actual size</dd>
+    <dt><kbd>+</kbd> <kbd>-</kbd></dt><dd>Zoom in and out</dd>
+    <dt><kbd>,</kbd> <kbd>.</kbd></dt><dd>Previous and next Z plane</dd>
+    <dt><kbd>Shift</kbd> <kbd>,</kbd> <kbd>.</kbd></dt><dd>Previous and next time point</dd>
+    <dt><kbd>C</kbd></dt><dd>Select a crop area</dd>
+    <dt><kbd>O</kbd></dt><dd>Show or hide overlays</dd>
+    <dt><kbd>B</kbd></dt><dd>Compare with the previous version</dd>
+    <dt><kbd>Shift</kbd> <kbd>F</kbd></dt><dd>Full screen viewer</dd>
+    <dt><kbd>[</kbd></dt><dd>Collapse or expand the tool rail</dd>
+    <dt><kbd>?</kbd></dt><dd>This list</dd>
+  </dl>
+  <button class="ws-btn small" type="button" id="keysClose">Close</button>
+</dialog>
 <div class="st-statusbar" role="region" aria-label="Status">
   <span class="st-status-idle" id="statusIdle">Ready</span>
   <div id="studioMsg" class="st-msg" role="status" aria-live="polite" hidden></div>
@@ -262,6 +330,6 @@
 <script src="assets/studio/boot.js?v=f1e6a9a0a7"></script>
 <script src="assets/bionuclei-config.js"></script>
 <script src="assets/vendor/UTIF-3.1.0.js?v=e3e76115f4"></script>
-<script type="module" src="assets/studio/app.js?v=d4798f5c47"></script>
+<script type="module" src="assets/studio/app.js?v=85cfea3dc7"></script>
 </body>
 </html>

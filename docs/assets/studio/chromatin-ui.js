@@ -76,7 +76,7 @@ export function mount(studio, root) {
         <label>Biological replicate <input id="cmpRep" type="text" maxlength="40" placeholder="1"></label>
         <button class="ws-btn small" type="button" id="cmpAdd" disabled>Add this image's nuclei</button>
       </div>
-      <div class="st-table-wrap" id="cmpSetsWrap" hidden><table class="st-table" id="cmpSets"></table></div>
+      <div class="st-table-wrap" id="cmpSetsWrap" hidden tabindex="0" role="region" aria-label="Groups"><table class="st-table" id="cmpSets"></table></div>
       <div class="st-row">
         <button class="ws-btn ghost small" type="button" id="cmpSave" disabled>Save comparison (JSON)</button>
         <label class="ws-btn ghost small st-file">Load comparison <input id="cmpLoad" type="file" accept=".json,application/json"></label>
@@ -89,7 +89,7 @@ export function mount(studio, root) {
           <label>Group B <select id="cmpB"></select></label>
         </div>
         <div id="cmpPlot" class="st-plot" role="img" aria-label="Distribution of the chosen measurement per condition"></div>
-        <div class="st-table-wrap"><table class="st-table" id="cmpTable"></table></div>
+        <div class="st-table-wrap" tabindex="0" role="region" aria-label="Group comparison"><table class="st-table" id="cmpTable"></table></div>
         <div id="cmpTests"></div>
         <div class="st-row"><button class="ws-btn ghost small" type="button" id="cmpSummaryCsv">Summary CSV</button></div>
       </div>
