@@ -72,10 +72,10 @@ biomcp = "biomcp.cli:main"
 bionuclei-community = "webapp.community_app:main"
 
 [project.urls]
-Homepage = "https://burhanabdullah.github.io/BioNuclei-DomainRobust/"
-Source = "https://github.com/BurhanAbdullah/BioNuclei-DomainRobust"
-Issues = "https://github.com/BurhanAbdullah/BioNuclei-DomainRobust/issues"
-Documentation = "https://github.com/BurhanAbdullah/BioNuclei-DomainRobust/tree/main/docs"
+Homepage = "https://burhanabdullah.github.io/BioNuclei-OpenLab/"
+Source = "https://github.com/BurhanAbdullah/BioNuclei-OpenLab"
+Issues = "https://github.com/BurhanAbdullah/BioNuclei-OpenLab/issues"
+Documentation = "https://github.com/BurhanAbdullah/BioNuclei-OpenLab/tree/main/docs"
 
 [tool.setuptools_scm]
 # Only release tags count. Other tags in this repository (checkpoint-*, evidence-package-*) are ignored.

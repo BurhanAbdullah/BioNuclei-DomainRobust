@@ -12,7 +12,7 @@ def test_public_upload_job_is_restricted_to_upstream_main() -> None:
 
     assert workflow["jobs"]["public-upload-to-agent"]["if"] == (
         "${{ github.event_name != 'pull_request' "
-        "&& github.repository == 'BurhanAbdullah/BioNuclei-DomainRobust' "
+        "&& github.repository == 'BurhanAbdullah/BioNuclei-OpenLab' "
         "&& github.ref == 'refs/heads/main' }}"
     )
     assert workflow["jobs"]["validate-pr"]["if"] == "github.event_name == 'pull_request'"
