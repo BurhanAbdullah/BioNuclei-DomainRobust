@@ -29,7 +29,7 @@ env:
 jobs:
   e6_25pct:
     name: E6 25pct recovery
-    if: ${{ github.repository == 'BurhanAbdullah/BioNuclei-DomainRobust' && github.ref == 'refs/heads/main' }}
+    if: ${{ github.repository == 'BurhanAbdullah/BioNuclei-OpenLab' && github.ref == 'refs/heads/main' }}
     runs-on: ubuntu-latest
     env:
       E4_SOURCE_RUN_ID: ${{ inputs.e4_run_id }}
