@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import numpy as np
 import pytest
+import tifffile
 
 from bionuclei.spatial_calibration import (
     SpatialCalibration,
@@ -174,3 +175,23 @@ def test_shape_descriptors_are_available_without_physical_calibration():
     assert row["circularity"] == pytest.approx(np.pi / 4.0)
     assert "orientation_rad" in row
     assert "area_um2" not in row
+
+
+def test_imagej_file_calibration_from_resolution_tags(tmp_path):
+    """ImageJ writes pixel size as XResolution (pixels per unit) with ResolutionUnit
+    NONE and the unit in its metadata. Seen on a real user upload (0.44 µm/px)."""
+    path = tmp_path / "imagej.tif"
+    tifffile.imwrite(path, np.zeros((8, 8), np.uint16), imagej=True,
+                     resolution=(2.271904, 2.271904), metadata={"unit": "micron"})
+    calibration = read_spatial_calibration(path)
+    assert calibration is not None
+    assert calibration.x_um == pytest.approx(1 / 2.271904)
+    assert calibration.y_um == pytest.approx(1 / 2.271904)
+    assert calibration.source == "ImageJ"
+
+
+def test_imagej_pixel_unit_with_resolution_tags_stays_uncalibrated(tmp_path):
+    path = tmp_path / "imagej_px.tif"
+    tifffile.imwrite(path, np.zeros((8, 8), np.uint16), imagej=True,
+                     resolution=(2.0, 2.0), metadata={"unit": "pixel"})
+    assert read_spatial_calibration(path) is None
