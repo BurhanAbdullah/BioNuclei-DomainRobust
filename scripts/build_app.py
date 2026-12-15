@@ -19,7 +19,7 @@ from pathlib import Path
 
 DOCS = Path(__file__).resolve().parents[1] / "docs"
 SW = DOCS / "sw.js"
-SHELL_PAGES = ["bionuclei-studio.html", "offline.html"]
+SHELL_PAGES = ["app.html", "bionuclei-studio.html", "offline.html"]
 EXTRA = ["manifest.webmanifest", "favicon.ico", "assets/logo-mark.svg", "assets/favicon-32.png",
          "assets/apple-touch-icon.png", "assets/icon-192.png", "assets/icon-512.png",
          "assets/icon-maskable-512.png", "assets/showcase/sample_bbbc039.tif"]
