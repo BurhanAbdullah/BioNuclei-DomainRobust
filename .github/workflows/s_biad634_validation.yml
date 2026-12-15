@@ -44,7 +44,7 @@ jobs:
 
           root = Path('.').resolve()
           provenance = {
-              'repository': 'BurhanAbdullah/BioNuclei-DomainRobust',
+              'repository': 'BurhanAbdullah/BioNuclei-OpenLab',
               'git_commit': git_revision(root),
               'python': sys.version,
               'platform': platform.platform(),

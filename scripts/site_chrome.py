@@ -16,7 +16,7 @@ import sys
 from pathlib import Path
 
 DOCS = Path(__file__).resolve().parents[1] / "docs"
-REPO = "https://github.com/BurhanAbdullah/BioNuclei-DomainRobust"
+REPO = "https://github.com/BurhanAbdullah/BioNuclei-OpenLab"
 
 # Menus: (label, [(href, title, description)]). The current page is marked from these.
 MENUS = [
