@@ -91,6 +91,8 @@ def test_tools_run_through_mcp_with_typed_arguments(runtime, tmp_path):
     assert done["state"] == "succeeded" and done["outputs"] == ["results.json", "segmentation_mask.tif"]
     assert str(tmp_path) not in str(done["result"]), "no local paths reach the browser"
     assert done["provenance"]["approved_by_user"] and len(done["provenance"]["model_sha256"]) == 64
+    assert done["provenance"]["device"] == "cpu", "CPU is the default when no GPU was detected"
+    assert runtime.get("/v1/status").json()["hardware"]["device"] == "cpu"
     assert runtime.get(f"/v1/jobs/{job['job_id']}/files/results.json").json() == {"n_instances": done["result"]["n_instances"]}
     assert runtime.get(f"/v1/jobs/{job['job_id']}/files/..%2Fruntime.key").status_code == 404
     audit = (tmp_path / "ws" / "audit.jsonl").read_text()

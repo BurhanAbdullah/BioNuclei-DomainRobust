@@ -10,6 +10,7 @@ import { readTiff } from '../studio/tiff.js';
 import { writeTiff } from '../studio/export.js';
 
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const hwText = h => !h ? 'this computer' : h.device === 'cuda' ? `GPU (${h.gpu})` : `CPU (${h.cpu_cores} cores${h.ram_gib ? `, ${h.ram_gib} GB` : ''})`;
 const fmt = v => (typeof v === 'number' ? (Number.isInteger(v) ? String(v) : v.toFixed(3)) : esc(v));
 
 function whenStudio() {
@@ -55,7 +56,7 @@ bionuclei-runtime</pre>
       <div class="st-row"><label>Channel <select id="rtChannel"></select></label></div>
       <ol class="rt-plan" id="rtPlan">
         <li><b>Inspect the image</b> <span class="rt-perm" data-perm="read">read</span> <small>BioMCP inspect_image</small></li>
-        <li><b>Segment nuclei with the trained model</b> <span class="rt-perm" data-perm="compute">needs approval</span> <small>BioMCP predict_image, CPU</small></li>
+        <li><b>Segment nuclei with the trained model</b> <span class="rt-perm" data-perm="compute">needs approval</span> <small>BioMCP predict_image, on this computer's CPU or GPU</small></li>
         <li><b>Measure the objects in Studio</b> <span class="rt-perm" data-perm="local">this page</span> <small>same engine and table as manual segmentation</small></li>
       </ol>
       <button class="ws-btn small" type="button" id="rtReview">Review and run</button>
@@ -90,7 +91,7 @@ bionuclei-runtime</pre>
       const listed = await client.tools();
       st.tools = listed.tools || [];
       setState(b.connected ? 'ok' : 'down', b.connected
-        ? `Connected to runtime ${st.status.version} · ${b.name || 'BioMCP'} · trained model ${st.status.model?.present ? 'ready' : 'not downloaded'}`
+        ? `Connected to runtime ${st.status.version} · ${b.name || 'BioMCP'} · trained model ${st.status.model?.present ? 'ready' : 'not downloaded'} · runs on ${hwText(st.status.hardware)}`
         : `Connected, but BioMCP is not running: ${b.error || 'starting'}`);
       $('#rtPairForm').hidden = true; $('#rtUnpair').hidden = false;
       renderTools(); $('#rtFlow').hidden = false; syncChannels();
@@ -127,7 +128,9 @@ bionuclei-runtime</pre>
   function planText() {
     const s = studio.stack, c = +$('#rtChannel').value;
     const cal = s.calibration && s.calibration.x ? `${(+s.calibration.x).toFixed(4)} ${s.calibration.unit || 'µm'} per pixel` : 'no pixel size recorded';
-    return `One plane goes to the runtime on this computer: channel ${c + 1}, Z ${studio.z + 1}, time ${studio.t + 1}, ${s.width} × ${s.height} ${s.dtype}, ${cal}. It is stored encrypted there and is not uploaded anywhere. The trained BioNuclei model segments it on the CPU. The objects then come back to this page and are measured here.`;
+    const hw = st.status?.hardware || {};
+    const where = hw.device === 'cuda' ? `the GPU (${hw.gpu})` : 'the CPU';
+    return `One plane goes to the runtime on this computer: channel ${c + 1}, Z ${studio.z + 1}, time ${studio.t + 1}, ${s.width} × ${s.height} ${s.dtype}, ${cal}. It is stored encrypted there and is not uploaded anywhere. The trained BioNuclei model segments it on ${where} of this computer. The objects then come back to this page and are measured here.`;
   }
   $('#rtReview').addEventListener('click', () => {
     if (!studio.stack) { studio.message('Open an image first.', 'warn'); return; }

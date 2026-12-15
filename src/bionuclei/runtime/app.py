@@ -56,6 +56,7 @@ class RuntimeConfig:
     checkpoint: Path | None = None        # set by the CLI after a SHA-256 check
     mcp_command: list[str] | None = None  # tests can swap the server
     on_code: Any = None                   # called with (code, reason) when a pairing code appears
+    hardware: dict = field(default_factory=lambda: {"device": "cpu"})  # from hardware.detect()
 
 
 @dataclass
@@ -177,6 +178,7 @@ def create_app(cfg: RuntimeConfig) -> FastAPI:
                 "biomcp": {"connected": client.connected, **client.server_info, "restarts": client.restarts,
                            "error": client.last_error},
                 "model": {"present": bool(cfg.checkpoint and cfg.checkpoint.is_file())},
+                "hardware": {k: cfg.hardware.get(k) for k in ("device", "device_reason", "cpu_cores", "ram_gib", "gpu", "platform")},
                 "pairing_required": True, "platform": platform.system()}
 
     @app.post("/v1/pair")
@@ -246,7 +248,7 @@ def create_app(cfg: RuntimeConfig) -> FastAPI:
 
             ctx = CallContext(call_dir=call_dir, output_dir=out_dir,
                               image_path=lambda i: store.materialise_image(i, call_dir),
-                              job_output=job_output, checkpoint=checkpoint)
+                              job_output=job_output, checkpoint=checkpoint, device=cfg.hardware.get("device", "cpu"))
             mcp_args = spec.build(args, ctx)
             job.result = await client.call(spec.name, mcp_args, timeout=spec.timeout_s, cancel=job.cancel,
                                          retries=1 if spec.permission == "read" else 0)
@@ -287,6 +289,7 @@ def create_app(cfg: RuntimeConfig) -> FastAPI:
         job.provenance = {"runtime": {"name": "bionuclei-runtime", "version": RUNTIME_VERSION},
                           "biomcp_server": dict(client.server_info), "tool": spec.name, "permission": spec.permission,
                           "approved_by_user": body.approved, "inputs": args.model_dump(),
+                          "device": cfg.hardware.get("device", "cpu") if spec.permission == "compute" else None,
                           "model_sha256": (_file_sha256(cfg.checkpoint) if spec.permission == "compute" and cfg.checkpoint and cfg.checkpoint.is_file() else None),
                           "status": "Experimental"}
         jobs[job.id] = job
