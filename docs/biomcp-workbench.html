@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'">
+<meta name="referrer" content="strict-origin-when-cross-origin"><title>BioMCP Imaging Workbench | BioNuclei</title>
+<meta name="description" content="Launch an independent local BioMCP imaging workflow or continue in BioNuclei Studio.">
+<link rel="icon" href="assets/logo-mark.svg" type="image/svg+xml"><link rel="stylesheet" href="assets/site.css">
+<style>
+.bw{color:#20212a}.bw .wrap{width:min(1120px,calc(100% - 36px));margin:auto}.bw-hero{padding:68px 0 36px;background:linear-gradient(135deg,#fbf7f8,#fff)}.bw h1{font:600 clamp(2.2rem,5vw,4rem)/1.05 Georgia,serif;margin:14px 0}.bw p{color:#666b76;line-height:1.6}.bw-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;padding:42px 0}.bw-card{border:1px solid #e1e1e6;border-radius:14px;padding:24px;background:white}.bw-card h2{margin:0 0 10px;font-size:1.25rem}.bw-btn{display:inline-block;text-decoration:none;background:#7b1638;color:white;padding:11px 16px;border-radius:8px;font-weight:700;margin:6px 6px 0 0}.bw-btn.alt{background:white;color:#292a31;border:1px solid #ddd}.bw-note{padding:14px 16px;background:#faf5f7;border-left:3px solid #7b1638;margin-top:20px;color:#5b5360}@media(max-width:700px){.bw-grid{grid-template-columns:1fr}}
+</style></head><body class="bw">
+<nav class="site-nav" aria-label="Primary"><div class="wrap nav-inner"><a class="brand" href="index.html"><img src="assets/logo-mark.svg" class="mark" alt="" width="30" height="30"><span>BioNuclei</span></a><div class="nav-links"><a href="biomcp.html">BioMCP</a><a href="bionuclei-studio.html">Studio 1.x</a><a href="bionuclei-studio-2.html">Studio 2.0</a></div></div></nav>
+<header class="bw-hero"><div class="wrap"><div class="s2-eyebrow">Independent imaging interface</div><h1>BioMCP Imaging Workbench</h1><p>Use BioMCP as a standalone scientific tool interface. It is separate from BioNuclei Studio and can be used independently by researchers and MCP-compatible clients.</p></div></header>
+<main class="wrap"><section class="bw-grid">
+<article class="bw-card"><h2>Local BioMCP setup</h2><p>Run image inspection and available scientific MCP tools on your own machine. Install the BioImage extra, run diagnostics and use a local MCP server.</p><pre>git clone https://github.com/BurhanAbdullah/BioMCP.git
+cd BioMCP
+python -m pip install -e '.[bioimage]'
+biomcp list
+biomcp doctor
+biomcp run bioimage</pre><a class="bw-btn" href="https://github.com/BurhanAbdullah/BioMCP">Repository and install guide</a><a class="bw-btn alt" href="https://github.com/BurhanAbdullah/BioMCP/tree/main/tests">Validation tests</a></article>
+<article class="bw-card"><h2>Open BioNuclei Image Studio</h2><p>Use the existing browser-based image viewer and scientific extensions for supported microscopy images. This does not require BioMCP.</p><a class="bw-btn" href="bionuclei-studio.html">Open Studio 1.x</a><a class="bw-btn alt" href="bionuclei-studio-2.html">Studio 2.0 roadmap</a></article>
+</section>
+<p class="bw-note"><strong>Current capability boundary:</strong> BioMCP's currently documented BioImage adapter provides TIFF inspection, intensity summaries and threshold summaries. This page does not claim that integrated 3D/4D analysis or live microscope control is already available. Those features will appear here only after implementation and validation.</p>
+</main><footer><div class="wrap"><p>BioMCP · Independent scientific interoperability.</p></div></footer></body></html>
