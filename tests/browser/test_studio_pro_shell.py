@@ -116,3 +116,57 @@ def test_wide_layout_gives_the_viewer_most_of_the_screen(server, browser):
     assert viewer["width"] > 1100 and viewer["height"] > 900
     tools = page.locator("#channelsCard").bounding_box()
     assert tools["x"] > viewer["x"] + viewer["width"]
+
+
+def test_results_table_sorts_filters_and_follows_image_selection(server, browser, tmp_path):
+    page = browser.new_page(service_workers="block", accept_downloads=True)
+    open_sample(page, server)
+    page.click("#morphRun")
+    page.wait_for_selector("#morphTableWrap:not([hidden])", timeout=60000)
+    total = int(page.inner_text("#morphCount").split()[0])
+    headers = page.eval_on_selector_all("#morphTable thead th", "t => t.map(x => x.innerText.trim())")
+    assert headers[:2] == ["Object", "Area px"]
+    assert "Area µm²" not in headers, "the sample has no pixel size, so no physical columns"
+
+    # Sort by area, largest first.
+    page.click("#morphTable button[data-sort='area_px']")
+    page.click("#morphTable button[data-sort='area_px']")
+    assert page.get_attribute("#morphTable th:nth-child(2)", "aria-sort") == "descending"
+    areas = [float(x) for x in page.eval_on_selector_all("#morphTable tbody tr td:nth-child(2)", "t => t.slice(0, 20).map(x => x.innerText.replace(/,/g, ''))")]
+    assert areas == sorted(areas, reverse=True)
+
+    # Filter by a condition, then by ids, then a mistake.
+    page.fill("#morphFilter", "area > 800")
+    kept = page.eval_on_selector_all("#morphTable tbody tr td:nth-child(2)", "t => t.map(x => +x.innerText.replace(/,/g, ''))")
+    assert kept and all(a > 800 for a in kept)
+    assert page.inner_text("#morphCount") == f"{len(kept)} of {total} objects"
+    with page.expect_download() as d:
+        page.click("#morphCsvShown")
+    lines = open(d.value.path()).read().strip().splitlines()
+    assert lines[0].startswith("object_id,area_px") and len(lines) == len(kept) + 1
+    page.fill("#morphFilter", "3, 7")
+    assert sorted(page.eval_on_selector_all("#morphTable tbody tr", "t => t.map(x => +x.dataset.id)")) == [3, 7]
+    page.fill("#morphFilter", "area is big")
+    assert page.is_visible("#morphFilterErr") and "Could not read" in page.inner_text("#morphFilterErr")
+    page.fill("#morphFilter", "")
+
+    # Columns can be shown and hidden.
+    page.click(".st-colpick summary")
+    page.check("#morphCols input[data-col='orientation_deg']")
+    assert "Orientation °" in page.eval_on_selector_all("#morphTable thead th", "t => t.map(x => x.innerText.trim())")
+
+    # Picking an object on the image selects its row and brings it into view.
+    page.check("#morphCols input[data-col='centroid_x']")
+    page.check("#morphCols input[data-col='centroid_y']")
+    page.click(".st-colpick summary")
+    cols = page.eval_on_selector_all("#morphTable thead th button", "t => t.map(x => x.dataset.sort)")
+    row = page.eval_on_selector("#morphTable tbody tr:last-child", "t => [...t.children].map(c => c.innerText.replace(/,/g, ''))")
+    oid, cx, cy = int(row[0]), float(row[cols.index("centroid_x")]), float(row[cols.index("centroid_y")])
+    page.click("#morphSelect")
+    box = page.locator("#studioCanvas").bounding_box()
+    size = page.evaluate("[document.getElementById('studioCanvas').width, document.getElementById('studioCanvas').height]")
+    page.mouse.click(box["x"] + (cx + 0.5) / size[0] * box["width"], box["y"] + (cy + 0.5) / size[1] * box["height"])
+    page.wait_for_selector(f"#morphTable tr[data-id='{oid}'].is-selected", timeout=5000)
+    visible = page.eval_on_selector("#morphTable tr.is-selected", "tr => { const w = tr.closest('.st-table-wrap').getBoundingClientRect(), r = tr.getBoundingClientRect(); return r.top >= w.top - 1 && r.bottom <= w.bottom + 1; }")
+    assert visible, "the selected row scrolls into view"
+    assert page.inner_text("#morphSelInfo").startswith(f"Object {oid}:")
