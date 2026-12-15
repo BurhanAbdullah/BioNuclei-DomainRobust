@@ -24,10 +24,21 @@ def inspect_image(input_path: str) -> dict:
 
 @server.tool()
 def predict_image(input_path: str, checkpoint: str, output_dir: str, device: str = "cpu") -> dict:
+    """Stand-in for the model: objects are connected regions above the mean, at least 20 pixels."""
+    from scipy import ndimage
+
     out = Path(output_dir)
     out.mkdir(parents=True, exist_ok=True)
-    (out / "results.json").write_text('{"n_instances": 2}')
-    return {"n_instances": 2, "where": str(out)}
+    image = np.asarray(tifffile.imread(input_path)).astype(float)
+    labels, n = ndimage.label(image > image.mean())
+    sizes = np.bincount(labels.ravel())
+    keep = sizes >= 20
+    keep[0] = False
+    labels = (np.cumsum(keep) * keep)[labels].astype(np.uint16)
+    count = int(labels.max())
+    tifffile.imwrite(out / "segmentation_mask.tif", labels)
+    (out / "results.json").write_text(f'{{"n_instances": {count}}}')
+    return {"n_instances": count, "decoder": "stand-in threshold", "where": str(out)}
 
 
 if __name__ == "__main__":
