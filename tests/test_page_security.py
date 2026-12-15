@@ -43,7 +43,7 @@ def test_every_page_has_a_strict_script_policy():
 def test_inline_scripts_only_when_pinned_by_hash_and_no_inline_handlers():
     for page, text in pages():
         allowed = set(policy(text).get("script-src", [])[1:])
-        for body in re.findall(r"<script(?![^>]*\bsrc=)(?![^>]*application/ld\+json)[^>]*>(.*?)</script\s*>", text, re.S | re.I):
+        for body in re.findall(r"<script(?![^>]*\bsrc=)(?![^>]*application/ld\+json)[^>]*>(.*?)</script[^>]*>", text, re.S | re.I):
             digest = "'sha256-" + base64.b64encode(hashlib.sha256(body.encode()).digest()).decode() + "'"
             assert digest in allowed, (page.name, "inline script not pinned in the policy")
         assert not re.search(r"\son[a-z]+\s*=\s*[\"']", text, re.I), page.name
