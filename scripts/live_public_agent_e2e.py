@@ -37,6 +37,16 @@ REQUIRED_MEASUREMENT_COLUMNS = frozenset({"instance_id", "area_pixels", "centroi
 ANALYSIS_TIMEOUT_MS = int(os.environ.get("BIONUCLEI_ANALYSIS_TIMEOUT_MS", "1200000"))
 
 
+
+def github_api_headers() -> dict[str, str]:
+    """Headers for GitHub API reads. In Actions the job's read-only token lifts the
+    anonymous rate limit that shared runners hit (HTTP 403)."""
+    headers = {"Accept": "application/vnd.github+json", "X-GitHub-Api-Version": "2022-11-28"}
+    token = os.environ.get("GITHUB_TOKEN", "").strip()
+    if token:
+        headers["Authorization"] = f"Bearer {token}"
+    return headers
+
 def build_uint16_fixture(path: Path) -> str:
     """Create a deterministic, microscopy-like 512x512 uint16 TIFF with a 65535 sentinel."""
     image = np.full((512, 512), 512, dtype=np.uint16)
@@ -275,7 +285,7 @@ def main() -> None:
             # it must not be used to validate a code revision it does not contain.
             main_commit_response = requests.get(
                 "https://api.github.com/repos/BurhanAbdullah/BioNuclei-DomainRobust/commits/main",
-                headers={"Accept": "application/vnd.github+json"},
+                headers=github_api_headers(),
                 timeout=20,
             )
             state["latest_main_commit_http_status"] = main_commit_response.status_code
@@ -292,7 +302,7 @@ def main() -> None:
             comparison = requests.get(
                 "https://api.github.com/repos/BurhanAbdullah/BioNuclei-DomainRobust/compare/"
                 f"{deployed_commit}...{expected_main_commit}",
-                headers={"Accept": "application/vnd.github+json"},
+                headers=github_api_headers(),
                 timeout=20,
             )
             state["render_main_comparison_http_status"] = comparison.status_code
