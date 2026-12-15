@@ -5,7 +5,7 @@
   "description": "Segment and measure nuclei in fluorescence microscopy images. Image Studio works offline on your device.",
   "lang": "en",
   "dir": "ltr",
-  "start_url": "./bionuclei-studio.html?source=app",
+  "start_url": "./app.html?source=app",
   "scope": "./",
   "display": "standalone",
   "display_override": [
@@ -75,9 +75,20 @@
       ]
     },
     {
-      "name": "Lab",
-      "short_name": "Lab",
-      "url": "./bionuclei-lab.html?source=app-shortcut",
+      "name": "Sign in",
+      "short_name": "Sign in",
+      "url": "./bionuclei-app.html?access=signin",
+      "icons": [
+        {
+          "src": "assets/icon-192.png",
+          "sizes": "192x192"
+        }
+      ]
+    },
+    {
+      "name": "Continue as guest",
+      "short_name": "Guest",
+      "url": "./bionuclei-app.html?access=guest",
       "icons": [
         {
           "src": "assets/icon-192.png",

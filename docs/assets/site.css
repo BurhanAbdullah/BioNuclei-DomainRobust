@@ -423,3 +423,27 @@ body .site-hero::before,body .site-hero::after{display:none}
 .install-app{margin:var(--space-6) 0;padding:var(--space-5) var(--space-6);border-radius:12px;background:#f6ebef}
 .install-app h2{margin-top:0}
 .install-app ul{margin:0;padding-left:1.2em}
+/* installed app: welcome screen */
+.app-start{margin:0}
+.app-start-screen{min-height:100vh;min-height:100dvh;display:grid;place-items:center;background:linear-gradient(180deg,#5c0f29 0%,#4d0c25 100%);color:#fff;padding:env(safe-area-inset-top) 20px env(safe-area-inset-bottom)}
+.app-start-main{width:min(440px,100%);text-align:center;padding:40px 0}
+.app-start-logo{border-radius:22px;box-shadow:0 18px 40px -12px rgba(0,0,0,.5)}
+.app-start h1{color:#fff;margin:20px 0 6px;font-size:clamp(2.2rem,7vw,2.8rem)}
+.app-start-lead{color:#f3dfe6;margin:0 0 28px}
+.app-start-account{display:grid;gap:12px}
+.app-start-account .btn{width:100%;justify-content:center;min-height:48px;font-size:var(--fs-md)}
+.app-start .btn.primary{background:#fff!important;color:#7b1638!important;border-color:#fff!important}
+.app-start .btn:not(.primary){background:transparent;color:#fff;border:1px solid rgba(255,255,255,.55)}
+.app-start .btn:not(.primary):hover,.app-start .btn:not(.primary):focus-visible{background:rgba(255,255,255,.1);border-color:#fff;color:#fff}
+.app-start .app-start-guest{border-style:dashed}
+.app-start [aria-disabled="true"]{opacity:.45;pointer-events:none}
+.app-start-offline{margin:14px 0 0;padding:10px 14px;border-radius:10px;background:rgba(255,255,255,.12);color:#fff;font-size:var(--fs-sm)}
+.app-start-studio{display:grid;gap:4px;margin-top:28px;padding:16px 18px;border-radius:14px;background:#fff;color:#1b1b1f;text-decoration:none;text-align:left}
+.app-start-studio b{font-family:var(--display);font-weight:600;font-size:var(--fs-md);color:#7b1638}
+.app-start-studio span{font-size:var(--fs-sm);color:#4a3a41}
+.app-start-studio:hover,.app-start-studio:focus-visible{color:#1b1b1f;box-shadow:0 0 0 3px #f0b8ca}
+.app-start-foot{margin-top:22px;font-size:var(--fs-xs);color:#e3bccb}
+.app-start :focus-visible{outline-color:#f0b8ca!important}
+.install-video{margin:var(--space-5) 0}
+.install-video video{width:100%;height:auto;border-radius:10px;display:block;background:#000}
+.install-video figcaption{font-size:var(--fs-xs);color:var(--graphite);margin-top:6px}
