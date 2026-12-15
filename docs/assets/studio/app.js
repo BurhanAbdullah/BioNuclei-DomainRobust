@@ -22,6 +22,8 @@ export const studio = {
   // A module that loads after an image was opened learns about it straight away.
   onChange(fn) { state.listeners.push(fn); if (state.current) fn(state.current); },
   redraw: () => draw(),
+  // Apply a recorded operation to the current image, with undo, history and status messages.
+  apply: (label, fn) => applyOp(label, fn),
   // Run a heavy task from tasks.js in a Web Worker with a Cancel button. Resolves to the
   // result, or to null after a cancel or an error (the status line then says which).
   task: (label, op, args) => busy(label, signal => runTask(op, args, { signal }), { cancellable: true }),
@@ -603,7 +605,7 @@ import('./organelle-ui.js?v=94e1a21d49').then(m => m.mount(studio, $('organelleM
   $('organelleMount').innerHTML = '<p class="st-note">The organelle module could not be loaded. Reload the page to try again.</p>';
   console.error(e);
 });
-import('./view3d-ui.js?v=a3c1412dd4').then(m => m.mount(studio, $('view3dMount'))).catch(e => {
+import('./view3d-ui.js?v=ea9d58e59e').then(m => m.mount(studio, $('view3dMount'))).catch(e => {
   $('view3dMount').innerHTML = '<p class="st-note">The 3-D module could not be loaded. Reload the page to try again.</p>';
   console.error(e);
 });

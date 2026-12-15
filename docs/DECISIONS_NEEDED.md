@@ -80,3 +80,22 @@ Update (15 Dec 2026): installable app and load test.
 - A local copy of the Lab server with production limits answered 1000 simultaneous users and 1000 simultaneous uploads with no failures (see `COMPUTE_BUDGET.md`). It runs 2 analyses at a time and queues 8. Everyone else gets a clear "busy, try again in a minute".
 - For a million app installs, GitHub Pages traffic becomes the limit: about 2 TB in total over time, against a soft cap of 100 GB a month. Option 2 above (a host without a bandwidth cap) covers this at no cost.
 - App store listings (Apple App Store, Google Play) cost money (Apple 99 USD a year, Google 25 USD once) and were not set up.
+
+## D14. Keeping code and methods secret
+
+Request (15 Dec 2026): make the app and site reverse-engineering proof, so that only the repository owner knows how it works.
+
+Facts:
+- The repository is public. Anyone can read the code, tests, documents and history.
+- Code that runs in a visitor's browser (Image Studio, the site) is always downloadable and readable. Minifying or obfuscating it only slows a reader down.
+- Code that runs only on the server (the Lab model, decoding, reports, keys) is not visible to visitors. Only its answers are.
+- Making the repository private does not delete copies made while it was public.
+
+Options:
+1. Stay open source and keep secrets out of the repository (today's setup). Cost: none.
+2. Make the repository private and move the site to a host that serves private repositories for free (for example Cloudflare Pages). The Render server keeps deploying from the private repository. Visitors still receive the browser code. Cost: none, needs the owner's accounts and a URL decision (the GitHub Pages address would stop working).
+3. Option 2 plus moving valuable logic out of the browser into the server, accepting slower or online-only features. Cost: engineering time, and more server load against the no-budget limit (D13).
+4. Keep GitHub Pages with a private repository. Needs a paid GitHub plan. Cost: money, so not done without approval.
+
+Recommendation: decide D7 (IP strategy) first. If methods must stay secret, take option 2 and choose per feature what moves to the server.
+

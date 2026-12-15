@@ -488,12 +488,43 @@ export function mount(studio, root) {
   window.addEventListener('resize', () => { if (st.built) fitCanvas(); });
   modeHelp();
 
+  // When the image cannot be shown in 3-D as read, offer the conversions that would make it 3-D or 4-D.
+  function renderNeed(s) {
+    const box = q('#v3Need');
+    const n = s.planes.length, C = s.sizeC;
+    const perC = n / C;
+    const parts = [`<p>The 3-D view needs a Z-stack. This image is read as ${s.sizeZ} Z plane, ${s.sizeT} time point${s.sizeT === 1 ? '' : 's'} and ${C} channel${C === 1 ? '' : 's'}.</p>`];
+    const opts = [];
+    if (s.sizeT > 1) opts.push(`<button class="ws-btn small" type="button" data-v3conv="t2z">Use the ${s.sizeT} time points as Z planes (3-D)</button>`);
+    if (s.sizeT === 1 && C > 1) opts.push(`<button class="ws-btn small" type="button" data-v3conv="c2z">Use the ${C} channels as Z planes (3-D)</button>`);
+    if (perC >= 4) opts.push(`<span class="v3-split"><label>Z planes per time point <input id="v3Zper" type="number" min="2" max="${perC}" step="1" value="${Math.max(2, Math.round(Math.sqrt(perC)))}"></label> <button class="ws-btn small" type="button" data-v3conv="zt">Split into Z and time (4-D)</button></span>`);
+    if (opts.length) parts.push(`<p>Convert it here. Each change is recorded and can be undone.</p><div class="v3-conv">${opts.join('')}</div><p class="v3-convmsg" role="status"></p>`);
+    else parts.push('<p>A single 2-D plane has no depth to show. Open a Z-stack (TIFF or OME-TIFF with several planes) to view it in 3-D.</p>');
+    box.innerHTML = parts.join('');
+    box.querySelectorAll('[data-v3conv]').forEach(b => b.addEventListener('click', () => convert(b.dataset.v3conv)));
+  }
+
+  async function convert(kind) {
+    const s = studio.stack; if (!s) return;
+    const n = s.planes.length, C = s.sizeC, say = t => { const m = q('.v3-convmsg'); if (m) m.textContent = t; };
+    const { reinterpretPages } = await import('./ops.js?v=3511a9de80');
+    let sizes;
+    if (kind === 't2z') sizes = { sizeC: C, sizeZ: s.sizeT * s.sizeZ, sizeT: 1 };
+    else if (kind === 'c2z') sizes = { sizeC: 1, sizeZ: C * s.sizeZ, sizeT: 1 };
+    else {
+      const z = Math.round(+q('#v3Zper').value), per = n / C;
+      if (!(z >= 2) || per % z) { say(`${per} planes per channel do not split evenly into ${z || '?'} Z planes. Choose a number that divides ${per}.`); return; }
+      sizes = { sizeC: C, sizeZ: z, sizeT: per / z };
+    }
+    await studio.apply('Converting axes…', () => reinterpretPages(s, { ...sizes, order: 'CZT' }));
+  }
+
   let last = null;
   studio.onChange(s => {
     q('#v3Empty').hidden = !!s;
     const ok = s && s.sizeZ > 1;
     q('#v3Need').hidden = !s || ok;
-    q('#v3Need').textContent = s ? `The 3-D view needs a Z-stack. This image has ${s.sizeZ} Z plane, so it can only be shown in 2-D. If the planes were read as time points or channels, fix that under Inspect.` : '';
+    if (s && !ok) renderNeed(s);
     q('#v3Body').hidden = !ok;
     if (s !== last) {
       if (st.built && st.built.stack !== s) { stopAnim(); if (st.rec) stopRecording(); st.built = null; q('#v3Main').hidden = true; q('#v3Info').textContent = 'The image changed. Build the 3-D view again to show it.'; }
