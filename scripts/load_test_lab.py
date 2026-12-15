@@ -7,8 +7,16 @@ Wave 1: every user opens the Lab (health, algorithm list, guest session).
 Wave 2: every user uploads an image at the same moment. Each user has its own address.
 Prints status counts, latencies, health latency during the burst and the server's peak memory.
 """
-import asyncio, os, secrets, signal, statistics, subprocess, sys, time, json
-import httpx, psutil
+import asyncio
+import os
+import secrets
+import signal
+import subprocess
+import sys
+import time
+import json
+import httpx
+import psutil
 PORT=8811; BASE=f"http://127.0.0.1:{PORT}"; N=int(os.environ.get("N","1000"))
 REPO=os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SAMPLE=open(os.environ.get("SAMPLE_FILE",f"{REPO}/docs/assets/showcase/sample_bbbc039.tif"),"rb").read()

@@ -193,6 +193,7 @@ class UploadGateMiddleware:
         self.inflight = 0
 
     async def __call__(self, scope, receive, send):
+        """Pass the request on, or answer 429 before its body is read."""
         if scope.get("type") != "http" or scope.get("method") != "POST" or scope.get("path") not in self.paths:
             return await self.app(scope, receive, send)
         reason = None
