@@ -509,7 +509,9 @@ def test_trained_model_client_sends_one_plane_only_after_consent(server, browser
             return route.fulfill(json={"deleted": True}, headers=cors)
         return route.fulfill(status=404, headers=cors)
 
-    page = browser.new_page(viewport={"width": 1280, "height": 900})
+    # page.route misses requests that pass through the site service worker, and the
+    # request then reaches the real server (CI, Dec 2026). Block it so the mock holds.
+    page = browser.new_page(viewport={"width": 1280, "height": 900}, service_workers="block")
     page.route(f"{api}/**", handle)
     page.goto(f"{server}/bionuclei-studio.html")
     page.set_input_files("#studioFile", str(img))

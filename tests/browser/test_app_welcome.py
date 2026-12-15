@@ -47,7 +47,9 @@ def test_sign_in_and_create_account_open_the_matching_form(server, browser, choi
 
 
 def test_continue_as_guest_starts_a_guest_session(server, browser):
-    page = browser.new_page(viewport={"width": 1280, "height": 900})
+    # page.route misses requests that pass through the site service worker, and the
+    # request then reaches the real server (CI, Dec 2026). Block it so the mock holds.
+    page = browser.new_page(viewport={"width": 1280, "height": 900}, service_workers="block")
     calls = []
 
     def fake(route):
