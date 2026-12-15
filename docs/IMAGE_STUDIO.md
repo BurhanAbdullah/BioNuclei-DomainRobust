@@ -5,7 +5,33 @@ Image Studio is the browser workspace at `bionuclei-studio.html`. It opens micro
 
 ## Layout
 
-On screens 1200 pixels wide or more the Studio works like a desktop application. The image stays in view in the centre while the tools scroll in a column beside it. The rail on the left lists the nine steps, jumps to a step when clicked and highlights the step in view. The top bar shows the open image with its size, channels, Z planes, time points and pixel type, plus Undo, Redo and Export. The status bar at the bottom shows progress and messages, the Cancel button for long tasks and the number of operations in the history. Ctrl+Z (Cmd+Z) undoes and Ctrl+Shift+Z redoes, except while typing in a field. On narrower screens the page is one column, as before.
+![Image Studio at 1440 pixels wide, with the sample image segmented](assets/screenshots/studio/segmented_1440.jpg)
+
+On screens 1200 pixels wide or more the Studio works like a desktop application, in three parts.
+
+- **Tool rail** on the left, grouped as Project, Image, Analysis, View and Output. It highlights the tool in view and opens a collapsed tool when clicked. It collapses to icons with the arrow at its top or the `[` key, and remembers that choice. Tracking and the assistant are marked Planned and do nothing yet.
+- **Viewer** in the centre, on a dark background, always in view. The toolbar has crop selection, zoom, Fit, 1:1 (one image pixel per screen pixel), overlays on or off, and full screen. Below the image are the Z and time sliders and the pixel readout. A scale bar appears when the file records a pixel size in µm, and it follows the zoom. Files without a pixel size get no scale bar.
+- **Tool panels** on the right, which scroll beside the viewer. Each panel collapses to its title and remembers that. Moving keyboard focus into a collapsed panel opens it. Drag the edge of the viewer, or focus it and press the arrow keys, to change the panel width.
+
+The top bar shows the open image with its size, channels, Z planes, time points and pixel type, plus Undo, Redo, Save session and Export. "Local processing" says that the Studio runs in this tab. The trained-model status reads "not checked" until you choose the trained model in Segmentation, and then reports what that check found. The Studio never shows a model as available without asking the server.
+
+The status bar at the bottom shows progress and messages, the Cancel button for long tasks and the number of operations in the history.
+
+Keyboard shortcuts, outside text fields (press `?` in the Studio for this list):
+
+| Key | Action |
+|---|---|
+| Ctrl+Z, Ctrl+Shift+Z | Undo, redo (Cmd on a Mac) |
+| F, 1, + and - | Fit, actual size, zoom in and out |
+| `,` and `.` | Previous and next Z plane, with Shift for time points |
+| C, O, B | Crop selection, overlays, compare with the previous version |
+| Shift+F | Full screen viewer |
+| `[` | Collapse or expand the tool rail |
+
+Below 1200 pixels the page is one column with the viewer first. Between 981 and 1199 pixels the rail shows icons only. On phones the tools become a strip that scrolls sideways.
+
+Layout preferences (rail, collapsed panels, panel width) are kept in this browser's local storage. Nothing about the image is stored there.
+
 ## What it reads
 
 TIFF, multipage TIFF, ImageJ hyperstacks and OME-TIFF. Pixel types are 8 and 16-bit unsigned integers and 32-bit float. Uncompressed, LZW, Deflate and PackBits files are supported. Files up to 200 MiB and planes up to 50 million pixels are accepted.

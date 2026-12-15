@@ -4,7 +4,7 @@
 import { readTiff } from './tiff.js?v=ac117b5aeb';
 import { getPlane, planeStats, describe, StudioError, typeRange, SOFTWARE } from './stack.js?v=6bec6dc6d3';
 import { mountTour } from './tour.js?v=87a59a6e31';
-import { mountWorkstation } from './workstation.js?v=ade5262f57';
+import { mountWorkstation } from './workstation.js?v=fced9d7d8e';
 import { buildSession, parseSession, replaySession } from './session.js?v=aa62b36daf';
 import { runTask } from './offload.js?v=d4ccd32c14';
 import { crop, cropZT, splitChannel, mergeChannels, reinterpretPages, project, backgroundPreview, BACKGROUND_METHODS, estimateSeconds } from './ops.js?v=3511a9de80';
@@ -22,6 +22,11 @@ export const studio = {
   // A module that loads after an image was opened learns about it straight away.
   onChange(fn) { state.listeners.push(fn); if (state.current) fn(state.current); },
   redraw: () => draw(),
+  // Display zoom: null means fit to the viewer. Listeners hear every change (scale bar).
+  get scale() { return state.current ? currentScale() : null; },
+  setZoom(z) { state.zoom = z; applyZoom(); },
+  zoomListeners: [],
+  onZoom(fn) { this.zoomListeners.push(fn); },
   // Apply a recorded operation to the current image, with undo, history and status messages.
   apply: (label, fn) => applyOp(label, fn),
   // Run a heavy task from tasks.js in a Web Worker with a Cancel button. Resolves to the
@@ -80,7 +85,8 @@ function setStep(step) {
   document.querySelectorAll('#studioSteps li').forEach(li => {
     const order = ['open', 'inspect', 'process', 'morph', 'foci', 'chromatin', 'organelles', 'view3d', 'export'];
     li.classList.toggle('is-active', li.dataset.step === step);
-    li.classList.toggle('is-done', order.indexOf(li.dataset.step) < order.indexOf(step));
+    const at = order.indexOf(li.dataset.step); // tools outside the step order are never "done"
+    li.classList.toggle('is-done', at >= 0 && at < order.indexOf(step));
   });
 }
 
@@ -210,7 +216,10 @@ function draw() {
 // Display scale only. Fit scales the image to the viewer, small images included.
 function fitScale() {
   const s = viewStack(), wrap = $('canvasWrap');
-  const availW = Math.max(100, wrap.clientWidth), availH = Math.max(200, window.innerHeight * 0.7);
+  // On wide screens the viewer has a fixed height, so fit to it. Elsewhere the page scrolls.
+  const boxed = window.matchMedia('(min-width:1200px)').matches && wrap.clientHeight > 200;
+  const availW = Math.max(100, wrap.clientWidth - (boxed ? 24 : 0));
+  const availH = boxed ? wrap.clientHeight - 24 : Math.max(200, window.innerHeight * 0.7);
   return Math.min(availW / s.width, availH / s.height);
 }
 function currentScale() { return state.zoom ?? fitScale(); }
@@ -229,6 +238,7 @@ function applyZoom() {
   canvas.style.height = `${Math.round(v.height * scale)}px`;
   $('zoomLevel').textContent = `${Math.round(scale * 100)}%`;
   syncOverlay();
+  studio.zoomListeners.forEach(fn => fn(scale));
 }
 
 function syncOverlay() {
@@ -450,6 +460,7 @@ function wire() {
   $('tSlider').addEventListener('input', e => { state.t = +e.target.value; $('tOut').textContent = `${state.t + 1} / ${state.current.sizeT}`; state.previewCache = null; buildChannels(); draw(); state.listeners.forEach(fn => fn(state.current)); });
   window.addEventListener('resize', () => { if (state.current) { applyZoom(); drawOverlay(); } });
   $('fitView').addEventListener('click', () => { state.zoom = null; applyZoom(); });
+  $('zoomActual')?.addEventListener('click', () => { state.zoom = 1; applyZoom(); });
   $('zoomIn').addEventListener('click', () => { state.zoom = Math.min(32, currentScale() * 1.5); applyZoom(); });
   $('zoomOut').addEventListener('click', () => { state.zoom = Math.max(0.05, currentScale() / 1.5); applyZoom(); });
 
@@ -590,18 +601,18 @@ wire();
 setStep('open');
 document.documentElement.dataset.studio = SOFTWARE;
 // Morphology mounts first so that its objects can feed the foci panel.
-import('./morph-ui.js?v=97bdb1b527').then(m => m.mount(studio, $('morphMount'))).catch(e => {
+import('./morph-ui.js?v=00b5cc026f').then(m => m.mount(studio, $('morphMount'))).catch(e => {
   $('morphMount').innerHTML = '<p class="st-note">The morphology module could not be loaded. Reload the page to try again.</p>';
   console.error(e);
-}).finally(() => import('./foci-ui.js?v=fad118e585').then(m => m.mount(studio, $('fociMount'))).catch(e => {
+}).finally(() => import('./foci-ui.js?v=e883ff940a').then(m => m.mount(studio, $('fociMount'))).catch(e => {
   $('fociMount').innerHTML = '<p class="st-note">The foci module could not be loaded. Reload the page to try again.</p>';
   console.error(e);
 }));
-import('./chromatin-ui.js?v=702fc74032').then(m => m.mount(studio, $('chromatinMount'))).catch(e => {
+import('./chromatin-ui.js?v=2d89979837').then(m => m.mount(studio, $('chromatinMount'))).catch(e => {
   $('chromatinMount').innerHTML = '<p class="st-note">The chromatin module could not be loaded. Reload the page to try again.</p>';
   console.error(e);
 });
-import('./organelle-ui.js?v=94e1a21d49').then(m => m.mount(studio, $('organelleMount'))).catch(e => {
+import('./organelle-ui.js?v=c3bb162633').then(m => m.mount(studio, $('organelleMount'))).catch(e => {
   $('organelleMount').innerHTML = '<p class="st-note">The organelle module could not be loaded. Reload the page to try again.</p>';
   console.error(e);
 });

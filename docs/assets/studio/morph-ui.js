@@ -72,7 +72,7 @@ export function mount(studio, root) {
       </div>
       <div id="morphTableWrap" hidden>
         <h3>Measurements</h3>
-        <div class="st-table-wrap"><table class="st-table" id="morphTable"></table></div>
+        <div class="st-table-wrap" tabindex="0" role="region" aria-label="Object measurements"><table class="st-table" id="morphTable"></table></div>
         <details class="st-defs"><summary>How each measurement is defined</summary><dl id="morphDefs"></dl></details>
         <div class="st-row">
           <button class="ws-btn small" type="button" id="morphCsv">Objects CSV</button>

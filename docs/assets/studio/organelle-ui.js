@@ -125,7 +125,7 @@ export function mount(studio, root) {
           <div class="st-tabs" id="orgTabs" role="tablist"></div>
           <dl class="st-meta" id="orgSummary"></dl>
           <p class="st-note" id="orgStale" hidden>The image changed after the analysis. Run it again before exporting.</p>
-          <div class="st-table-wrap" id="orgTableWrap"><table class="st-table" id="orgTable"></table></div>
+          <div class="st-table-wrap" id="orgTableWrap" tabindex="0" role="region" aria-label="Organelle measurements"><table class="st-table" id="orgTable"></table></div>
           <div class="st-row" id="orgExports"></div>
         </div>
       </div>
