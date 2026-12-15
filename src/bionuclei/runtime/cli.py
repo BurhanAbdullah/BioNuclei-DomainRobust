@@ -65,15 +65,18 @@ def cmd_start(args) -> int:
     if not port_free(args.port):
         print(f"Port {args.port} on 127.0.0.1 is in use. Is the runtime already running? Or use --port.", file=sys.stderr)
         return 2
+    from .hardware import describe, detect
     checkpoint = cached_checkpoint()
+    hardware = detect(args.device)
     origins = {PUBLIC_ORIGIN, *args.allow_origin}
     cfg = RuntimeConfig(workspace=args.workspace, port=args.port, origins=origins,
-                        retention_hours=args.retention_hours, checkpoint=checkpoint, on_code=print_code)
+                        retention_hours=args.retention_hours, checkpoint=checkpoint, on_code=print_code, hardware=hardware)
     print(f"BioNuclei local runtime {RUNTIME_VERSION} (Experimental)")
     print(f"  Listening on http://127.0.0.1:{args.port} (this computer only)")
     print(f"  Workspace:   {Path(args.workspace).expanduser()} (encrypted, kept {args.retention_hours:g} h)")
     print(f"  Websites:    {', '.join(sorted(origins))}")
     print(f"  Model:       {'ready' if checkpoint else 'not downloaded (run: bionuclei-runtime fetch-model)'}")
+    print(f"  Runs on:     {describe(hardware)} ({hardware['device_reason']})")
     app = create_app(cfg)
     uvicorn.run(app, host="127.0.0.1", port=args.port, log_level="warning", server_header=False, date_header=False)
     return 0
@@ -109,6 +112,9 @@ def cmd_doctor(args) -> int:
         line(False, "fastapi or cryptography missing. Install with: pip install 'bionuclei[runtime]'")
     line(cached_checkpoint() is not None, "Trained model downloaded" if cached_checkpoint() else "Trained model not downloaded (bionuclei-runtime fetch-model)")
     line(port_free(args.port), f"Port {args.port} free" if port_free(args.port) else f"Port {args.port} in use")
+    from .hardware import describe, detect
+    hw = detect("auto")
+    line(True, f"Will run on: {describe(hw)} ({hw['device_reason']})")
     return 0 if ok else 1
 
 
@@ -119,6 +125,8 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--workspace", type=Path, default=default_workspace())
     ap.add_argument("--allow-origin", type=valid_origin, action="append", default=[],
                     help="Another website allowed to connect, such as http://127.0.0.1:8000 for a local copy of the site.")
+    ap.add_argument("--device", choices=["auto", "cpu", "cuda"], default="auto",
+                    help="auto uses an NVIDIA GPU when PyTorch sees one, otherwise the CPU.")
     ap.add_argument("--retention-hours", type=float, default=24, help="Delete images and results older than this.")
     args = ap.parse_args(argv)
     return {"start": cmd_start, "fetch-model": cmd_fetch_model, "doctor": cmd_doctor}[args.command](args)

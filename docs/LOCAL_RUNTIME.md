@@ -43,6 +43,10 @@ Options: `--port`, `--workspace`, `--retention-hours` (default 24) and `--allow-
 
 Your browser may ask whether the website may reach devices on your local network. That question is the browser's own safeguard. Allow it for `burhanabdullah.github.io` only.
 
+## CPU or GPU
+
+The runtime checks the computer when it starts and prints what it found, for example `Runs on: CPU, 8 cores, 16 GB RAM (no CUDA GPU, so the CPU)`. The CPU is the default and fully supported path. Nothing needs CUDA, cuDNN or GPU drivers. If PyTorch was installed with CUDA and sees an NVIDIA GPU, the runtime uses it. `--device cpu` keeps everything on the CPU, and `--device cuda` refuses to start without a GPU. Apple GPUs are reported but not used yet, because the engine is untested on them. On the CPU the engine uses smaller tiles (160 px) than on a GPU (256 px), so memory stays low. Studio 2.0 shows the device, and the approval text and the provenance name it.
+
 ## What the browser can do
 
 | Call | Needs | Notes |

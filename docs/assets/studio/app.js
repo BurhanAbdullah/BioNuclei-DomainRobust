@@ -601,7 +601,7 @@ wire();
 setStep('open');
 document.documentElement.dataset.studio = SOFTWARE;
 // Morphology mounts first so that its objects can feed the foci panel.
-import('./morph-ui.js?v=a5f6fc3c84').then(m => m.mount(studio, $('morphMount'))).catch(e => {
+import('./morph-ui.js?v=2a8228d216').then(m => m.mount(studio, $('morphMount'))).catch(e => {
   $('morphMount').innerHTML = '<p class="st-note">The morphology module could not be loaded. Reload the page to try again.</p>';
   console.error(e);
 }).finally(() => import('./foci-ui.js?v=e883ff940a').then(m => m.mount(studio, $('fociMount'))).catch(e => {
@@ -620,3 +620,8 @@ import('./view3d-ui.js?v=ea9d58e59e').then(m => m.mount(studio, $('view3dMount')
   $('view3dMount').innerHTML = '<p class="st-note">The 3-D module could not be loaded. Reload the page to try again.</p>';
   console.error(e);
 });
+
+// Studio 2.0 modules on the same page reach the running Studio through this handle,
+// instead of importing app.js a second time.
+window.BioNucleiStudio = studio;
+document.dispatchEvent(new CustomEvent('bionuclei-studio-ready'));

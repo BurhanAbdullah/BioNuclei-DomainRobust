@@ -173,6 +173,16 @@ export function mount(studio, root) {
     }
   }
 
+  // Labels made elsewhere (the local runtime in Studio 2.0) go through the same measurement
+  // engine, table and exports as every other method.
+  studio.loadLabels = (labels, parameters, source) => {
+    const s = studio.stack;
+    if (!s || labels.length !== s.width * s.height) throw new StudioError('The label image does not match the open image size.');
+    const r = relabel(Int32Array.from(labels, v => Math.max(0, Math.round(v))));
+    finish({ labels: r.labels, count: r.count, parameters }, source);
+    return r.count;
+  };
+
   async function loadFile(file) {
     const s = studio.stack;
     try {

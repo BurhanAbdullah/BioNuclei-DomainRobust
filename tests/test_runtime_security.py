@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import argparse
+import sys
 import os
 import re
 
@@ -131,3 +132,24 @@ def test_world_readable_key_is_refused(tmp_path):
     (tmp_path / "ws" / "runtime.key").chmod(0o644)
     with pytest.raises(PermissionError):
         EncryptedStore(tmp_path / "ws")
+
+
+def test_device_is_cpu_unless_pytorch_sees_a_cuda_gpu(monkeypatch):
+    import types
+
+    from bionuclei.runtime import hardware
+
+    def fake_torch(cuda: bool):
+        return types.SimpleNamespace(
+            __version__="x", cuda=types.SimpleNamespace(is_available=lambda: cuda, get_device_name=lambda i: "Test GPU"),
+            backends=types.SimpleNamespace(mps=types.SimpleNamespace(is_available=lambda: False)))
+
+    monkeypatch.setitem(sys.modules, "torch", fake_torch(False))
+    info = hardware.detect("auto")
+    assert info["device"] == "cpu" and info["gpu"] is None and info["cpu_cores"]
+    with pytest.raises(SystemExit):
+        hardware.detect("cuda")
+    monkeypatch.setitem(sys.modules, "torch", fake_torch(True))
+    assert hardware.detect("auto")["device"] == "cuda"
+    assert hardware.detect("cpu")["device"] == "cpu", "the user can always choose the CPU"
+    assert "GPU (Test GPU)" in hardware.describe(hardware.detect("auto"))

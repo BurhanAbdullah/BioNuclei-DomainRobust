@@ -62,6 +62,7 @@ class CallContext:
     image_path: Callable[[str], Path]
     job_output: Callable[[str, str], Path]
     checkpoint: Callable[[], Path]
+    device: str = "cpu"
 
 
 TOOLS: dict[str, BridgeTool] = {t.name: t for t in [
@@ -69,11 +70,11 @@ TOOLS: dict[str, BridgeTool] = {t.name: t for t in [
                lambda a, c: {"input_path": str(c.image_path(a.image_id))}),
     BridgeTool("predict_image", "Segment nuclei with the trained BioNuclei model", "compute", 900, ImageArgs,
                lambda a, c: {"input_path": str(c.image_path(a.image_id)), "checkpoint": str(c.checkpoint()),
-                             "output_dir": str(c.output_dir), "device": "cpu"}),
+                             "output_dir": str(c.output_dir), "device": c.device}),
     BridgeTool("evaluate_image", "Segment and score against ground truth", "compute", 900, EvaluateArgs,
                lambda a, c: {"input_path": str(c.image_path(a.image_id)),
                              "ground_truth": str(c.image_path(a.ground_truth_image_id)),
-                             "checkpoint": str(c.checkpoint()), "output_dir": str(c.output_dir), "device": "cpu"}),
+                             "checkpoint": str(c.checkpoint()), "output_dir": str(c.output_dir), "device": c.device}),
     BridgeTool("compute_instance_metrics", "Dice, IoU, AJI and Boundary F1 of two label images", "read", 120, MetricsArgs,
                lambda a, c: {"prediction_mask": str(c.image_path(a.prediction_image_id)),
                              "ground_truth_mask": str(c.image_path(a.ground_truth_image_id))}),

@@ -8,6 +8,9 @@ from pathlib import Path
 
 DOCS = Path(__file__).resolve().parents[1] / "docs"
 ALLOWED_CONNECT = {"'self'", "https://bionuclei-community-analyzer.onrender.com", "https://neokbveqyydrfxgebvcf.supabase.co"}
+# Studio 2.0, and only Studio 2.0, may reach the local runtime on this computer (docs/LOCAL_RUNTIME.md).
+LOCAL_RUNTIME = {"http://127.0.0.1:47615", "http://localhost:47615"}
+LOCAL_RUNTIME_PAGES = {"bionuclei-studio2.html"}
 
 
 def pages():
@@ -37,7 +40,14 @@ def test_every_page_has_a_strict_script_policy():
         assert p.get("object-src") == ["'none'"], page.name
         assert p.get("base-uri") == ["'self'"], page.name
         assert "'unsafe-eval'" not in " ".join(sum(p.values(), [])), page.name
-        assert set(p.get("connect-src", [])) <= ALLOWED_CONNECT, (page.name, p.get("connect-src"))
+        extra = LOCAL_RUNTIME if page.name in LOCAL_RUNTIME_PAGES else set()
+        assert set(p.get("connect-src", [])) <= ALLOWED_CONNECT | extra, (page.name, p.get("connect-src"))
+
+
+def test_only_studio2_may_reach_this_computer():
+    for page, text in pages():
+        reach = set(policy(text).get("connect-src", [])) & LOCAL_RUNTIME
+        assert reach == (LOCAL_RUNTIME if page.name in LOCAL_RUNTIME_PAGES else set()), (page.name, reach)
 
 
 def test_inline_scripts_only_when_pinned_by_hash_and_no_inline_handlers():
