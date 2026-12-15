@@ -13,7 +13,7 @@
 <link rel="stylesheet" href="assets/theme.css?v=cc4579ecf3">
 <script src="assets/theme.js?v=6fa4932db6"></script>
 <link rel="stylesheet" href="assets/studio.css?v=e96ea44f71">
-<link rel="stylesheet" href="assets/studio-pro.css?v=325804f6ce">
+<link rel="stylesheet" href="assets/studio-pro.css?v=56dc25c219">
 </head>
 <body class="ws studio">
 <a class="ws-skip" href="#studioMain">Skip to workspace</a>
@@ -40,6 +40,7 @@
 <a class="ws-skip" href="#studioMain">Skip to workspace</a>
 <header class="ws-bar st-appbar">
   <a class="ws-brand" href="index.html"><img src="assets/logo-mark.svg" alt="" width="24" height="24"><span>BioNuclei <b>Studio</b></span></a>
+  <nav class="st-verswitch" aria-label="Studio version"><a href="bionuclei-studio.html" aria-current="page" title="Studio 1.x: the manual workstation">1.x</a><a href="bionuclei-studio2.html" title="Studio 2.0: BioMCP tools run on your computer (Experimental)">2.0 <small>BioMCP</small></a></nav>
   <nav class="ws-nav" aria-label="Primary">
     <a href="bionuclei-lab.html">Lab</a>
     <a href="bionuclei-studio.html" aria-current="page">Image Studio</a>
@@ -107,6 +108,10 @@
         <span class="st-drop-title">Drop a TIFF here or <u>browse files</u></span>
         <span class="ws-muted">The file is read in this tab only.</span>
       </label>
+      <div class="st-versions" role="group" aria-label="Choose your workspace">
+        <a class="st-version is-current" href="bionuclei-studio.html" aria-current="page"><b>Studio 1.x</b><span>The manual workstation. Segmentation, measurements, processing and exports, all in this browser.</span><em>Available</em></a>
+        <a class="st-version" href="bionuclei-studio2.html"><b>Studio 2.0</b><span>The same workstation plus a local runtime: BioMCP tools run on your computer after you approve each run. The assistant is planned.</span><em>Experimental</em></a>
+      </div>
       <p class="ws-sample"><span>No image at hand?</span> <button id="studioSample" class="ws-btn ghost small" type="button">Use a sample image</button> <span class="ws-muted">BBBC039 U2OS nuclei, public domain (CC0), 16-bit.</span></p>
         <p class="ws-sample"><span>New here?</span> <button id="tourStart" class="ws-btn ghost small" type="button">Take the one-minute tour</button></p>
     </section>
@@ -330,6 +335,6 @@
 <script src="assets/studio/boot.js?v=f1e6a9a0a7"></script>
 <script src="assets/bionuclei-config.js"></script>
 <script src="assets/vendor/UTIF-3.1.0.js?v=e3e76115f4"></script>
-<script type="module" src="assets/studio/app.js?v=85cfea3dc7"></script>
+<script type="module" src="assets/studio/app.js?v=6f3d74cb9c"></script>
 </body>
 </html>
