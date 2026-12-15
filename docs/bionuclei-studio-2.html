@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'">
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<title>BioNuclei Studio 2.0 | Agentic Scientific Imaging</title>
+<meta name="description" content="A planned agent-enabled evolution of BioNuclei Studio, built on the existing scientific workstation and BioMCP.">
+<link rel="icon" href="assets/logo-mark.svg" type="image/svg+xml"><link rel="stylesheet" href="assets/site.css">
+<style>
+.s2{--s2wine:#7b1638;color:#20212a}.s2-hero{padding:clamp(48px,8vw,104px) 0 48px;background:linear-gradient(135deg,#fbf7f8,#fff 55%,#f5f6f8)}.s2 .wrap{width:min(1180px,calc(100% - 40px));margin:auto}.s2-eyebrow{color:var(--s2wine);font-size:.75rem;font-weight:750;letter-spacing:.13em;text-transform:uppercase}.s2 h1{font:600 clamp(2.5rem,6vw,5.2rem)/1.03 Georgia,serif;max-width:900px;margin:18px 0}.s2-lead{font-size:1.12rem;line-height:1.65;color:#646773;max-width:760px}.s2-actions{display:flex;flex-wrap:wrap;gap:12px;margin-top:28px}.s2-btn{display:inline-flex;align-items:center;justify-content:center;padding:12px 18px;border-radius:9px;background:#7b1638;color:white;font-weight:700;text-decoration:none}.s2-btn.alt{background:#fff;color:#272832;border:1px solid #d9d9df}.s2-section{padding:56px 0}.s2-section h2{font-size:1.8rem;margin:0 0 10px}.s2-muted{color:#666b76;line-height:1.6}.s2-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin-top:24px}.s2-card{border:1px solid #e2e2e7;border-radius:14px;padding:20px;background:#fff}.s2-card h3{margin:0 0 8px;font-size:1.05rem}.s2-card p{margin:0;color:#686b75;line-height:1.55;font-size:.93rem}.s2-flow{margin-top:24px;padding:22px;border:1px solid #e3e2e6;border-radius:14px;background:#fff;font:500 .9rem/1.9 ui-monospace,monospace;white-space:pre-wrap;overflow:auto}.s2-note{border-left:3px solid #7b1638;padding:12px 16px;background:#faf5f7;color:#5c5360;margin-top:24px}.s2-status{display:inline-block;padding:5px 9px;border-radius:99px;background:#f3e9ed;color:#7b1638;font-size:.76rem;font-weight:750}@media(max-width:760px){.s2-grid{grid-template-columns:1fr}.s2 .wrap{width:min(100% - 28px,1180px)}}
+</style></head>
+<body class="s2">
+<nav class="site-nav" aria-label="Primary"><div class="wrap nav-inner"><a class="brand" href="index.html"><img src="assets/logo-mark.svg" class="mark" alt="" width="30" height="30"><span>BioNuclei</span></a><div class="nav-links"><a href="index.html">Home</a><a href="bionuclei-studio.html">Studio 1.x</a><a href="biomcp.html">BioMCP</a></div><div class="nav-cta"><a class="btn primary small" href="bionuclei-studio.html">Open Studio 1.x</a></div></div></nav>
+<main>
+<header class="s2-hero"><div class="wrap"><span class="s2-eyebrow">Next-generation scientific workstation</span><h1>BioNuclei Studio 2.0</h1><p class="s2-lead">Agentic Scientific Imaging — an optional evolution of the existing BioNuclei Studio, combining familiar manual analysis with local AI assistance, orchestrated scientific tools and verifiable workflows.</p><div class="s2-actions"><a class="s2-btn" href="bionuclei-studio.html">Open existing Studio 1.x</a><a class="s2-btn alt" href="biomcp.html">Explore BioMCP</a></div><p class="s2-muted" style="margin-top:18px"><span class="s2-status">Development roadmap</span> Studio 2.0 is not yet released. Existing Studio 1.x remains available.</p></div></header>
+<section class="s2-section"><div class="wrap"><h2>One platform. Three ways to work.</h2><p class="s2-muted">Keep manual control. Add assistance when useful. Delegate approved workflows when the tools have been validated.</p><div class="s2-grid"><article class="s2-card"><h3>Manual mode</h3><p>The existing viewer, processing tools, segmentation, measurements, extensions and exports remain available.</p></article><article class="s2-card"><h3>AI-assisted mode</h3><p>A local Copilot proposes tools and parameterised workflows. Researchers inspect and approve each step.</p></article><article class="s2-card"><h3>Agentic mode</h3><p>A controlled orchestrator runs approved BioMCP tools, returns results to the viewer and records provenance.</p></article></div></div></section>
+<section class="s2-section" style="background:#f7f7f9"><div class="wrap"><h2>How the architecture fits together</h2><div class="s2-flow">BioNuclei Studio 2.0 (optional interface)
+        |
+  +-----+--------------------+
+  |                          |
+Existing Image Studio     Local AI Copilot
+  |                          |
+Scientific Engine       Workflow Orchestrator
+  |                          |
+  +------------+-------------+
+               |
+          BioMCP Client
+               |
+          BioMCP Server
+               |
+     Typed, permissioned tools
+     /          |           \
+ Imaging   Domain assessment  Temporal analysis
+     \          |           /
+          Scientific Engine
+               |
+      Results + provenance</div><p class="s2-note">BioMCP remains independently usable. Studio 2.0 will use its client and typed tools rather than duplicating scientific algorithms.</p></div></section>
+<section class="s2-section"><div class="wrap"><h2>Build order</h2><div class="s2-grid"><article class="s2-card"><h3>01 · BioMCP validation</h3><p>Complete microscopy metadata, 3D volume support, 4D time-series contracts, reference datasets and real MCP integration tests.</p></article><article class="s2-card"><h3>02 · Local intelligence</h3><p>Integrate a local model runtime, one orchestrator, typed tool discovery, permissions and reproducible execution.</p></article><article class="s2-card"><h3>03 · Studio 2.0</h3><p>Add an optional workspace that preserves Studio 1.x, with live imaging extensions, verification and reporting introduced only when validated.</p></article></div></div></section>
+<section class="s2-section" style="background:#fbf7f8"><div class="wrap"><h2>Scientific integrity is non-negotiable</h2><p class="s2-muted">AI plans; validated tools compute. Every result must retain source identity, parameters, software versions, calibration and execution status. Experimental modules remain labelled as experimental. No invented measurements or unsupported biological conclusions.</p><div class="s2-actions"><a class="s2-btn" href="biomcp.html">Open BioMCP workspace</a><a class="s2-btn alt" href="bionuclei-studio.html">Continue with Studio 1.x</a></div></div></section>
+</main><footer><div class="wrap"><p>BioNuclei · Scientific imaging with reproducibility and verification.</p></div></footer>
+</body></html>
