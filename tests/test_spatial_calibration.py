@@ -195,3 +195,28 @@ def test_imagej_pixel_unit_with_resolution_tags_stays_uncalibrated(tmp_path):
     tifffile.imwrite(path, np.zeros((8, 8), np.uint16), imagej=True,
                      resolution=(2.0, 2.0), metadata={"unit": "pixel"})
     assert read_spatial_calibration(path) is None
+
+
+def test_extracted_plane_keeps_imagej_calibration(tmp_path):
+    """The Lab analyses the plane that recognize_tiff writes, so the pixel size
+    must survive that rewrite. A real ImageJ upload lost it (live, Dec 2026)."""
+    from bionuclei.input_recognition import recognize_tiff
+
+    source, plane = tmp_path / "imagej.tif", tmp_path / "plane.tif"
+    rng = np.random.default_rng(0)
+    tifffile.imwrite(source, rng.integers(0, 4000, (64, 64), dtype=np.uint16), imagej=True,
+                     resolution=(2.271904, 2.271904), metadata={"unit": "micron"})
+    recognize_tiff(source, plane)
+    calibration = read_spatial_calibration(plane)
+    assert calibration is not None
+    assert calibration.x_um == pytest.approx(1 / 2.271904, rel=1e-6)
+    assert calibration.y_um == pytest.approx(1 / 2.271904, rel=1e-6)
+
+
+def test_extracted_plane_stays_uncalibrated_without_calibration(tmp_path):
+    from bionuclei.input_recognition import recognize_tiff
+
+    source, plane = tmp_path / "plain.tif", tmp_path / "plane.tif"
+    tifffile.imwrite(source, np.random.default_rng(1).integers(0, 4000, (64, 64), dtype=np.uint16))
+    recognize_tiff(source, plane)
+    assert read_spatial_calibration(plane) is None
