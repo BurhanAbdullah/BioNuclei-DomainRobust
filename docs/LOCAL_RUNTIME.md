@@ -1,0 +1,86 @@
+# BioNuclei local runtime
+
+Status: **Experimental**. Version 0.1.0.
+
+The website is a static page on GitHub Pages. It cannot run Python, an MCP server or a language model. The local runtime is a small program you install on your own computer. Studio 2.0 talks to it over a paired connection on `127.0.0.1`, and the runtime runs the BioMCP server and its scientific tools on your machine.
+
+```
+Browser tab (Studio 2.0, from github.io)
+   │  HTTP on 127.0.0.1:47615, paired, origin-checked, token per session
+   ▼
+bionuclei-runtime  (this program)
+   │  encrypted workspace, audit log, typed tool contracts, approvals, cancel
+   │  MCP over stdio (a real MCP client and server, separate processes)
+   ▼
+BioMCP-BioNuclei server  (bionuclei-mcp)
+   └─ inspect_image, predict_image, evaluate_image, compute_instance_metrics,
+      load_result_summary, read_provenance  →  the existing BioNuclei engine
+```
+
+Nothing here runs a language model yet. The assistant (milestone 5) will choose tools through this same bridge and will never calculate a measurement itself.
+
+## Install
+
+Python 3.10 or newer.
+
+```bash
+python -m pip install "bionuclei[runtime] @ git+https://github.com/BurhanAbdullah/BioNuclei-OpenLab"
+bionuclei-runtime doctor
+bionuclei-runtime fetch-model      # downloads the trained model once and checks its SHA-256
+```
+
+From a clone of the repository: `python -m pip install -e '.[runtime]'`. For a smaller CPU-only PyTorch, install it first from `https://download.pytorch.org/whl/cpu`.
+
+## Run and pair
+
+```bash
+bionuclei-runtime
+```
+
+It prints the address, the workspace and a pairing code such as `TRN5-4JWH-DMNT`. Open Studio 2.0, choose Connect, and type the code. The code works once. A new code appears in the window after it is used, after 5 wrong tries, and after 10 minutes. The session lasts 12 hours or until you disconnect or stop the runtime.
+
+Options: `--port`, `--workspace`, `--retention-hours` (default 24) and `--allow-origin` for a local copy of the website, such as `--allow-origin http://127.0.0.1:8000`. There is no option to listen on another network address.
+
+Your browser may ask whether the website may reach devices on your local network. That question is the browser's own safeguard. Allow it for `burhanabdullah.github.io` only.
+
+## What the browser can do
+
+| Call | Needs | Notes |
+|---|---|---|
+| `GET /v1/status` | nothing | Version, BioMCP connected or not, model present. No secrets. |
+| `POST /v1/pair` | the code | Returns a session token. |
+| `GET /v1/tools` | token | The six tools above, each with a permission and an argument schema. |
+| `POST /v1/images` | token | A TIFF, up to 256 MiB. Returns its SHA-256 as the image id. |
+| `POST /v1/jobs` | token | `{tool, arguments, approved}`. Arguments are image ids or job ids, never paths. |
+| `GET /v1/jobs/{id}`, `/files/{name}` | token | State, result, provenance, output files. |
+| `POST /v1/jobs/{id}/cancel` | token | Stops the step by restarting the BioMCP server. |
+| `DELETE /v1/images/{id}`, `/v1/jobs/{id}` | token | Deletes the encrypted copies. |
+
+Read tools (inspect, metrics, reading results) run when asked. Compute tools (segmentation, evaluation) need `"approved": true`, which Studio sends only after you confirm the step.
+
+## Security model
+
+- **Only this computer.** The runtime listens on 127.0.0.1. Requests whose Host header is not 127.0.0.1, localhost or [::1] with the right port are refused, which blocks DNS rebinding.
+- **Only listed websites.** Requests from other origins are refused before any route runs. CORS and Chrome's Private Network Access approval are given only to listed origins.
+- **Pairing, then tokens.** Every call except status and pairing needs a token. Tokens are 256-bit random values held only in memory as SHA-256 hashes, bound to the website that paired, and valid 12 hours. Codes have about 60 bits and are compared in constant time.
+- **No paths from the browser.** Tool arguments are typed models with no extra fields. Images and results are named by id. The BioMCP server may touch only the runtime's scratch folder and the model cache, and its own path checks stay on.
+- **Encrypted at rest.** Images and results are stored with AES-256-GCM. The 256-bit key is in `runtime.key` in the workspace, owner-only. Files are decrypted into a scratch folder for one call and deleted after it. Tampered files fail to decrypt. Folders are owner-only on macOS and Linux.
+- **Audit log.** `audit.jsonl` records pairing, images added or deleted, jobs created, approved, finished or cancelled, with ids and times. It holds no image data and no file names.
+- **Cancellation and time limits.** Each tool has a time limit. Cancel and time-outs restart the BioMCP server process, so the computation stops.
+- **Results without local paths.** Paths in tool results are replaced before they reach the browser.
+
+What this does not protect against: another program running as you on the same computer, which can read the key file and the workspace. Treat the workspace like any folder of research data.
+
+## Troubleshooting
+
+| Message or symptom | Meaning |
+|---|---|
+| Port 47615 is in use | The runtime is already running, or another program has the port. Use `--port` and the same port in Studio. |
+| "Pair this browser with the runtime first." | No token, an expired token, or the runtime restarted. Pair again with the code in its window. |
+| "This website is not allowed to use the runtime." | The page is not on the list. Add a local copy with `--allow-origin`. |
+| "The trained model is not downloaded." | Run `bionuclei-runtime fetch-model`. |
+| BioMCP not connected | Open `biomcp-server.log` in the workspace. `bionuclei-runtime doctor` checks the MCP SDK. |
+
+## Checks
+
+`tests/test_runtime_security.py` covers pairing, expiry, origins and the encrypted store. `tests/test_runtime_bridge.py` runs the real bridge with a real MCP subprocess (a stand-in server, so CI needs no model) and covers the gate, typed arguments, approval, output files, provenance, the audit log, cancellation and unpairing. Both run in CI.
