@@ -65,6 +65,7 @@ def nav_html(page: str) -> str:
             f'<a class="brand" href="index.html"><img src="assets/logo-mark.svg" class="mark" alt="" width="30" height="30"><span>BioNuclei</span></a>'
             f'<div class="nav-links">{"".join(groups)}{plain}</div>'
             f'<div class="nav-cta"><a class="nav-github" href="{REPO}" aria-label="BioNuclei on GitHub">{GITHUB_ICON}<span>GitHub</span></a>'
+            f'<button class="nav-install" type="button" data-install-app hidden>Install app</button>'
             f'<a class="btn primary small" href="bionuclei-studio.html">Open Studio</a>'
             f'<button class="nav-toggle" type="button" aria-expanded="false" aria-label="Open navigation">Menu</button></div>'
             f'</div></nav>')

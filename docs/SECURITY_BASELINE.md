@@ -28,6 +28,10 @@ Date: 13 December 2026. Commit inspected: `d5f1ac4` (main), plus the fix in this
 | SEC-008 | Model checkpoint loading | None found | Verified |
 | SEC-009 | Protection of algorithms and code (IP) | Policy | Needs your decision D7 |
 | SEC-010 | Microscope control | Not applicable yet | No hardware-control code exists |
+| SEC-011 | Website script injection (all pages) | Implemented | Every page carries a Content-Security-Policy: scripts only from this site, no `eval`, no plugins, base and form targets locked, network calls only to the Lab API and Supabase. No inline scripts or inline handlers except one redirect script pinned by its SHA-256 hash. `tests/test_page_security.py` |
+| SEC-012 | Installable app (service worker) | Implemented | Caches only this site's own GET responses with status 200. Never touches uploads, the Lab API, sign-in or other origins. Pages are stored without query strings. Cache name changes with every precached file, old caches are deleted. `tests/test_app_manifest.py`, `tests/browser/test_app_offline.py` |
+| SEC-013 | Upload floods (memory exhaustion) | Implemented | `UploadGateMiddleware` refuses an upload with 429 and Retry-After before reading its body when the queue is full, and caps uploads received at once (`BIONUCLEI_MAX_INFLIGHT_UPLOADS`, default 4). Under 1000 simultaneous uploads peak memory fell from 2417 MB to 1049 MB. `tests/test_upload_gate.py`, `scripts/load_test_lab.py` |
+| SEC-014 | Dependency vulnerabilities | Checked 15 Dec 2026 | `pip-audit` on the server's dependencies (core plus `web` extra): no known vulnerabilities. PyTorch comes from its own CPU index and was not covered. |
 
 ### SEC-001. The HTTP MCP server was open to the network and could read or write any file
 

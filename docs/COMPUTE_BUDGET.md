@@ -14,6 +14,9 @@ Every compute-heavy step, measured on CPU. A number appears here only after it w
 | Studio organelles, 2-D, per module | 512 × 512 synthetic network | 0.3 to 0.9 s | 100 to 183 MiB (whole Node process) | 1 (Node 22) | Linux, 2-core Xeon | 10 Dec 2026 |
 | Studio organelles, 3-D, per module | 256 × 256 × 30 synthetic network | mitochondria 4.6 s, Golgi 3.2 s, cristae 6.7 s, actin and microtubules 12.9 s, ER 18.8 s | 292 to 612 MiB | 1 (Node 22) | same | 10 Dec 2026 |
 | Studio lysosome tracking | 2-D 256 × 256 × 50 frames, 60 tracks; 3-D 128 × 128 × 20 × 20 frames, 18 tracks | 2.3 s; 7.8 s | 172 MiB; 263 MiB | 1 (Node 22) | same | 10 Dec 2026 |
+| Lab server load test, 1000 users open the Lab at once | 3000 requests (health, algorithm list, guest session), one address per user | all 3000 answered 200 in 9.6 s, p95 3.8 s | 1049 MB server peak, includes PyTorch and 2 running analyses | 1 uvicorn process, load generator on the same 2 cores | Linux, 2-core Xeon, 7 GB, `scripts/load_test_lab.py` | 15 Dec 2026 |
+| Lab server load test, 1000 simultaneous uploads | BBBC039 sample (0.7 MB) each, production limits | 8 accepted and completed in 37 s, 992 refused with 429 and Retry-After within 8.3 s, health p95 138 ms, 0 failures | 1049 MB (2417 MB before the upload gate) | same | same | 15 Dec 2026 |
+| Lab server load test, 200 simultaneous large uploads | 3200 × 3200 uint16 (19 MB) each | 4 accepted, 196 refused at once, health p95 9 ms; each accepted analysis about 2 to 4 min | 1367 MB with 2 analyses running | same | same | 15 Dec 2026 |
 
 ## Steps to reproduce the install measurement
 
