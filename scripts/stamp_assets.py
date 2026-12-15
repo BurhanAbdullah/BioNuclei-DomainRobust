@@ -90,6 +90,10 @@ def stamp(html: str) -> str:
 
 def main() -> int:
     print(f"stamped {stamp_modules()} studio module(s)")
+    # Studio 2.0 is generated from the Studio page, before the pages are stamped.
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    import build_studio2
+    build_studio2.main([])
     changed = 0
     for page in sorted(DOCS.glob("*.html")):
         text = page.read_text(encoding="utf-8")
