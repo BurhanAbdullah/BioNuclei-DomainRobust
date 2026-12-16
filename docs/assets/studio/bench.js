@@ -81,7 +81,7 @@ export function mountBench(studio, doc = document) {
 
   // ---------- raw data ----------
   function drawRaw() {
-    const r = rows(); if (!r.length) { side.innerHTML = '<p class="st-note">Outline the nuclei first. Their measurements appear here.</p>'; return; } const keys = Object.keys(r[0]).filter(k => !/^bbox|neighbour_ids/.test(k) && r.some(v => v[k] != null && v[k] !== '')), sel = studio.labelLayer?.state.selected;
+    const r = rows(); if (!r.length) { side.innerHTML = '<p class="st-note">Outline the nuclei first. Their measurements appear here.</p>'; return; } const keys = Object.keys(r[0]).filter(k => !/^(?:bbox|neighbour_ids)/.test(k) && r.some(v => v[k] != null && v[k] !== '')), sel = studio.labelLayer?.state.selected;
     side.innerHTML = `<div class="bn-sidebar"><button type="button" class="ws-btn small" id="rawCsv">Save CSV</button><span class="ws-muted">${r.length.toLocaleString('en')} nuclei${r.length > 500 ? ', first 500 shown' : ''}</span></div><div class="st-table-wrap bn-raw" tabindex="0" role="region" aria-label="Every measurement"><table class="st-table"><thead><tr>${keys.map(k => `<th scope="col">${esc(nice(k))}</th>`).join('')}</tr></thead><tbody>${r.slice(0, 500).map(v => `<tr data-id="${v.object_id}"${v.object_id === sel ? ' class="is-selected"' : ''}>${keys.map(k => `<td>${typeof v[k] === 'number' ? fmt(v[k]) : esc(v[k])}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
   }
   function drawSide() {
