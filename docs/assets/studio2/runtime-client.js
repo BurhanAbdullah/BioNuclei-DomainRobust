@@ -72,6 +72,10 @@ export class RuntimeClient {
 
   file(id, name) { return this.request(`/v1/jobs/${encodeURIComponent(id)}/files/${encodeURIComponent(name)}`, { kind: 'buffer' }); }
 
+  plan(request) { return this.request('/v1/assistant/plan', { method: 'POST', json: request }); }
+
+  explain(jobId) { return this.request('/v1/assistant/explain', { method: 'POST', json: { job_id: jobId } }); }
+
   deleteJob(id) { return this.request(`/v1/jobs/${encodeURIComponent(id)}`, { method: 'DELETE' }); }
 
   // Poll a job until it ends. onUpdate hears every state. signal stops waiting, not the job.

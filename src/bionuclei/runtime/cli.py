@@ -69,7 +69,9 @@ def cmd_start(args) -> int:
     checkpoint = cached_checkpoint()
     hardware = detect(args.device)
     origins = {PUBLIC_ORIGIN, *args.allow_origin}
-    cfg = RuntimeConfig(workspace=args.workspace, port=args.port, origins=origins,
+    from .assistant import LocalModel
+    model = LocalModel(args.assistant_model) if args.assistant_model else None
+    cfg = RuntimeConfig(assistant_model=model, workspace=args.workspace, port=args.port, origins=origins,
                         retention_hours=args.retention_hours, checkpoint=checkpoint, on_code=print_code, hardware=hardware)
     print(f"BioNuclei local runtime {RUNTIME_VERSION} (Experimental)")
     print(f"  Listening on http://127.0.0.1:{args.port} (this computer only)")
@@ -77,6 +79,7 @@ def cmd_start(args) -> int:
     print(f"  Websites:    {', '.join(sorted(origins))}")
     print(f"  Model:       {'ready' if checkpoint else 'not downloaded (run: bionuclei-runtime fetch-model)'}")
     print(f"  Runs on:     {describe(hardware)} ({hardware['device_reason']})")
+    print(f"  Assistant:   {'local model ' + model.label() + ' (Ollama on this computer), rules as fallback' if model else 'built-in rules (add --assistant-model llama3.2 to use a local Ollama model)'}")
     app = create_app(cfg)
     uvicorn.run(app, host="127.0.0.1", port=args.port, log_level="warning", server_header=False, date_header=False)
     return 0
@@ -127,6 +130,8 @@ def main(argv: list[str] | None = None) -> int:
                     help="Another website allowed to connect, such as http://127.0.0.1:8000 for a local copy of the site.")
     ap.add_argument("--device", choices=["auto", "cpu", "cuda"], default="auto",
                     help="auto uses an NVIDIA GPU when PyTorch sees one, otherwise the CPU.")
+    ap.add_argument("--assistant-model", default=None,
+                    help="Optional Ollama model on this computer for the assistant's plans, for example llama3.2.")
     ap.add_argument("--retention-hours", type=float, default=24, help="Delete images and results older than this.")
     args = ap.parse_args(argv)
     return {"start": cmd_start, "fetch-model": cmd_fetch_model, "doctor": cmd_doctor}[args.command](args)

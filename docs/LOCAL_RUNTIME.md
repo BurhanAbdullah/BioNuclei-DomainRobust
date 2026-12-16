@@ -62,6 +62,25 @@ The runtime checks the computer when it starts and prints what it found, for exa
 
 Read tools (inspect, metrics, reading results) run when asked. Compute tools (segmentation, evaluation) need `"approved": true`, which Studio sends only after you confirm the step.
 
+## Assistant (AI-assisted mode)
+
+In Studio 2.0, choose **AI-assisted**, type what you want ("count the nuclei and measure them"), and press **Plan**. The runtime returns a plan of BioMCP steps. Nothing runs until you press **Approve and run**. Steps that run the model still need that approval at `/v1/jobs`, checked by the runtime, not by the page. After the run the assistant writes a summary in three parts:
+
+- Observed: numbers read from the run's own files (`results.json`, `measurements.csv`, provenance), each with its source.
+- Check: things to look at, such as no pixel size in the file, nuclei cut by the image edge, or objects far smaller or larger than the median.
+- Notes: the status (Experimental) and what the numbers do not show.
+
+The planner is built-in rules by default. To let a language model choose the steps, install [Ollama](https://ollama.com) on the same computer, pull a model, and start the runtime with it:
+
+```bash
+ollama pull llama3.2
+bionuclei-runtime --assistant-model llama3.2
+```
+
+The model runs on this computer and sees only your typed request and the list of tools. It never sees the image. Its answer is treated as untrusted: only known tool names are kept, the runtime fills in the ids, and any other answer falls back to the rules. The model never writes the summary, so it cannot invent a measurement. Routes: `POST /v1/assistant/plan` and `POST /v1/assistant/explain`. The audit log records the plan's steps, not your request text.
+
+Agentic mode, where a plan runs without your approval, is not available.
+
 ## Security model
 
 - **Only this computer.** The runtime listens on 127.0.0.1. Requests whose Host header is not 127.0.0.1, localhost or [::1] with the right port are refused, which blocks DNS rebinding.

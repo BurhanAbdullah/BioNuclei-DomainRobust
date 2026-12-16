@@ -133,3 +133,43 @@ def test_both_studio_versions_are_one_click_apart(server, browser):
     page.click(".st-verswitch a[href='bionuclei-studio.html']")
     page.wait_for_url("**/bionuclei-studio.html")
     assert page.locator("#runtimeCard").count() == 0, "Studio 1.x has no runtime panel and never reaches this computer"
+
+
+def test_studio2_assistant_plans_runs_after_approval_and_summarises(server, browser, runtime):
+    page = browser.new_page(service_workers="block", viewport={"width": 1440, "height": 900})
+    errors = []
+    page.on("pageerror", lambda e: errors.append(str(e)))
+    page.goto(f"{server}/bionuclei-studio2.html", wait_until="networkidle")
+    page.click("#studioSample")
+    page.wait_for_selector("#studioWork:not([hidden])", timeout=60000)
+    page.click("#rtCheck")
+    page.wait_for_selector("#rtPairForm:not([hidden])", timeout=15000)
+    page.fill("#rtCode", runtime[-1])
+    page.click("#rtPair")
+    page.wait_for_function("document.getElementById('rtState').dataset.state === 'ok'", timeout=20000)
+    assert not page.is_visible("#rtAssist"), "manual mode is the default"
+    page.check("input[name=rtMode][value=assisted]")
+    assert page.is_visible("#rtAssist") and not page.is_visible("#rtFlow")
+    assert page.inner_text("#rtPlanner") == "built-in rules"
+    page.fill("#rtAskText", "Count the nuclei and measure them")
+    page.click("#rtAskBtn")
+    page.wait_for_selector("#rtAssistSteps li", timeout=20000)
+    steps = page.eval_on_selector_all("#rtAssistSteps li small", "l => l.map(x => x.textContent)")
+    assert "inspect_image" in steps[0] and "predict_image" in steps[1]
+    assert "needs approval" in page.inner_text("#rtAssistSteps li:nth-child(2)")
+    assert page.locator("#morphTable tbody tr").count() == 0, "a plan runs nothing"
+    page.click("#rtAssistDecline")
+    assert "Nothing ran" in page.inner_text("#rtAssistProgress")
+    page.click("#rtAskBtn")
+    page.wait_for_selector("#rtAssistRun:visible", timeout=20000)
+    page.click("#rtAssistRun")
+    page.wait_for_selector("#rtAssistSummary:not([hidden])", timeout=60000)
+    n = page.eval_on_selector("#morphSummary", "dl => [...dl.querySelectorAll('dt')].find(d => d.textContent === 'Objects').nextElementSibling.textContent")
+    assert f"{n} nuclei found by the trained model" in page.inner_text("#rtAssistSummary"), "the summary quotes the run's own count"
+    assert "from results.json n_instances" in page.inner_text("#rtAssistSummary")
+    assert page.eval_on_selector_all("#rtAssistSteps li", "l => l.map(x => x.dataset.state)") == ["done", "done"]
+    page.fill("#rtAskText", "hello")
+    page.click("#rtAskBtn")
+    page.wait_for_function("document.getElementById('rtAssistPlan').textContent.includes('I can inspect')", timeout=20000)
+    assert not page.is_visible("#rtAssistRun")
+    assert not errors, errors

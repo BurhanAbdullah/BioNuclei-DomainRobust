@@ -58,6 +58,8 @@ The December 2026 directive asks for local and remote GPU analysis (Cellpose, St
 
 The directive asks for a natural-language assistant that plans and runs analyses. The planning can be done with fixed rules in the browser (no data leaves the page), or with a hosted language model (the request text, never the image, is sent to a provider, with consent). Options: (a) rule-based planner only, (b) hosted model with per-use consent and a stated provider, (c) both, with (a) as the default. Recommendation: (c), but build (a) first. Choosing a provider involves cost and a data-processing agreement, so it is yours to decide.
 
+Update (16 Dec 2026): (a) is built in the local runtime, plus an optional local model through Ollama on the user's own computer (no cost to the project, nothing leaves the computer). A hosted provider, option (b), is still open.
+
 ## D13. Capacity for very large simultaneous use (asked: 100,000 people at once)
 
 What scales today at no cost:
