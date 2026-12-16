@@ -12,7 +12,7 @@ import { response, localMaxima } from './foci.js?v=f6296a4d71';
 import { track } from './lysosome.js?v=3817f0228c';
 
 export const MOLECULE_LIMITS = [
-  'Checked on simulated movies only. It has not been tested on real recordings with known answers.',
+  'Checked on simulated movies and on one real recording, of beads in water. Not yet checked on single molecules in cells.',
   'Two dimensions only. Fast molecules leave the focal plane, so their share is underestimated.',
   'When molecules are closer together than a few jump lengths, links can swap between them, and the diffusion coefficient is wrong.',
   'Two populations fit better than one does not prove two states. Confinement, errors in linking and a range of speeds look the same.',
@@ -104,11 +104,11 @@ function jumps(points, k) {
 // Covariance-based estimator. It separates diffusion from localisation error and is unbiased for short tracks.
 // R = exposure / (6 x frame interval) is the motion blur for a shutter that is open for part of the frame.
 export function covarianceEstimate(tracks, { k = 1, dt = 1, exposure = 1 } = {}) {
-  let sq = 0, n = 0, cross = 0, m = 0;
-  for (const t of tracks) { const J = jumps(t.points, k); J.forEach((a, i) => { if (!a) return; sq += a[0] ** 2 + a[1] ** 2; n += 2; const b = J[i + 1]; if (b) { cross += a[0] * b[0] + a[1] * b[1]; m += 2; } }); }
+  let sq = 0, n = 0, cross = 0, m = 0, later = 0, q = 0;
+  for (const t of tracks) { const J = jumps(t.points, k); J.forEach((a, i) => { if (!a) return; sq += a[0] ** 2 + a[1] ** 2; n += 2; const b = J[i + 1]; if (b) { cross += a[0] * b[0] + a[1] * b[1]; m += 2; } const d = J[i + 2]; if (d) { later += a[0] * d[0] + a[1] * d[1]; q += 2; } }); }
   if (!n || !m) return null;
   const s = sq / n, c = cross / m, R = exposure / 6, v = R * s + (2 * R - 1) * c;
-  return { D: s / (2 * dt) + c / dt, error: v > 0 ? Math.sqrt(v) : 0, jumps: n / 2, mean_square_jump: 2 * s };
+  return { D: s / (2 * dt) + c / dt, error: v > 0 ? Math.sqrt(v) : 0, jumps: n / 2, mean_square_jump: 2 * s, repeat: q ? later / q / s : null, pairs: q };
 }
 
 // Mean squared displacement over all tracks, weighted by the number of pairs.
@@ -155,11 +155,13 @@ export function analyseMolecules(frames, tracks, { k = 1, dt = 1, exposure = 1, 
   if (apart != null && maxJump > apart / 2) warnings.push(`Half of the molecules have a neighbour within ${apart.toFixed(1)} px, close to the furthest jump of ${maxJump} px. Some links are probably wrong. Use a shorter jump, or record fewer molecules at a time.`);
   const fast = pop && (pop.populations === 2 ? pop.two.fast_mean : pop.one.mean);
   if (fast && Math.exp(-((maxJump * k) ** 2) / fast) > 0.02) warnings.push(`Some jumps are probably longer than ${maxJump} px and were cut off, so the diffusion coefficient reads low. Raise the furthest jump, or record faster.`);
+  // In free diffusion a step says nothing about the step two frames later. Blur and localisation error reach only the next step.
+  if (all && all.pairs >= 400 && all.repeat > Math.max(0.03, 5 / Math.sqrt(all.pairs))) warnings.push('Steps tend to repeat earlier steps, which free diffusion does not do. Drift, directed motion or compressed video can cause this. Do not trust the two populations, and record without compression.');
   if (r2.length < 200) warnings.push(`Only ${r2.length} jumps. The numbers are uncertain.`);
   const counts = frames.map(f => f.length), found = counts.reduce((a, b) => a + b, 0);
   return { rows, msd, jump_squares: r2, populations: pop, warnings, summary: {
     frames: frames.length, localisations: found, per_frame: found / Math.max(1, frames.length), median_precision: seen,
-    tracks: tracks.length, tracks_used: long.length, jumps: r2.length, diffusion_coefficient: all?.D ?? null, localisation_error: all?.error ?? null, msd_exponent: alpha,
+    tracks: tracks.length, tracks_used: long.length, jumps: r2.length, diffusion_coefficient: all?.D ?? null, step_repeat: all?.repeat ?? null, localisation_error: all?.error ?? null, msd_exponent: alpha,
     populations: pop?.populations ?? null, slow_share: pop?.populations === 2 ? pop.two.slow_share : null, slow_diffusion_coefficient: pop?.populations === 2 ? toD(pop.two.slow_mean) : null, fast_diffusion_coefficient: pop?.populations === 2 ? toD(pop.two.fast_mean) : null } };
 }
 

@@ -7,7 +7,7 @@ import { assign, perNucleus } from './foci.js?v=f6296a4d71';
 import { imageQuality } from './regions.js?v=56b748c1a7';
 import { describe, welchT, mannWhitney, hedgesG } from './stats.js?v=da3c4c30c6';
 import { addRing } from './cells.js?v=f6b2852f06';
-import { runTask } from './offload.js?v=b739a81fd9';
+import { runTask } from './offload.js?v=fea0b42838';
 
 const median = a => { const v = a.filter(Number.isFinite).sort((x, y) => x - y), m = (v.length - 1) / 2; return v.length ? (v[Math.floor(m)] + v[Math.ceil(m)]) / 2 : null; };
 

@@ -62,6 +62,13 @@ The Studio's organelle modules (`organelle-core.js`, `lysosome.js`, `mitochondri
 
 Datasets are downloaded by scripts and are not stored in this repository.
 
+## Validation data and tools that are not shipped
+
+| Item | Use | Licence |
+|---|---|---|
+| `bulk_water` recording, trackpy-examples (commit 09fb307) | Check of single-molecule tracking on real beads. Downloaded by the person who runs the script, not copied here | BSD-3-Clause or CC BY 3.0 |
+| trackpy 0.7 | Independent reference in the same check | BSD-3-Clause |
+
 ## Optional tools named in the plans (not installed by default)
 
 Cellpose, StarDist, InstanSeg and Trackastra are planned as optional comparisons. Their licences must be checked and added here before any of them is used.

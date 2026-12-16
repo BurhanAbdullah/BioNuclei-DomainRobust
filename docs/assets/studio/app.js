@@ -9,8 +9,8 @@ import { mountPalette } from './palette.js?v=8fb32f4bdc';
 import { mountShell } from './shell.js?v=ed5c1ab650';
 import { mountBench } from './bench.js?v=a9fe62def5';
 import { mountWorkstation } from './workstation.js?v=aa04ce41c3';
-import { buildSession, parseSession, replaySession } from './session.js?v=9ec7bc854d';
-import { runTask } from './offload.js?v=b739a81fd9';
+import { buildSession, parseSession, replaySession } from './session.js?v=1cb969d6fe';
+import { runTask } from './offload.js?v=fea0b42838';
 import { crop, cropZT, splitChannel, mergeChannels, reinterpretPages, project, backgroundPreview, BACKGROUND_METHODS, estimateSeconds } from './ops.js?v=6f50852205';
 import { renderComposite, histogram, autoRange, windowFromBC, bcFromWindow } from './display.js?v=62d025bec9';
 import { renderFigure } from './figure.js?v=e120c97f7a';
@@ -652,19 +652,19 @@ import('./organelle-ui.js?v=516b736357').then(m => m.mount(studio, $('organelleM
   $('organelleMount').innerHTML = '<p class="st-note">The organelle module could not be loaded. Reload the page to try again.</p>';
   console.error(e);
 });
-import('./molecule-ui.js?v=03689b6cce').then(m => m.mount(studio, $('moleculeMount'))).catch(e => {
+import('./molecule-ui.js?v=515bbf9a7a').then(m => m.mount(studio, $('moleculeMount'))).catch(e => {
   $('moleculeMount').innerHTML = '<p class="st-note">The single-molecule module could not be loaded. Reload the page to try again.</p>';
   console.error(e);
 });
-import('./regions-ui.js?v=a8eabe9ed1').then(m => m.mount(studio, $('regionMount'), $('qualityMount'))).catch(e => {
+import('./regions-ui.js?v=970dba2db4').then(m => m.mount(studio, $('regionMount'), $('qualityMount'))).catch(e => {
   $('regionMount').innerHTML = '<p class="st-note">The region module could not be loaded. Reload the page to try again.</p>';
   console.error(e);
 });
-import('./batch-ui.js?v=1cf3d65ef0').then(m => m.mount(studio, $('batchMount'))).catch(e => {
+import('./batch-ui.js?v=4bdd6c28c9').then(m => m.mount(studio, $('batchMount'))).catch(e => {
   $('batchMount').innerHTML = '<p class="st-note">The batch module could not be loaded. Reload the page to try again.</p>';
   console.error(e);
 });
-import('./extra-ui.js?v=69fca84a97').then(m => { m.mountAlign(studio); m.mountColoc(studio, $('colocMount')); m.mountTeach(studio, $('teachMount')); }).catch(console.error);
+import('./extra-ui.js?v=073be51043').then(m => { m.mountAlign(studio); m.mountColoc(studio, $('colocMount')); m.mountTeach(studio, $('teachMount')); }).catch(console.error);
 import('./track-ui.js?v=5d13b76c46').then(m => m.mount(studio, $('trackMount'))).catch(e => {
   $('trackMount').innerHTML = '<p class="st-note">The tracking module could not be loaded. Reload the page to try again.</p>';
   console.error(e);

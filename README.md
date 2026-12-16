@@ -9,7 +9,7 @@
 | Tool | What it does | Where it runs | Status |
 |---|---|---|---|
 | **Studio 1.x** | Open TIFF stacks, outline or paint nuclei, measure, export | Your browser | Tested. Foci, chromatin, organelles and tracking are Experimental |
-| **Studio 2.0** | The same, plus an assistant: ask in words, approve the plan, read a summary | Your browser | Experimental |
+| **Studio 2.0** | The same, plus an assistant: ask in words, approve the plan, read a summary | Your browser | Tested. It uses the same analysis tools, with the same statuses |
 | **Local runtime** | Runs the trained model and six BioMCP tools for Studio 2.0 | Your computer | Experimental |
 | **Lab** | Trained model, measurements and a report for one image | Our server, after you agree | Tested |
 | **Command line** | `bionuclei predict` and `evaluate` | Your computer | Tested |
