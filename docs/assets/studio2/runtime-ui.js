@@ -1,8 +1,11 @@
 // Studio 2.0: the runtime and assistant panel. It connects to the local runtime, lists the
 // BioMCP tools the runtime exposes, proposes a workflow, waits for your approval, runs it
 // on this computer through BioMCP, and loads the result into the existing viewer and table.
-// The language-model assistant is not connected yet, so AI-assisted and agentic modes are
-// shown as planned. Nothing here calculates a measurement: the engine does.
+// AI-assisted mode asks the runtime's assistant for a plan in plain words, shows it, and runs
+// it only after approval. The assistant uses built-in rules, or a local Ollama model when the
+// runtime was started with --assistant-model. Its summary quotes only the run's own outputs.
+// Agentic mode (running without a person approving each plan) stays planned.
+// Nothing here calculates a measurement: the engine does.
 
 import { RuntimeClient, RuntimeError } from './runtime-client.js';
 import { getPlane, makeStack } from '../studio/stack.js';
@@ -44,9 +47,26 @@ bionuclei-runtime</pre>
     </div>
     <fieldset class="rt-modes"><legend>Mode</legend>
       <label><input type="radio" name="rtMode" value="manual" checked> Manual <small>you choose and run each step</small></label>
-      <label class="is-planned"><input type="radio" name="rtMode" value="assisted" disabled> AI-assisted <small>Planned: needs a local model</small></label>
-      <label class="is-planned"><input type="radio" name="rtMode" value="agentic" disabled> Agentic <small>Planned: needs a local model</small></label>
+      <label><input type="radio" name="rtMode" value="assisted"> AI-assisted <small>ask in words, approve the plan, read a summary</small></label>
+      <label class="is-planned"><input type="radio" name="rtMode" value="agentic" disabled> Agentic <small>Planned: runs without approving each plan</small></label>
     </fieldset>
+    <div id="rtAssist" hidden>
+      <h3>Assistant <span class="rt-perm" id="rtPlanner" data-perm="read">rules</span></h3>
+      <form id="rtAskForm" autocomplete="off">
+        <label for="rtAskText">What do you want to do with this image?</label>
+        <textarea id="rtAskText" rows="2" maxlength="2000" placeholder="Count the nuclei and measure their size"></textarea>
+        <div class="st-row"><label>Channel <select id="rtAskChannel"></select></label>
+        <button class="ws-btn small" type="submit" id="rtAskBtn">Plan</button></div>
+      </form>
+      <div id="rtAssistPlan" hidden></div>
+      <div class="st-row" id="rtAssistActions" hidden>
+        <button class="ws-btn small st-primary" type="button" id="rtAssistRun">Approve and run</button>
+        <button class="ws-btn ghost small" type="button" id="rtAssistDecline">Not now</button>
+      </div>
+      <p class="ws-muted" id="rtAssistProgress" aria-live="polite"></p>
+      <div id="rtAssistSummary" hidden></div>
+      <p class="ws-muted"><small>The assistant only proposes steps from the tools listed below. Nothing runs until you approve. Its summary uses only numbers from the run's own files.</small></p>
+    </div>
     <div id="rtToolsWrap" hidden>
       <h3>BioMCP tools on this computer</h3>
       <ul class="rt-tools" id="rtTools"></ul>
@@ -94,12 +114,13 @@ bionuclei-runtime</pre>
         ? `Connected to runtime ${st.status.version} · ${b.name || 'BioMCP'} · trained model ${st.status.model?.present ? 'ready' : 'not downloaded'} · runs on ${hwText(st.status.hardware)}`
         : `Connected, but BioMCP is not running: ${b.error || 'starting'}`);
       $('#rtPairForm').hidden = true; $('#rtUnpair').hidden = false;
-      renderTools(); $('#rtFlow').hidden = false; syncChannels();
+      $('#rtPlanner').textContent = st.status.assistant?.planner === 'rules' || !st.status.assistant ? 'built-in rules' : `local model ${st.status.assistant.planner}`;
+      renderTools(); syncMode(); syncChannels();
     } catch (e) {
       if (e.status === 401) { setState('running', 'The runtime restarted or the session ended. Type the new pairing code.'); $('#rtPairForm').hidden = false; $('#rtUnpair').hidden = true; return; }
       setState('down', e instanceof RuntimeError ? e.message : `Runtime: ${e.message}`);
       $('#rtPairForm').hidden = true; $('#rtUnpair').hidden = true; $('#rtToolsWrap').hidden = true; $('#rtFlow').hidden = true;
-      $('#rtInstall').open = true;
+      $('#rtAssist').hidden = true; $('#rtInstall').open = true;
     }
   }
 
@@ -109,12 +130,25 @@ bionuclei-runtime</pre>
   }
 
   function syncChannels() {
-    const s = studio.stack, sel = $('#rtChannel');
-    if (!s) { sel.innerHTML = ''; $('#rtReview').disabled = true; return; }
-    sel.innerHTML = s.channels.map((ch, i) => `<option value="${i}">${i + 1}. ${esc(ch.name || `Channel ${i + 1}`)}</option>`).join('');
-    $('#rtReview').disabled = st.running;
+    const s = studio.stack;
+    for (const sel of [$('#rtChannel'), $('#rtAskChannel')]) {
+      const keep = sel.value;
+      sel.innerHTML = s ? s.channels.map((ch, i) => `<option value="${i}">${i + 1}. ${esc(ch.name || `Channel ${i + 1}`)}</option>`).join('') : '';
+      if (keep && s && +keep < s.channels.length) sel.value = keep;
+    }
+    $('#rtReview').disabled = !s || st.running;
+    $('#rtAskBtn').disabled = !s || st.running;
+    if (st.sent && st.sent.stack !== s) st.sent = null;
   }
   studio.onChange(() => syncChannels());
+
+  function syncMode() {
+    const connected = client.paired && st.status?.biomcp?.connected;
+    const mode = mount.querySelector('input[name="rtMode"]:checked').value;
+    $('#rtFlow').hidden = !connected || mode !== 'manual';
+    $('#rtAssist').hidden = !connected || mode !== 'assisted';
+  }
+  mount.querySelectorAll('input[name="rtMode"]').forEach(r => r.addEventListener('change', syncMode));
 
   $('#rtCheck').addEventListener('click', check);
   $('#rtPairForm').addEventListener('submit', async ev => {
@@ -148,16 +182,12 @@ bionuclei-runtime</pre>
 
   $('#rtApprove').addEventListener('click', async () => {
     $('#rtApproveBox').hidden = true;
-    const s = studio.stack; const c = +$('#rtChannel').value;
-    const plane = getPlane(s, { c, z: studio.z, t: studio.t });
-    const bytes = writeTiff(makeStack({ width: s.width, height: s.height, dtype: s.dtype, planes: [plane], calibration: s.calibration }));
-    const base = (s.source?.name || 'image').replace(/\.[^.]+$/, '');
+    const c = +$('#rtChannel').value;
     st.running = true; $('#rtReview').disabled = true; $('#rtRunRow').hidden = false; $('#rtResult').hidden = true;
     [0, 1, 2].forEach(i => step(i, 'waiting'));
     const progress = t => { $('#rtProgress').textContent = t; };
     try {
-      progress('Sending the plane to the runtime on this computer.');
-      const { image_id: imageId } = await client.addImage(bytes, `${base}_c${c + 1}.tif`);
+      const imageId = await sendPlane(c, progress);
       step(0, 'running');
       const ins = await run('inspect_image', { image_id: imageId }, false, progress);
       step(0, 'done');
@@ -166,9 +196,8 @@ bionuclei-runtime</pre>
       step(1, 'done');
       step(2, 'running');
       progress('Loading the objects into the viewer.');
-      const mask = await readTiff(await client.file(seg.job_id, 'segmentation_mask.tif'), { UTIF: window.UTIF, name: 'segmentation_mask.tif' });
-      const labels = getPlane(mask, { c: 0, z: 0, t: 0 });
-      const n = studio.loadLabels(labels, { method: 'trained BioNuclei model through the local runtime (BioMCP predict_image)', channel: c, runtime_job: seg.job_id, provenance: seg.provenance }, 'the trained BioNuclei model (local runtime)');
+      st.lastSeg = seg.job_id;
+      const n = await loadMask(seg, c);
       step(2, 'done');
       progress(`${n} objects from the trained model, measured here.`);
       showResult(ins, seg, n);
@@ -188,6 +217,90 @@ bionuclei-runtime</pre>
     const done = await client.waitJob(job.job_id, { onUpdate: j => progress(`${tool}: ${j.state}, ${Math.round((Date.now() - t0) / 1000)} s`) });
     if (done.state !== 'succeeded') throw new RuntimeError(done.state === 'cancelled' ? `cancelled: ${done.error}` : `${tool} ${done.state}: ${done.error || 'no reason given'}`);
     return done;
+  }
+
+  // ---------- shared by both modes ----------
+  async function sendPlane(c, progress) {
+    const s = studio.stack, key = `${c}/${studio.z}/${studio.t}`;
+    if (st.sent && st.sent.stack === s && st.sent.key === key) return st.sent.id;
+    const plane = getPlane(s, { c, z: studio.z, t: studio.t });
+    const bytes = writeTiff(makeStack({ width: s.width, height: s.height, dtype: s.dtype, planes: [plane], calibration: s.calibration }));
+    const base = (s.source?.name || 'image').replace(/\.[^.]+$/, '');
+    progress('Sending the plane to the runtime on this computer.');
+    const { image_id: id } = await client.addImage(bytes, `${base}_c${c + 1}.tif`);
+    st.sent = { stack: s, key, id };
+    return id;
+  }
+
+  async function loadMask(seg, c) {
+    const mask = await readTiff(await client.file(seg.job_id, 'segmentation_mask.tif'), { UTIF: window.UTIF, name: 'segmentation_mask.tif' });
+    return studio.loadLabels(getPlane(mask, { c: 0, z: 0, t: 0 }), { method: 'trained BioNuclei model through the local runtime (BioMCP predict_image)', channel: c, runtime_job: seg.job_id, provenance: seg.provenance }, 'the trained BioNuclei model (local runtime)');
+  }
+
+  // ---------- AI-assisted mode ----------
+  const aProgress = t => { $('#rtAssistProgress').textContent = t; };
+  $('#rtAskForm').addEventListener('submit', async ev => {
+    ev.preventDefault();
+    const text = $('#rtAskText').value.trim();
+    if (!text) { $('#rtAskText').focus(); return; }
+    if (!studio.stack) { studio.message('Open an image first.', 'warn'); return; }
+    $('#rtAssistSummary').hidden = true; $('#rtAssistActions').hidden = true;
+    try {
+      const c = +$('#rtAskChannel').value;
+      const imageId = await sendPlane(c, aProgress);
+      aProgress('Asking the assistant for a plan.');
+      st.plan = await client.plan({ request: text, image_id: imageId, ...(st.lastSeg ? { job_id: st.lastSeg } : {}) });
+      st.plan.channel = c;
+      renderPlan(st.plan);
+      aProgress(st.plan.steps.length ? 'Review the plan. Nothing has run yet.' : '');
+    } catch (e) { aProgress(e.message); }
+  });
+
+  function renderPlan(plan) {
+    const box = $('#rtAssistPlan');
+    box.innerHTML = `${plan.steps.length ? `<ol class="rt-plan" id="rtAssistSteps">${plan.steps.map(s => `<li data-state="waiting"><b>${esc(s.title)}</b> <span class="rt-perm" data-perm="${esc(s.permission)}">${s.needs_approval ? 'needs approval' : esc(s.permission)}</span> <small>BioMCP ${esc(s.tool)} · ${esc(s.reason)}</small></li>`).join('')}</ol>` : ''}
+      ${plan.notes.length ? `<ul class="rt-notes">${plan.notes.map(n => `<li>${esc(n)}</li>`).join('')}</ul>` : ''}
+      <p class="ws-muted"><small>Planned by ${esc(plan.planner === 'rules' ? 'the built-in rules' : plan.planner)}.</small></p>`;
+    box.hidden = false;
+    $('#rtAssistActions').hidden = !plan.steps.length;
+    if (plan.steps.length) $('#rtAssistRun').focus();
+  }
+  $('#rtAssistDecline').addEventListener('click', () => { $('#rtAssistActions').hidden = true; aProgress('Plan declined. Nothing ran.'); });
+
+  $('#rtAssistRun').addEventListener('click', async () => {
+    const plan = st.plan; if (!plan) return;
+    $('#rtAssistActions').hidden = true; st.running = true; syncChannels();
+    const items = [...$('#rtAssistSteps').children];
+    let last = null, i = 0;
+    try {
+      for (; i < plan.steps.length; i++) {
+        const s = plan.steps[i];
+        items[i].dataset.state = 'running';
+        last = await run(s.tool, s.arguments, s.needs_approval, aProgress);
+        items[i].dataset.state = 'done';
+        if ((s.tool === 'predict_image' || s.tool === 'evaluate_image') && last.outputs?.includes('segmentation_mask.tif')) {
+          st.lastSeg = last.job_id;
+          const n = await loadMask(last, plan.channel);
+          aProgress(`${n} objects loaded into the viewer and measured here.`);
+        }
+      }
+      aProgress('Reading the outputs for the summary.');
+      showSummary(await client.explain(last.job_id));
+      aProgress('Done. Check the outlines in the viewer before you export.');
+    } catch (e) {
+      if (items[i]) items[i].dataset.state = 'failed';
+      aProgress(e.message);
+      studio.message(`Assistant: ${e.message}`, 'error');
+    } finally { st.running = false; st.job = null; syncChannels(); }
+  });
+
+  function showSummary(sum) {
+    const li = (arr, f) => arr.map(f).join('');
+    $('#rtAssistSummary').innerHTML = `<h3>Summary</h3>
+      ${sum.observations.length ? `<h4>Observed</h4><ul class="rt-obs">${li(sum.observations, o => `<li>${esc(o.text)} <small>from ${esc(o.source)}</small></li>`)}</ul>` : ''}
+      ${sum.flags.length ? `<h4>Check</h4><ul class="rt-flags">${li(sum.flags, f => `<li>${esc(f.text)} <b>${esc(f.action)}</b> <small>from ${esc(f.source)}</small></li>`)}</ul>` : ''}
+      <ul class="rt-notes">${li(sum.notes, n => `<li>${esc(n)}</li>`)}</ul>`;
+    $('#rtAssistSummary').hidden = false;
   }
 
   function showResult(ins, seg, n) {

@@ -38,6 +38,7 @@ from . import DEFAULT_PORT, RUNTIME_VERSION
 from .mcp_client import BioMCPClient, CallCancelled, ToolCallError
 from .security import PUBLIC_ORIGIN, Pairing, allowed_hosts, origin_allowed
 from .store import EncryptedStore
+from .assistant import ExplainRequest, PlanRequest, make_plan, summarise
 from .tools import TOOLS, CallContext, describe
 
 MAX_IMAGE_BYTES = 256 * 1024 * 1024
@@ -57,6 +58,7 @@ class RuntimeConfig:
     mcp_command: list[str] | None = None  # tests can swap the server
     on_code: Any = None                   # called with (code, reason) when a pairing code appears
     hardware: dict = field(default_factory=lambda: {"device": "cpu"})  # from hardware.detect()
+    assistant_model: Any = None           # assistant.LocalModel, or None for the built-in rules
 
 
 @dataclass
@@ -179,6 +181,7 @@ def create_app(cfg: RuntimeConfig) -> FastAPI:
                            "error": client.last_error},
                 "model": {"present": bool(cfg.checkpoint and cfg.checkpoint.is_file())},
                 "hardware": {k: cfg.hardware.get(k) for k in ("device", "device_reason", "cpu_cores", "ram_gib", "gpu", "platform")},
+                "assistant": {"planner": cfg.assistant_model.label() if cfg.assistant_model else "rules"},
                 "pairing_required": True, "platform": platform.system()}
 
     @app.post("/v1/pair")
@@ -326,6 +329,31 @@ def create_app(cfg: RuntimeConfig) -> FastAPI:
         data = store.read_output(job_id, name)
         kind = OUTPUT_TYPES.get(Path(name).suffix.lower(), "application/octet-stream")
         return Response(data, media_type=kind, headers={"Content-Disposition": f'attachment; filename="{Path(name).name}"'})
+
+    @app.post("/v1/assistant/plan")
+    async def assistant_plan(request: Request):
+        try:
+            body = PlanRequest.model_validate(await request.json())
+        except (ValidationError, ValueError) as exc:
+            return _err(400, f"Bad request: {exc}")
+        plan = await anyio.to_thread.run_sync(make_plan, body, cfg.assistant_model)
+        audit("assistant_plan", planner=plan["planner"], intent=plan["intent"], steps=[s["tool"] for s in plan["steps"]])
+        return plan
+
+    @app.post("/v1/assistant/explain")
+    async def assistant_explain(request: Request):
+        try:
+            body = ExplainRequest.model_validate(await request.json())
+        except (ValidationError, ValueError) as exc:
+            return _err(400, f"Bad request: {exc}")
+        job = _job(body.job_id)
+        if not job:
+            return _err(404, "No such job.")
+        if job.state != "succeeded":
+            return _err(409, f"That step has not succeeded (state: {job.state}). {job.error or ''}".strip())
+        files = {n: store.read_output(job.id, n) for n in job.outputs if n == "measurements.csv"}
+        audit("assistant_explain", job=job.id, tool=job.tool)
+        return summarise(job.tool, job.result, files, job.provenance)
 
     @app.delete("/v1/jobs/{job_id}")
     async def delete_job(job_id: str):

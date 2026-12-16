@@ -41,3 +41,6 @@ This file lists what BioNuclei cannot do, or cannot yet claim. It is updated wit
 - Encryption at rest protects copies of the workspace, not the running account: any program running as the same user can read the key file.
 - A browser may block a public website from reaching 127.0.0.1, or ask first. Safari is untested.
 - No language model is connected yet. The tool list, approvals and cancellation are in place for it.
+- The Studio 2.0 assistant understands a fixed set of requests with its built-in rules: inspect, segment and measure, score against ground truth, read results or provenance. Anything else gets a list of what it can do. A local Ollama model widens the wording it understands, not the tools it can use.
+- The assistant's checks (edge nuclei, size outliers, missing pixel size) are simple rules on the outputs. They point at objects to review. They do not measure segmentation accuracy.
+- Agentic mode (running without approving each plan) is not built.
