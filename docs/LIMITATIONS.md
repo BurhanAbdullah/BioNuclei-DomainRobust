@@ -12,6 +12,9 @@ This file lists what BioNuclei cannot do, or cannot yet claim. It is updated wit
 - Phenotype classes in Studio are two thresholds on measured values. They are not cell types, and the Studio does not suggest where to put a gate.
 - Spatial statistics in Studio work on the centres of nuclei on one plane, without edge correction and without p-values. Crowded fields read as evenly spaced because nuclei cannot overlap.
 - Studio presets are starting points. They have not been validated on real images.
+- Single-molecule tracking in Studio is tested on simulated movies only. It is 2-D, assumes free diffusion, and links can swap where molecules are crowded. It does not localise overlapping molecules, so it is not a tool for dense PALM or STORM images.
+- Studio's group comparison counts files as samples. It cannot know whether files share a dish, a slide or an animal.
+- Agreement with SciPy and scikit-image on random inputs shows that Studio's arithmetic is right. It says nothing about biological validity.
 - No learned 3-D model exists. The Studio's 3-D segmentation is a classical threshold method.
 - BioNuclei is for research use only. It is not a medical device and must not be used for clinical diagnosis.
 

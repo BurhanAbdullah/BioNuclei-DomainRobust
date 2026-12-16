@@ -8,18 +8,20 @@ export const STEPS = {
   foci: { title: 'Find spots', tool: 'Foci', compute: true },
   chromatin: { title: 'Measure chromatin domains', tool: 'Chromatin', compute: true },
   track: { title: 'Track nuclei through time', tool: 'Tracking', compute: true },
+  molecules: { title: 'Track single molecules', tool: 'Molecules', compute: true },
   filter: { title: 'Filter the table', tool: 'Segmentation', reason: '' },
   save: { title: 'Save the table', tool: 'Segmentation', reason: 'Downloads a CSV file to this computer.' },
   results: { title: 'Read the current results', tool: 'Segmentation', reason: 'Reads results that are already on this page.' },
 };
-export const EXAMPLES = ['Count the nuclei and measure them', 'Count spots in each nucleus', 'Is the image saturated?', 'Show nuclei larger than 800 px', 'Track the nuclei over time', 'Save the table'];
-export const HELP = 'I can check the image, outline and measure nuclei, count spots in each nucleus, measure chromatin, track nuclei in a time-lapse, filter the table and save it. Try "count the nuclei and measure them".';
+export const EXAMPLES = ['Count the nuclei and measure them', 'Count spots in each nucleus', 'Is the image saturated?', 'Show nuclei larger than 800 px', 'Track the nuclei over time', 'Track single molecules', 'Save the table'];
+export const HELP = 'I can check the image, outline and measure nuclei, count spots in each nucleus, measure chromatin, track nuclei or single molecules in a time-lapse, filter the table and save it. Try "count the nuclei and measure them".';
 
 const NUCLEAR = /dapi|hoechst|nuc|h2b|draq/i;
 const RX = {
   spots: /\b(foci|puncta|punctate|spots?|dots|smfish|rnafish|fish)\b|h2ax|53bp1/i,
   chromatin: /\b(chromatin|heterochromatin|euchromatin|texture|dna domains?|domains)\b/i,
   track: /\b(track\w*|lineages?|divi(de|des|ding|sions?)|mitos[ie]s|migrat\w*|over time|time.?lapse|how fast|speed)\b/i,
+  molecules: /\b(single.?(molecules?|particles?)|spt|smt|molecul\w*|diffusion( coefficient)?|diffus\w*|brownian|trajector(y|ies))\b/i,
   quality: /\b(inspect\w*|metadata|pixel size|calibrat\w*|dimensions?|bit depth|saturat\w*|(over|under).?expos\w*|bright(ness)?|intensity range|image quality|check (the|this|my) image|what is (this|the) image)\b/i,
   nuclei: /\b(segment\w*|outlin\w*|count\w*|how many|nucle(us|i|ar)|masks?|measur\w*|morpholog\w*|sizes?|shapes?|areas?|circularity|cells?|detect|find|analy[sz]e)\b/i,
   rerun: /\b(segment\w*|outline|re-?count|count|again|re-?run|measure|find|detect|analy[sz]e)\b/i,
@@ -64,11 +66,11 @@ export function filterFrom(text) {
 export function planRequest(text, ctx) {
   const ask = String(text || '').trim(), notes = [], steps = [];
   const add = (id, args = {}, reason = null) => steps.push({ id, ...STEPS[id], reason: reason ?? STEPS[id].reason ?? '', args });
-  const want = Object.fromEntries(['spots', 'chromatin', 'track', 'quality', 'nuclei', 'ask', 'save', 'rerun'].map(k => [k, RX[k].test(ask)]));
+  const want = Object.fromEntries(['spots', 'chromatin', 'track', 'molecules', 'quality', 'nuclei', 'ask', 'save', 'rerun'].map(k => [k, RX[k].test(ask)]));
   const elsewhere = RX.elsewhere.filter(([r]) => r.test(ask)).map(([, t]) => t);
   const ch = channelFrom(ask, ctx.channels), filter = filterFrom(ask), one = ctx.channels.length === 1;
   if (ch.missing) return { steps: [], notes: [`This image has ${ctx.channels.length} channel${one ? '' : 's'}, so there is no channel ${ch.missing}.`] };
-  const onlyElsewhere = elsewhere.length && !/\b(nucle(us|i|ar)|cells?)\b/i.test(ask) && !want.spots && !want.chromatin && !want.track;
+  const onlyElsewhere = elsewhere.length && !/\b(nucle(us|i|ar)|cells?)\b/i.test(ask) && !want.spots && !want.chromatin && !want.track && !want.molecules;
   if (onlyElsewhere) return { steps: [], notes: elsewhere };
   notes.push(...elsewhere);
 
@@ -80,6 +82,10 @@ export function planRequest(text, ctx) {
   const tableFilter = minArea ? null : filter;
   if (tableFilter?.includes('area_um2') && !ctx.pixelSize) return { steps: [], notes: [...notes, 'This file has no pixel size, so I cannot filter in µm². Give the size in pixels, such as "larger than 800 px".'] };
 
+  if (want.molecules) {
+    if (ctx.sizeT > 1) { add('molecules', { ...(ch.index != null ? { channel: ch.index } : {}) }, `Finds bright spots in all ${ctx.sizeT} frames, links them and estimates diffusion, with the settings of the Molecules panel.`); if (!ctx.pixelSize) notes.push('This file has no pixel size, so diffusion will be in pixels unless you type it in the Molecules panel.'); return { steps, notes }; }
+    return { steps, notes: [...notes, 'Single molecules need a time-lapse, and this image has one time point. To see how it works, open Molecules and try the simulated movie.'] };
+  }
   if (want.track) {
     if (ctx.sizeT > 1) { add('track', { ...(ch.index != null ? { channel: ch.index } : {}) }, `Outlines the nuclei in all ${ctx.sizeT} time points and links them.`); return { steps, notes }; }
     notes.push('Tracking needs a time-lapse, and this image has one time point. To see how it works, open Tracking in the toolbar and try the synthetic time-lapse.');
@@ -169,7 +175,7 @@ export function imageFacts(plane, dtype) {
 // results: { inspect, nuclei, foci, chromatin, track, filter, save }, each as its tool returned it.
 export function summarise(results, ctx) {
   const observations = [], flags = [], o = (text, source) => observations.push({ text, source }), w = (text, action, source) => flags.push({ text, action, source });
-  const { inspect: im, nuclei: nu, foci: fo, chromatin: cr, track: tr } = results;
+  const { inspect: im, nuclei: nu, foci: fo, chromatin: cr, track: tr, molecules: mo } = results;
   if (im) {
     o(`Image is ${ctx.width} × ${ctx.height} px, ${ctx.dtype}. Values run from ${f(im.min)} to ${f(im.max)}, mean ${f(im.mean)}.`, 'this plane');
     if (im.min === im.max) w('Every pixel has the same value, so there is nothing to measure.', 'Check the channel and the plane.', 'this plane');
@@ -213,6 +219,14 @@ export function summarise(results, ctx) {
     if (u.division_candidates) w(`${n(u.division_candidates, 'division candidate')}, from size and position.`, 'Confirm each one by eye. It is not proof of mitosis.', 'Tracking, Summary');
     if (u.tracks > 1.5 * Math.max(u.nuclei_first_frame, u.nuclei_last_frame)) w('There are many more tracks than nuclei, so tracks are probably broken.', 'Raise the furthest move per frame, or check the outlines.', 'Tracking, Summary');
     if (ctx.synthetic) w('This is a synthetic time-lapse, drawn by code.', 'Do not report these numbers as data.', 'image details');
+  }
+  if (mo) {
+    const u = mo.summary, l = mo.units.px ? 'µm' : 'px', D = `${l}²/${mo.units.dt ? 's' : 'frame'}`;
+    o(`${n(u.localisations, 'position')} in ${u.frames} frames, linked into ${n(u.tracks, 'track')}. ${u.tracks_used} were long enough to measure.`, 'Molecules, Summary');
+    o(`Diffusion coefficient ${f(u.diffusion_coefficient)} ${D}.${u.populations === 2 ? ` Two populations fit better than one: ${f(100 * u.slow_share)}% of jumps at ${f(u.slow_diffusion_coefficient)} and the rest at ${f(u.fast_diffusion_coefficient)} ${D}.` : ''}`, 'Molecules, Summary');
+    for (const t of mo.warnings) w(t, 'Change the setting in Molecules and run it again.', 'Molecules');
+    w('A spot is not proof of one molecule, and two populations are not proof of two states.', 'Use labelling and bleaching controls.', 'Molecules');
+    if (ctx.synthetic) w('This is a simulated movie, drawn by code.', 'Do not report these numbers as data.', 'image details');
   }
   if (results.filter) o(`${results.filter.shown} of ${results.filter.of} rows match ${results.filter.text}.`, 'Segmentation table');
   if (results.save) o(`Saved ${results.save}.`, 'your downloads folder');

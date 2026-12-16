@@ -107,3 +107,8 @@ Studio workstation layout (16 December 2026, branch `premium-redesign`, not merg
 | One tool at a time, presets, Object and Project tabs, small map, image only | Yes | Browser tests | Not live | Not applicable | Tested |
 | Phenotype gates | Yes | Checked against NumPy, browser test on the sample | Not live | No annotated classes | Experimental |
 | Spatial statistics | Yes | Checked against SciPy, browser test on the sample | Not live | No reference data | Experimental |
+| Single-molecule tracking | Yes | SciPy and NumPy on random inputs, movies drawn by separate code, browser test | Not live | No recording with known answers | Experimental |
+| Regions, line profiles, image quality | Yes | NumPy and SciPy on random inputs, browser tests | Not live | Arithmetic only | Tested |
+| Batch and two-group comparison | Yes | Browser test with six files and one broken file | Not live | Uses Experimental tools | Experimental |
+| Assistant in the page (rules) | Yes | 4,000 random requests, unit and browser tests | Live (#296) | Not applicable | Tested |
+| TIFF reading | Yes | 1,500 random files against tifffile, 3,000 damaged files | Not live | Not applicable | Tested |

@@ -30,7 +30,9 @@ import skimage
 import tifffile
 from scipy import ndimage as ndi
 from scipy import stats as sps
+from scipy.optimize import least_squares
 from scipy.spatial import cKDTree
+from scipy.special import erf
 from skimage.feature import graycomatrix, graycoprops
 from skimage.measure import perimeter, regionprops
 
@@ -265,6 +267,93 @@ def gates(s, rng):
     same("counts", r["counts"], [int(v.sum()) for v in ((a >= gx) & (b >= gy), (a < gx) & (b >= gy), (a < gx) & (b < gy), (a >= gx) & (b < gy))])
 
 
+def region(s, rng):
+    h, w = size(rng, 12, 70)
+    plane = rng.integers(0, 65535, (h, w)).astype(np.float64)
+    yy, xx = np.mgrid[:h, :w]
+    kind = ["rect", "ellipse", "freehand"][rng.integers(3)]
+    if kind == "freehand":
+        pts = rng.uniform([0, 0], [w - 1, h - 1], (int(rng.integers(3, 12)), 2))
+        q, inside = {"type": kind, "points": pts.tolist()}, np.zeros((h, w), bool)
+        for (ax, ay), (bx, by) in zip(pts, np.roll(pts, -1, 0)):  # even-odd rule at every pixel centre
+            with np.errstate(divide="ignore", invalid="ignore"):
+                inside ^= ((ay <= yy) != (by <= yy)) & (xx < ax + (yy - ay) / (by - ay) * (bx - ax))
+    else:
+        x0, x1, y0, y1 = *rng.integers(0, w, 2), *rng.integers(0, h, 2)
+        q = {"type": kind, "x0": int(x0), "x1": int(x1), "y0": int(y0), "y1": int(y1)}
+        x0, x1, y0, y1 = min(x0, x1), max(x0, x1), min(y0, y1), max(y0, y1)
+        inside = (xx >= x0) & (xx <= x1) & (yy >= y0) & (yy <= y1)
+        if kind == "ellipse":
+            inside &= ((xx - (x0 + x1) / 2) / ((x1 - x0 + 1) / 2)) ** 2 + ((yy - (y0 + y1) / 2) / ((y1 - y0 + 1) / 2)) ** 2 <= 1
+    r = s("region", plane=b64(plane), w=w, h=h, region=q)
+    same(f"pixels {kind}", r["pixels"], np.flatnonzero(inside).tolist())
+    v = plane[inside]
+    if len(v):
+        near("statistics", [r["stats"][k] for k in ("mean", "sd", "min", "median", "max", "sum")], [v.mean(), v.std(ddof=1) if len(v) > 1 else 0, v.min(), np.median(v), v.max(), v.sum()], rtol=1e-9)
+    (ax, bx), (ay, by) = rng.uniform(0, w - 1, 2), rng.uniform(0, h - 1, 2)
+    p = s("profile", plane=b64(plane), w=w, h=h, line={"x0": ax, "y0": ay, "x1": bx, "y1": by}, width=1)
+    want = ndi.map_coordinates(plane, [np.linspace(ay, by, len(p)), np.linspace(ax, bx, len(p))], order=1)
+    near("profile", [a["value"] for a in p], want, rtol=1e-8)
+
+
+def quality(s, rng):
+    h, w = size(rng, 16, 80)
+    dt = [np.uint8, np.uint16][rng.integers(2)]
+    top = 255 if dt is np.uint8 else 4095
+    p = np.clip(rng.normal(top * rng.uniform(0.1, 0.9), top * rng.uniform(0.01, 0.4), (h, w)), 0, top).astype(dt)
+    r, f = s("quality", plane=b64(p), w=w, h=h, dtype=p.dtype.name), p.astype(float)
+    full = int((p == top).sum())
+    near("saturated", r["saturated_percent"], 100 * full / p.size if full else 0, atol=1e-9)
+    near("zero", r["zero_percent"], 100 * (p == 0).mean(), atol=1e-9)
+    near("background", r["background"], np.percentile(f, 5), atol=1e-9)
+    resp = ndi.convolve(f, np.array([[1, -2, 1], [-2, 4, -2], [1, -2, 1]]))[1:-1, 1:-1]
+    near("noise", r["noise"], np.sqrt(np.pi / 2) * np.abs(resp).sum() / (6 * (w - 2) * (h - 2)), rtol=1e-9)
+
+
+def spot_fit(s, rng):
+    sg, n = float(rng.uniform(0.9, 2.2)), 25
+    x, y, a = 12 + rng.uniform(-0.5, 0.5), 12 + rng.uniform(-0.5, 0.5), float(rng.uniform(150, 2000))
+    yy, xx = np.mgrid[:n, :n]
+    p = a * np.exp(-((xx - x) ** 2 + (yy - y) ** 2) / (2 * sg**2)) + 100 + rng.normal(0, a / rng.uniform(15, 60), (n, n))
+    r = s("fit", plane=b64(p), w=n, h=n, x=12, y=12, sigma=sg)
+    k = max(2, int(np.ceil(3 * sg)))
+    c = slice(12 - k, 13 + k)
+    fit = least_squares(lambda q: (q[0] * np.exp(-((xx[c, c] - q[1]) ** 2 + (yy[c, c] - q[2]) ** 2) / (2 * q[3] ** 2)) + q[4] - p[c, c]).ravel(), [a, 12, 12, sg, 100], xtol=1e-12, ftol=1e-12, gtol=1e-12)
+    near("position and width", [r["x"], r["y"], r["sigma"]], fit.x[1:4], atol=2e-5)
+    near("amplitude", [r["amplitude"], r["background"]], [fit.x[0], fit.x[4]], rtol=1e-4)
+    cov = np.linalg.inv(fit.jac.T @ fit.jac) * (2 * fit.cost / (fit.fun.size - 5))
+    near("precision", r["precision"], np.sqrt((cov[1, 1] + cov[2, 2]) / 2), rtol=1e-3)
+
+
+def covariance(s, rng):
+    k, dt, expo, tracks, sq, cr = float(rng.uniform(0.05, 0.2)), float(rng.uniform(0.005, 0.1)), float(rng.uniform(0, 1)), [], [], []
+    for _ in range(int(rng.integers(1, 12))):
+        p = np.cumsum(rng.normal(0, 1, (int(rng.integers(3, 40)), 2)), 0) + rng.normal(0, 0.3, 2)
+        d = np.diff(p, axis=0) * k
+        sq.append((d**2).ravel())
+        cr.append((d[:-1] * d[1:]).ravel())
+        tracks.append({"points": [{"t": i, "x": a, "y": b} for i, (a, b) in enumerate(p.tolist())]})
+    a, b = np.concatenate(sq).mean(), np.concatenate(cr).mean()
+    r = s("covariance", tracks=tracks, k=k, dt=dt, exposure=expo)
+    near("D", r["D"], a / (2 * dt) + b / dt, rtol=1e-9)
+    v = expo / 6 * a + (expo / 3 - 1) * b
+    near("error", r["error"], np.sqrt(max(v, 0)), atol=1e-9)
+
+
+def populations(s, rng):
+    """One population must not be split in two, and two clearly different ones must be found with the right means."""
+    n, two = int(rng.integers(1500, 4000)), bool(rng.integers(2))
+    slow, fast = 1.0, float(rng.uniform(8, 40))
+    share = float(rng.uniform(0.25, 0.75)) if two else 0.0
+    m = int(share * n)
+    r = s("populations", r2=np.concatenate([rng.exponential(slow, m), rng.exponential(fast, n - m)]).tolist())
+    same("populations", r["populations"], 2 if two else 1)
+    if two:
+        near("slow mean", r["two"]["slow_mean"], slow, rtol=0.35)
+        near("fast mean", r["two"]["fast_mean"], fast, rtol=0.2)
+        near("slow share", r["two"]["slow_share"], m / n, rtol=0, atol=0.1)
+
+
 # ---------- accuracy on synthetic images, recorded and not judged ----------
 def field(rng, touching):
     h = w = 256
@@ -315,13 +404,44 @@ def foci(s, rng):
     return {"f1": r["f1"], "recall": r["recall"], "precision": r["precision"]}
 
 
+def molecules(s, rng, D, exposure=0.0):
+    """A movie drawn here, not by the Studio: pixels integrate the spot, photons are Poisson, and the spot moves while the shutter is open."""
+    w = h = 128
+    px, dt, sg, frames, sub = 0.1, 0.02, 1.3, 120, 8 if exposure else 1
+    n = 8
+    pos = rng.uniform(12, 116, (n, 2))
+    step, edge = np.sqrt(2 * D * dt / sub) / px, np.arange(w + 1) - 0.5
+    planes, truth = [], []
+    for _ in range(frames):
+        img, mean = np.full((h, w), 20.0), np.zeros((n, 2))
+        for _ in range(sub):
+            pos = pos + rng.normal(0, step, pos.shape)
+            pos = np.where(pos < 8, 16 - pos, np.where(pos > 119, 238 - pos, pos))
+            mean += pos / sub
+            for x, y in pos:
+                cx, cy = (np.diff(erf((edge - v) / (sg * np.sqrt(2)))) / 2 for v in (x, y))
+                img += 900 / sub * np.outer(cy, cx)
+        planes.append((rng.poisson(img) + 100 + rng.normal(0, 2, img.shape)).clip(0, 65535).astype(np.uint16))
+        truth.append(mean.copy())
+    r = s("molecules", planes=[b64(p) for p in planes], w=w, h=h, find={"diameter": 3, "sensitivity": 5}, link={"maxJump": 10, "maxGap": 1}, k=px, dt=dt, exposure=exposure, minTrack=5, maxJump=10)
+    hit, seen, off = 0, sum(len(f) for f in r["frames"]), []
+    for f, t in zip(r["frames"], truth):
+        if f:
+            d, _ = cKDTree(np.array(f)[:, :2]).query(t)
+            hit += int((d < 1.5).sum())
+            off += (d[d < 1.5] * px / np.sqrt(2)).tolist()
+    return {"D_over_truth": r["summary"]["diffusion_coefficient"] / D, "recall": hit / (n * frames), "precision": min(1.0, hit / max(1, seen)), "median_error_um": float(np.median(off))}
+
+
 EXACT = {  # name: (function, cases, reference)
     "shape": (shape, 400, "scikit-image and NumPy"), "components": (components, 1000, "SciPy"), "filters": (filters, 1000, "SciPy"), "distance": (distance, 1000, "SciPy"),
     "opening": (opening, 500, "SciPy"), "texture": (texture, 500, "scikit-image"), "groups": (groups, 1500, "SciPy"), "tiff": (tiff, 1500, "tifffile, read and written back"),
     "damaged": (damaged, 3000, "opens with the right size, or refuses with a reason"), "table": (table, 1000, "Python csv"), "sentences": (sentences, 4000, "assistant rules: no crash, no unasked upload"),
     "spatial": (spatial, 1000, "SciPy"), "gates": (gates, 1000, "NumPy"),
+    "region": (region, 1500, "NumPy and SciPy"), "quality": (quality, 600, "NumPy and SciPy"), "spot_fit": (spot_fit, 600, "SciPy least_squares"), "covariance": (covariance, 1000, "NumPy"),
+    "populations": (populations, 300, "known mixtures: never split one, find two"),
 }
-MEASURED = {"nuclei_apart": (lambda s, r: segmentation(s, r, False), 400), "nuclei_touching": (lambda s, r: segmentation(s, r, True), 400), "foci": (foci, 400)}
+MEASURED = {"nuclei_apart": (lambda s, r: segmentation(s, r, False), 400), "nuclei_touching": (lambda s, r: segmentation(s, r, True), 400), "foci": (foci, 400), "molecules_slow": (lambda s, r: molecules(s, r, 0.05), 30), "molecules_fast": (lambda s, r: molecules(s, r, 1.0), 30), "molecules_blurred": (lambda s, r: molecules(s, r, 0.5, 1.0), 30)}
 
 
 def main(argv=None) -> int:

@@ -4,6 +4,14 @@ Notable changes to the website, Image Studio and the Lab. Science results are re
 
 ## Unreleased
 
+### Studio 2.0 available: single molecules, regions, quality, batch (16 December 2026)
+
+- **Studio 2.0 is now marked Available.** The assistant is marked Tested: it does what it says. Each analysis tool keeps its own status, and most are Experimental until real annotated data exists.
+- **Single molecules** (Experimental): localise, link, diffusion coefficient, one or two populations, MSD. With a simulated movie whose answers are known. The assistant can run it.
+- **Regions** (Tested): rectangle, ellipse, free shape and line, with statistics and profiles.
+- **Image quality** (Tested): saturation, zero pixels, noise, signal to noise and uneven background.
+- **Batch** (Experimental): many files with one set of settings, and a comparison of two groups with files as samples.
+
 
 ### TIFF reading, found by 15,400 random tests (16 December 2026)
 
@@ -24,7 +32,7 @@ Added: `scripts/validate_studio_random.py` compares the Studio with SciPy, sciki
 
 Added:
 
-- **One tool at a time** on wide screens, from a numbered toolbar. "Show all tools" brings back the long list. Small screens are unchanged.
+- **One tool at a time** on wide screens, from a numbered toolbar. "All tools" brings back the long list. Small screens are unchanged.
 - **Phenotype** (Experimental): two gates on any two measurements, live counts, classes painted on the image, CSV and JSON.
 - **Spatial** (Experimental): nearest distance, neighbours, Clark-Evans ratio and whether classes mix. Checked against SciPy.
 - **Object** and **Project** tabs beside the image, a small map while zoomed in, and an image-only view (I).

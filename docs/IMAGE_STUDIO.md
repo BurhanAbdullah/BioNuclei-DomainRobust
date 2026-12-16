@@ -9,7 +9,7 @@ Image Studio is the browser workspace at `bionuclei-studio.html`. It opens micro
 
 On screens 1200 pixels wide or more the Studio works like a desktop application.
 
-- **Toolbar** under the top bar, numbered in the order people usually work, from 01 Open to 13 Export. Choosing a tool shows its panel on the right. **Show all tools** puts every panel in one long list instead, and the Studio remembers the choice. The arrow at the end, or the `[` key, hides the names and keeps the icons.
+- **Toolbar** under the top bar, numbered in the order people usually work, from 01 Open to 16 Export. Choosing a tool shows its panel on the right. **All tools** puts every panel in one long list instead, and the Studio remembers the choice. The arrow at the end, or the `[` key, hides the names and keeps the icons.
 - **Presets** under the toolbar fill in the settings of Segmentation or Foci. They are starting points, not validated settings, and they run nothing. **+ Save current** keeps your own settings in this browser.
 - **Layers, Object, Project** beside the image. Object shows one nucleus, enlarged, with its measurements. Project lists what has been done to the image and opens the tool for each step.
 - **Viewer** in the centre, on a dark background, always in view. The toolbar has crop selection, zoom, Fit, 1:1 (one image pixel per screen pixel), overlays on or off, image only, and full screen. Zooming keeps the middle in place. Ctrl and the mouse wheel zoom at the pointer. A small map appears when part of the image is out of view. Click it to move there. Below the image are the Z and time sliders and the pixel readout. A scale bar appears when the file records a pixel size in µm, and it follows the zoom. Files without a pixel size get no scale bar.
@@ -218,6 +218,40 @@ Synthetic nuclei with known structure: five domains are counted with the right a
 Speed (Node 22, one thread): 0.2 s for 100 nuclei at 512 × 512, 1.3 s for 1600 nuclei at 2048 × 2048 with the z-score rule, 4.5 s with the local rule.
 
 Limitations: 2-D, on one plane. Results depend on segmentation and on the domain rule and k. Accuracy on real chromatin images is not measured here.
+
+## Single molecules
+
+Status: **Experimental**. Validated on synthetic data only.
+
+Follows single molecules through a finished recording and estimates how fast they diffuse. It needs a time-lapse. **Try a simulated movie** opens one with known answers.
+
+1. **Find**: peaks of a Laplacian of Gaussian above a noise threshold, then a least-squares fit of a round Gaussian and a flat background. The fit gives the position and its precision. Preview one frame before you run all of them.
+2. **Link**: the pairing between frames that gives the smallest total squared distance, with a furthest jump (Jaqaman et al. 2008). Molecules may be dark for a chosen number of frames.
+3. **Diffusion**: the covariance-based estimator, which separates diffusion from position error (Vestergaard, Blainey and Flyvbjerg 2014), the mean squared displacement and its exponent, and one or two populations from the squared jump lengths. Two are reported only when the Bayesian information criterion falls by more than 10.
+
+Type the pixel size and the frame interval if the file does not hold them. Without both, diffusion is in pixels or frames. Exposure is the part of the frame interval when light is collected. It corrects for motion blur.
+
+The panel warns when molecules are too close together for the furthest jump, when jumps were probably cut off, and when there are few jumps. Exports: positions, tracks and MSD as CSV, and a full record as JSON.
+
+Checks: the fit equals SciPy's `least_squares` and the estimator equals NumPy on random inputs. On movies drawn by separate Python code, with Poisson noise and pixels that integrate the spot, the median diffusion coefficient is close to the truth. See `molecules_slow`, `molecules_fast` and `molecules_blurred` in [`validation/studio_random.json`](validation/studio_random.json).
+
+Limits: two dimensions only, so fast molecules that leave the focal plane are missed. Links can swap where molecules are crowded. It assumes free diffusion. A spot is not proof of one molecule, and two populations are not proof of two states. It has not been tested on real recordings with known answers.
+
+## Regions and image quality
+
+Status: **Tested** against NumPy and SciPy.
+
+**Regions**: draw a rectangle, ellipse, free shape or line, or type the position. The table gives size, mean, standard deviation, minimum, median, maximum and sum, and the number of outlined nuclei under the shape. A line also gives an intensity profile, averaged over the width you set. Save the table, the profile and the shapes, and load the shapes on the next image.
+
+**Is this image fit to measure?** is in Inspect. It reports saturated and zero pixels, background, noise (Immerkaer 1996), signal to noise and how uneven the background is, and warns when a value is poor. The limits for the warnings are conventions. It does not check focus, bleed-through or staining.
+
+## Batch
+
+Status: **Experimental**, like Segmentation and Foci, which it uses.
+
+Runs the classical outlines and, if you give a spot channel, spot counting on many TIFF files, one at a time in this tab, with the settings shown in those two panels. A file that cannot be read is listed and the rest go on. Output: one row per file, one row per nucleus, and a record of the settings and errors.
+
+**Compare two groups** splits the files by a word in their names. Each file is one sample, because cells in one image are not independent. It gives Hedges' g, Welch's t-test and the Mann-Whitney test, without correction for the number of measures.
 
 ## Phenotype
 
@@ -485,7 +519,7 @@ Detection on a 256 × 256 image takes 40 to 70 ms on the test machine (Node 22, 
 
 ### Random tests
 
-`python scripts/validate_studio_random.py` sends 15,400 random inputs through the Studio's own code and compares each answer with an independent reference. Record: [`validation/studio_random.json`](validation/studio_random.json). Seeds are fixed, so any case can be repeated. A short version runs with every test run.
+`python scripts/validate_studio_random.py` sends more than 20,000 random inputs through the Studio's own code and compares each answer with an independent reference. Record: [`validation/studio_random.json`](validation/studio_random.json). Seeds are fixed, so any case can be repeated. A short version runs with every test run.
 
 | Checked | Cases | Reference |
 |---|---|---|
@@ -496,9 +530,13 @@ Detection on a 256 × 256 image takes 40 to 70 ms on the test machine (Node 22, 
 | TIFF read and written back, 4 compressions, 3 pixel types, both byte orders | 1,500 | tifffile |
 | Damaged TIFFs | 3,000 | Opens at the declared size, or is refused with a reason |
 | CSV cells | 1,000 | Python csv |
+| Nearest distances, neighbours and gates | 2,000 | SciPy, NumPy |
+| Regions, line profiles and image quality | 2,100 | NumPy, SciPy |
+| Single-molecule fit and diffusion estimator | 1,600 | SciPy `least_squares`, NumPy |
+| One or two populations | 300 | Known mixtures |
 | Assistant requests | 4,000 | No crash, no upload that was not asked for, none in Agentic mode |
 
-This shows that the arithmetic is right. It does not show that a measurement is valid on real cells. The record also holds accuracy on 1,200 drawn images, which describes those images only.
+This shows that the arithmetic is right. It does not show that a measurement is valid on real cells. The record also holds accuracy on 1,290 drawn images and movies, which describes those images only.
 
 ## Filter cross-checks
 

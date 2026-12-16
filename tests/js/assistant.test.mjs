@@ -14,7 +14,7 @@ test('plain requests lead to the right steps', () => {
     [done, 'how many nuclei are there', 'results'], [done, 'what is the median area?', 'results'], [done, 'count the nuclei again', 'inspect nuclei'],
     [done, 'Show nuclei larger than 800 px', 'filter'], [done, 'save the table', 'save'], [one, 'export nuclei areas to csv', 'inspect nuclei save'],
     [two, 'count CENP-A foci in each nucleus', 'inspect nuclei foci'], [two, 'measure dapi texture', 'inspect nuclei chromatin'],
-    [one, 'Is the image saturated?', 'inspect'], [movie, 'track the nuclei over time', 'track'], [done, 'summarise the results', 'results'],
+    [one, 'Is the image saturated?', 'inspect'], [movie, 'track the nuclei over time', 'track'], [movie, 'track single molecules', 'molecules'], [movie, 'what is the diffusion coefficient', 'molecules'], [done, 'summarise the results', 'results'],
   ]) assert.equal(ids(text, ctx), want, text);
 });
 

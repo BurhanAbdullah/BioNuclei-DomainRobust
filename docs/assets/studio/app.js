@@ -6,7 +6,7 @@ import { getPlane, planeStats, describe, StudioError, typeRange, SOFTWARE, plura
 import { mountTour } from './tour.js?v=682f8f082e';
 import { mountLayers } from './layers.js?v=ac3b2478cc';
 import { mountPalette } from './palette.js?v=8fb32f4bdc';
-import { mountShell } from './shell.js?v=d002c92aa7';
+import { mountShell } from './shell.js?v=3ed3843647';
 import { mountWorkstation } from './workstation.js?v=aa04ce41c3';
 import { buildSession, parseSession, replaySession } from './session.js?v=41dde49075';
 import { runTask } from './offload.js?v=ff854a397b';
@@ -92,7 +92,7 @@ async function busy(label, work, { cancellable = false } = {}) {
 
 function setStep(step) {
   document.querySelectorAll('#studioSteps li').forEach(li => {
-    const order = ['open', 'inspect', 'process', 'morph', 'foci', 'chromatin', 'organelles', 'tracking', 'molecules', 'phenotype', 'spatial', 'view3d', 'export'];
+    const order = ['open', 'inspect', 'process', 'regions', 'morph', 'foci', 'chromatin', 'organelles', 'tracking', 'molecules', 'phenotype', 'spatial', 'view3d', 'batch', 'export'];
     li.classList.toggle('is-active', li.dataset.step === step);
     const at = order.indexOf(li.dataset.step); // tools outside the step order are never "done"
     li.classList.toggle('is-done', at >= 0 && at < order.indexOf(step));
@@ -650,8 +650,16 @@ import('./organelle-ui.js?v=516b736357').then(m => m.mount(studio, $('organelleM
   $('organelleMount').innerHTML = '<p class="st-note">The organelle module could not be loaded. Reload the page to try again.</p>';
   console.error(e);
 });
-import('./molecule-ui.js?v=dfda695b2c').then(m => m.mount(studio, $('moleculeMount'))).catch(e => {
+import('./molecule-ui.js?v=03689b6cce').then(m => m.mount(studio, $('moleculeMount'))).catch(e => {
   $('moleculeMount').innerHTML = '<p class="st-note">The single-molecule module could not be loaded. Reload the page to try again.</p>';
+  console.error(e);
+});
+import('./regions-ui.js?v=ace8451359').then(m => m.mount(studio, $('regionMount'), $('qualityMount'))).catch(e => {
+  $('regionMount').innerHTML = '<p class="st-note">The region module could not be loaded. Reload the page to try again.</p>';
+  console.error(e);
+});
+import('./batch-ui.js?v=651c1f47f4').then(m => m.mount(studio, $('batchMount'))).catch(e => {
+  $('batchMount').innerHTML = '<p class="st-note">The batch module could not be loaded. Reload the page to try again.</p>';
   console.error(e);
 });
 import('./track-ui.js?v=5d13b76c46').then(m => m.mount(studio, $('trackMount'))).catch(e => {

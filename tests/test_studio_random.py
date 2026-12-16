@@ -110,6 +110,6 @@ def test_damaged_lzw_data_ends(studio):
 
 def test_the_record_is_complete_and_every_case_agrees():
     record = json.loads((ROOT / "docs" / "validation" / "studio_random.json").read_text(encoding="utf-8"))
-    assert record["cases"] == record["agree"] >= 15000
+    assert record["cases"] == record["agree"] >= 20000
     assert all(e["cases"] == e["agree"] and not e["failures"] for e in record["exact"].values())
     assert record["limits"]

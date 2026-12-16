@@ -7,6 +7,9 @@ import { writeTiff, toCsv } from '../../docs/assets/studio/export.js';
 import { StudioError } from '../../docs/assets/studio/stack.js';
 import { squareOpening } from '../../docs/assets/studio/ops.js';
 import { gaussianLaplace, gaussianFilter, detect, matchSpots } from '../../docs/assets/studio/foci.js';
+import { spatialStats, classify } from '../../docs/assets/studio/phenotype.js';
+import { pixelsOf, regionStats, lineProfile, imageQuality } from '../../docs/assets/studio/regions.js';
+import { fitSpot, covarianceEstimate, jumpPopulations, localiseFrames, linkMolecules, analyseMolecules } from '../../docs/assets/studio/molecule.js';
 import { label } from '../../docs/assets/studio/labels.js';
 import { measureObjects, distanceTransform, segmentClassical } from '../../docs/assets/studio/morphology.js';
 import { glcmFeatures } from '../../docs/assets/studio/chromatin.js';
@@ -34,11 +37,18 @@ const ops = {
   damaged: async q => { try { return shape(await readTiff(bytes(q.file), { UTIF, name: 'd.tif' })); } catch (e) { return { ok: false, typed: e instanceof StudioError, message: String(e.message), stack: String(e.stack).slice(0, 300) }; } },
   segment: q => { const r = segmentClassical(get(q.plane), q.w, q.h, q.options || {}); return { count: r.count, labels: put(Int32Array.from(r.labels)) }; },
   foci: q => { const r = detect(get(q.plane), q.w, q.h, q.options); return matchSpots(r.spots, q.truth, q.dist); },
+  spatial: q => spatialStats(q.points, q),
+  classify: q => classify(q.rows, q.gates),
+  region: q => { const p = pixelsOf(q.region, q.w, q.h); return { pixels: p, stats: regionStats(get(q.plane), p) }; },
+  profile: q => lineProfile(get(q.plane), q.w, q.h, q.line, q.width),
+  quality: q => imageQuality(get(q.plane), q.w, q.h, q.dtype),
+  fit: q => fitSpot(get(q.plane), q.w, q.h, q.x, q.y, q.sigma),
+  covariance: q => covarianceEstimate(q.tracks, q),
+  populations: q => jumpPopulations(q.r2),
+  molecules: q => { const f = localiseFrames(q.planes.map(get), q.w, q.h, q.find), t = linkMolecules(f, q.link); return { frames: f.map(a => a.map(p => [p.x, p.y, p.precision])), summary: analyseMolecules(f, t, q).summary }; },
   assistant: q => ({ plan: planRequest(q.text, q.ctx), again: planRequest(q.text, q.ctx), agent: agentPlan(q.text, q.ctx) }),
 };
-for (const [name, url] of [['phenotype', '../../docs/assets/studio/phenotype.js']]) {
-  try { const m = await import(url); ops.spatial = q => m.spatialStats(q.points, q); ops.classify = q => m.classify(q.rows, q.gates); } catch { ops[name] = null; } // not in every version
-}
+
 process.stdout.write(JSON.stringify({ ops: Object.keys(ops).filter(k => ops[k]) }) + '\n');
 for await (const line of createInterface({ input: process.stdin })) {
   const q = JSON.parse(line), t = performance.now(); let out;

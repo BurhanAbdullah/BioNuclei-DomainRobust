@@ -42,7 +42,7 @@ export function mountShell(studio, doc = document) {
   }
   function setMode(m, remember) {
     mode = m; body.classList.toggle('one-tool', m === 'one');
-    toggle.textContent = m === 'one' ? 'Show all tools' : 'One tool at a time'; toggle.title = m === 'one' ? 'Show every tool panel in one long list' : 'Show only the tool you choose';
+    toggle.textContent = m === 'one' ? 'All tools' : 'One tool'; toggle.title = m === 'one' ? 'Show every tool panel in one long list' : 'Show only the tool you choose';
     if (remember) save(TOOLS_KEY, m);
     dispatchEvent(new Event('resize'));
   }

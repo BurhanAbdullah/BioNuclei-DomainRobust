@@ -11,7 +11,7 @@ const MODES = {
   assisted: ['AI-assisted', 'ask in words, approve the plan, read a summary'],
   agentic: ['Agentic', 'approve a goal once, then it runs the steps itself'],
 };
-const MANUAL = [['inspect', 'Check the image'], ['nuclei', 'Outline the nuclei'], ['foci', 'Find spots'], ['chromatin', 'Measure chromatin'], ['track', 'Track over time'], ['results', 'Summarise']];
+const MANUAL = [['inspect', 'Check the image'], ['nuclei', 'Outline the nuclei'], ['foci', 'Find spots'], ['chromatin', 'Measure chromatin'], ['track', 'Track over time'], ['molecules', 'Track molecules'], ['results', 'Summarise']];
 const KEY = 'bionuclei.studio.mode.v1';
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
@@ -54,7 +54,7 @@ export async function mountAssistant(mount) {
   const $ = s => mount.querySelector(s), say = t => { $('#asProgress').textContent = t; };
   const here = () => ({ stack: studio.stack, z: studio.z, t: studio.t });
   const same = at => at.stack === studio.stack && at.z === studio.z && (at.t === studio.t);
-  const current = () => ({ nuclei: studio.nucleiTool?.result, foci: studio.fociTool?.result, chromatin: studio.chromatinTool?.result, track: studio.trackTool?.result });
+  const current = () => ({ nuclei: studio.nucleiTool?.result, foci: studio.fociTool?.result, chromatin: studio.chromatinTool?.result, track: studio.trackTool?.result, molecules: studio.moleculeTool?.result });
   const context = () => { const s = studio.stack; return { channels: s.channels.map(c => c.name || ''), sizeT: s.sizeT, width: s.width, height: s.height, dtype: s.dtype, pixelSize: s.calibration?.x || null, synthetic: !!s.source?.synthetic, nuclei: studio.nucleiTool?.result ? { count: studio.nucleiTool.result.count } : null, results: Object.values(current()).some(Boolean) }; };
 
   function drop() { st.plan = null; $('#asPlan').hidden = true; $('#asActions').hidden = true; }
@@ -85,7 +85,7 @@ export async function mountAssistant(mount) {
     await tool(studio, 'nucleiTool');
     const id = b.dataset.step, ctx = context();
     if ((id === 'foci' || id === 'chromatin') && !ctx.nuclei) { say('Outline the nuclei first.'); return; }
-    if (id === 'track' && ctx.sizeT < 2) { say('Tracking needs a time-lapse, and this image has one time point.'); return; }
+    if ((id === 'track' || id === 'molecules') && ctx.sizeT < 2) { say('Tracking needs a time-lapse, and this image has one time point.'); return; }
     if (id === 'results' && !ctx.results) { say('There are no results on this image yet.'); return; }
     st.plan = { steps: [{ id, ...STEPS[id], args: {} }], notes: [], text: STEPS[id].title, mode: 'manual', at: here() };
     $('#asPlan').hidden = true; $('#asSummary').hidden = true; run();
@@ -129,6 +129,7 @@ export async function mountAssistant(mount) {
     foci: async a => (await tool(studio, 'fociTool')).run(a),
     chromatin: async a => (await tool(studio, 'chromatinTool')).run(a),
     track: async a => (await tool(studio, 'trackTool')).run(a),
+    molecules: async a => (await tool(studio, 'moleculeTool')).run(a),
     filter: async a => { const r = studio.nucleiTool.filter(a.filter); if (r.error) throw new Error(r.error); return { ...r, text: a.filter }; },
     save: async a => { studio.nucleiTool.save(a.shown); return a.shown ? 'the rows shown, as CSV' : 'every row, as CSV'; },
     results: async () => current(),
@@ -175,7 +176,7 @@ export async function mountAssistant(mount) {
     const s = plan.at.stack; st.shownFor = s;
     st.record = { software: SOFTWARE, kind: 'assistant run', status: 'Experimental', planner: 'fixed rules in this page, no language model', created: new Date().toISOString(), mode: plan.mode, approval: { manual: 'each step pressed by the user', assisted: 'the plan was approved by the user', agentic: 'one approval for the whole request' }[plan.mode], decisions: log, request: plan.text,
       image: { name: s.source?.name, sha256: s.source?.sha256 || null, z: plan.at.z + 1, t: plan.at.t + 1 }, uploaded: plan.steps.some(x => x.args.model === 'bionuclei-unet'),
-      steps: plan.steps.map(x => ({ step: x.id, tool: x.tool, arguments: x.args })), parameters: { nuclei: results.nuclei?.parameters, foci: results.foci?.parameters, chromatin: results.chromatin?.parameters, tracking: results.track?.parameters }, seconds: +((performance.now() - t0) / 1000).toFixed(2), summary: sum };
+      steps: plan.steps.map(x => ({ step: x.id, tool: x.tool, arguments: x.args })), parameters: { nuclei: results.nuclei?.parameters, foci: results.foci?.parameters, chromatin: results.chromatin?.parameters, tracking: results.track?.parameters, molecules: results.molecules?.parameters }, seconds: +((performance.now() - t0) / 1000).toFixed(2), summary: sum };
     const li = (a, g) => a.map(g).join('');
     $('#asSummary').innerHTML = `<h3 tabindex="-1">Summary</h3>
       <ul class="rt-obs">${li(sum.observations, o => `<li>${esc(o.text)} <small>${esc(o.source)}</small></li>`)}</ul>
