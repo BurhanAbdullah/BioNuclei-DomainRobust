@@ -664,7 +664,7 @@ import('./batch-ui.js?v=1cf3d65ef0').then(m => m.mount(studio, $('batchMount')))
   $('batchMount').innerHTML = '<p class="st-note">The batch module could not be loaded. Reload the page to try again.</p>';
   console.error(e);
 });
-import('./extra-ui.js?v=b7e3308c17').then(m => { m.mountAlign(studio); m.mountColoc(studio, $('colocMount')); m.mountTeach(studio, $('teachMount')); }).catch(console.error);
+import('./extra-ui.js?v=69fca84a97').then(m => { m.mountAlign(studio); m.mountColoc(studio, $('colocMount')); m.mountTeach(studio, $('teachMount')); }).catch(console.error);
 import('./track-ui.js?v=5d13b76c46').then(m => m.mount(studio, $('trackMount'))).catch(e => {
   $('trackMount').innerHTML = '<p class="st-note">The tracking module could not be loaded. Reload the page to try again.</p>';
   console.error(e);

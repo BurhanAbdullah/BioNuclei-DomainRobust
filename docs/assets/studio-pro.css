@@ -429,7 +429,7 @@ body.studio .ws-card :is(#asPlan,#asSummary,#rtAssistSummary,#rtAssistPlan) h4{f
   #presetAdd{border-style:dashed}
   #presetForm:not([hidden]){display:inline-flex;gap:4px}#presetForm :is(input,button){height:26px;box-sizing:border-box;border:1px solid var(--st-line-2);border-radius:5px;background:var(--st-panel);color:var(--st-ink);font:500 12.5px/1 var(--sans);padding:0 8px}#presetForm input{width:130px}
   body.studio .ws-card{scroll-margin-top:calc(var(--st-top) + 10px)}
-  body.studio #viewerCard{top:calc(var(--st-top) + 10px);height:calc(100vh - var(--st-top) - var(--st-status-h) - 20px)}
+  body.studio #viewerCard{top:calc(var(--st-top) + 8px);height:calc(100vh - var(--st-top) - var(--st-status-h) - 14px)}
   body.studio.one-tool.has-image #studioMain .ws-card:not(#viewerCard):not(.is-open-tool){display:none}
   body.studio.one-tool.has-image .ws-card.is-open-tool .st-collapse{display:none}
   #imageOnly{display:inline-flex}
