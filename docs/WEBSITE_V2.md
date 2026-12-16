@@ -78,4 +78,6 @@ git push -u origin rollback-v2      # open a pull request and merge it
 
 Pages redeploys from `main` after the merge. Visitors who installed the app get the old files on their next visit, because the service worker's file list is fingerprinted.
 
-Rehearsed: see "Rollback rehearsal" below.
+### Rollback rehearsal
+
+Done on 16 December 2026 in a throwaway clone. `website-v2` was merged into a copy of `main` (163 files), then reverted with the command above. The result had 0 differing files, and the same Git tree as `main` before the merge (`8523deb37efb58b16ef3cd58339f557e3497777f`). The live Pages deployment itself was not touched, so the redeploy step is documented but not rehearsed.
