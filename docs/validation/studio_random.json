@@ -1,14 +1,14 @@
 {
   "what": "Image Studio's own JavaScript on random inputs, against independent references",
   "seed": 20261216,
-  "cases": 15400,
-  "agree": 15400,
+  "cases": 21400,
+  "agree": 21400,
   "exact": {
     "shape": {
       "cases": 400,
       "agree": 400,
       "reference": "scikit-image and NumPy",
-      "seconds": 3.1,
+      "seconds": 2.7,
       "failures": []
     },
     "components": {
@@ -29,7 +29,7 @@
       "cases": 1000,
       "agree": 1000,
       "reference": "SciPy",
-      "seconds": 0.8,
+      "seconds": 1.0,
       "failures": []
     },
     "opening": {
@@ -43,14 +43,14 @@
       "cases": 500,
       "agree": 500,
       "reference": "scikit-image",
-      "seconds": 0.5,
+      "seconds": 0.4,
       "failures": []
     },
     "groups": {
       "cases": 1500,
       "agree": 1500,
       "reference": "SciPy",
-      "seconds": 2.1,
+      "seconds": 2.5,
       "failures": []
     },
     "tiff": {
@@ -64,14 +64,14 @@
       "cases": 3000,
       "agree": 3000,
       "reference": "opens with the right size, or refuses with a reason",
-      "seconds": 3.8,
+      "seconds": 2.8,
       "failures": []
     },
     "table": {
       "cases": 1000,
       "agree": 1000,
       "reference": "Python csv",
-      "seconds": 0.6,
+      "seconds": 0.2,
       "failures": []
     },
     "sentences": {
@@ -79,6 +79,55 @@
       "agree": 4000,
       "reference": "assistant rules: no crash, no unasked upload",
       "seconds": 0.8,
+      "failures": []
+    },
+    "spatial": {
+      "cases": 1000,
+      "agree": 1000,
+      "reference": "SciPy",
+      "seconds": 2.1,
+      "failures": []
+    },
+    "gates": {
+      "cases": 1000,
+      "agree": 1000,
+      "reference": "NumPy",
+      "seconds": 0.2,
+      "failures": []
+    },
+    "region": {
+      "cases": 1500,
+      "agree": 1500,
+      "reference": "NumPy and SciPy",
+      "seconds": 1.6,
+      "failures": []
+    },
+    "quality": {
+      "cases": 600,
+      "agree": 600,
+      "reference": "NumPy and SciPy",
+      "seconds": 0.7,
+      "failures": []
+    },
+    "spot_fit": {
+      "cases": 600,
+      "agree": 600,
+      "reference": "SciPy least_squares",
+      "seconds": 2.0,
+      "failures": []
+    },
+    "covariance": {
+      "cases": 1000,
+      "agree": 1000,
+      "reference": "NumPy",
+      "seconds": 0.6,
+      "failures": []
+    },
+    "populations": {
+      "cases": 300,
+      "agree": 300,
+      "reference": "known mixtures: never split one, find two",
+      "seconds": 10.4,
       "failures": []
     }
   },
@@ -126,6 +175,75 @@
         "median": 1.0,
         "p95": 1.0
       }
+    },
+    "molecules_slow": {
+      "images": 30,
+      "D_over_truth": {
+        "p5": 0.9413,
+        "median": 1.0056,
+        "p95": 1.1031
+      },
+      "recall": {
+        "p5": 0.907,
+        "median": 1.0,
+        "p95": 1.0
+      },
+      "precision": {
+        "p5": 0.9919,
+        "median": 0.9995,
+        "p95": 1.0
+      },
+      "median_error_um": {
+        "p5": 0.0064,
+        "median": 0.0065,
+        "p95": 0.0073
+      }
+    },
+    "molecules_fast": {
+      "images": 30,
+      "D_over_truth": {
+        "p5": 0.8938,
+        "median": 0.9679,
+        "p95": 1.0498
+      },
+      "recall": {
+        "p5": 0.9645,
+        "median": 0.9854,
+        "p95": 0.9979
+      },
+      "precision": {
+        "p5": 0.993,
+        "median": 1.0,
+        "p95": 1.0
+      },
+      "median_error_um": {
+        "p5": 0.0062,
+        "median": 0.0065,
+        "p95": 0.0069
+      }
+    },
+    "molecules_blurred": {
+      "images": 30,
+      "D_over_truth": {
+        "p5": 0.8837,
+        "median": 0.9889,
+        "p95": 1.1067
+      },
+      "recall": {
+        "p5": 0.9517,
+        "median": 0.9833,
+        "p95": 1.0
+      },
+      "precision": {
+        "p5": 0.9958,
+        "median": 1.0,
+        "p95": 1.0
+      },
+      "median_error_um": {
+        "p5": 0.0073,
+        "median": 0.0077,
+        "p95": 0.0082
+      }
     }
   },
   "limits": [
@@ -141,5 +259,5 @@
     "tifffile": "2026.9.20",
     "node": "v22.23.5"
   },
-  "seconds": 77
+  "seconds": 186
 }
