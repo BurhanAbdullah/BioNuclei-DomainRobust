@@ -16,6 +16,8 @@ Added (all Experimental):
 
 Fixed:
 
+- **Zooming in squeezed the image sideways**, because a page rule limited the canvas width. Distances and shapes on screen were wrong while zoomed in. Measurements were never affected: they use the pixels, not the view.
+- The Export button in the top bar had no readable text in the dark theme.
 - **Spots from one image stayed drawn over the next image you opened**, and were matched to its nuclei if you segmented it. Both could mislead. They no longer happen, and a browser test covers them.
 - When per-nucleus counts use nuclei outlined on another file, the Foci panel now says which file.
 - Contrast of the version switch in the dark theme.

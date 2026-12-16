@@ -368,6 +368,7 @@ body.studio #studioMain ::placeholder{color:var(--st-muted);opacity:1}
 /* The one action a panel is for. */
 body.studio :is(#asPlanBtn,#rtAskBtn,#morphRun,#fociRun,#chRun,#orgRun,#trkRun,#v3Build):not(:disabled){background:var(--st-accent);border-color:var(--st-accent);color:#fff}
 html[data-theme="dark"] body.studio :is(#asPlanBtn,#rtAskBtn,#morphRun,#fociRun,#chRun,#orgRun,#trkRun,#v3Build,.st-primary):not(:disabled){color:#1b1b21}
+html[data-theme="dark"] body.studio .ws-btn.st-primary{background:var(--st-accent)!important;border-color:var(--st-accent)}
 body.studio .ws-btn.small:not(.st-primary):not(.ghost){border-color:var(--st-line-2)}
 /* Headings, status lines and boxes line up. */
 body.studio .st-status-line{display:flex;align-items:center;gap:8px;margin:4px 0 8px}
