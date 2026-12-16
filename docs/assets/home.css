@@ -220,3 +220,9 @@
 .product-tile img{transition:transform .6s ease}
 .product-tile:hover img,.product-tile:focus-visible img{transform:scale(1.04)}
 @media(prefers-reduced-motion:reduce){.product-tile img{transition:none}.product-tile:hover img{transform:none}}
+/* poster link to the assistant video */
+.home-shot{position:relative;display:block;border-radius:12px;overflow:hidden;border:1px solid #6e1a3a}
+.home-shot img{display:block;width:100%;height:auto}
+.home-shot-play{position:absolute;left:50%;top:46%;transform:translate(-50%,-50%);box-shadow:0 6px 24px rgba(0,0,0,.45);padding:8px 16px;border-radius:999px;background:#fff;color:#7b1638;font-size:var(--fs-sm);font-weight:600}
+.home-shot:hover .home-shot-play,.home-shot:focus-visible .home-shot-play{background:#f6ebef}
+@media(min-width:1081px){.split-flip{grid-template-columns:minmax(0,5fr) minmax(0,7fr)}}

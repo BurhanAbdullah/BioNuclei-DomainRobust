@@ -1,6 +1,6 @@
 # BioNuclei local runtime
 
-Status: **Experimental**. Version 0.1.0.
+Status: **Experimental**. Version 0.2.0. For a step-by-step guide with a video, see [studio2-guide.html](https://burhanabdullah.github.io/BioNuclei-OpenLab/studio2-guide.html).
 
 The website is a static page on GitHub Pages. It cannot run Python, an MCP server or a language model. The local runtime is a small program you install on your own computer. Studio 2.0 talks to it over a paired connection on `127.0.0.1`, and the runtime runs the BioMCP server and its scientific tools on your machine.
 
@@ -17,7 +17,7 @@ BioMCP-BioNuclei server  (bionuclei-mcp)
       load_result_summary, read_provenance  →  the existing BioNuclei engine
 ```
 
-Nothing here runs a language model yet. The assistant (milestone 5) will choose tools through this same bridge and will never calculate a measurement itself.
+The assistant chooses tools through this same bridge and never calculates a measurement itself. It uses built-in rules unless you add a local language model (see Assistant).
 
 ## Install
 
@@ -37,11 +37,11 @@ From a clone of the repository: `python -m pip install -e '.[runtime]'`. For a s
 bionuclei-runtime
 ```
 
-It prints the address, the workspace and a pairing code such as `TRN5-4JWH-DMNT`. Open Studio 2.0, choose Connect, and type the code. The code works once. A new code appears in the window after it is used, after 5 wrong tries, and after 10 minutes. The session lasts 12 hours or until you disconnect or stop the runtime.
+It prints the address, the workspace and a pairing code such as `TRN5-4JWH-DMNT`. Open Studio 2.0, press Check connection, type the code and press Connect. The code works once. A new code appears in the window after it is used, after 5 wrong tries, and after 10 minutes. The session lasts 12 hours or until you disconnect or stop the runtime.
 
 Options: `--port`, `--workspace`, `--retention-hours` (default 24) and `--allow-origin` for a local copy of the website, such as `--allow-origin http://127.0.0.1:8000`. There is no option to listen on another network address.
 
-Your browser may ask whether the website may reach devices on your local network. That question is the browser's own safeguard. Allow it for `burhanabdullah.github.io` only.
+Your browser may ask whether the website may reach devices on your local network. That question is the browser's own safeguard. Allow it for `burhanabdullah.github.io` only. Chrome and Edge do not let the page reach the runtime until you do. If you blocked it, open the site settings from the icon left of the address and allow access to apps on this device (local network access).
 
 ## CPU or GPU
 
@@ -69,6 +69,10 @@ In Studio 2.0, choose **AI-assisted**, type what you want ("count the nuclei and
 - Observed: numbers read from the run's own files (`results.json`, `measurements.csv`, provenance), each with its source.
 - Check: things to look at, such as no pixel size in the file, nuclei cut by the image edge, or objects far smaller or larger than the median.
 - Notes: the status (Experimental) and what the numbers do not show.
+
+It understands everyday wording, such as "how many nuclei are in this image?". "Summarise the results" reads the last run, or starts one when there is none. "Which model made this?" reads its provenance. To score the model, add a label image under **Ground-truth labels**. When you ask for something it cannot do, such as foci, organelles, 3-D or tracking, it says so and names the Studio tool that can, where there is one.
+
+A plan belongs to the image, plane and time point it was made for. If you change any of them, the plan is cleared, and outlines from a run still under way are not drawn on the new image. **Cancel** stops a run.
 
 The planner is built-in rules by default. To let a language model choose the steps, install [Ollama](https://ollama.com) on the same computer, pull a model, and start the runtime with it:
 
@@ -102,6 +106,8 @@ What this does not protect against: another program running as you on the same c
 | "Pair this browser with the runtime first." | No token, an expired token, or the runtime restarted. Pair again with the code in its window. |
 | "This website is not allowed to use the runtime." | The page is not on the list. Add a local copy with `--allow-origin`. |
 | "The trained model is not downloaded." | Run `bionuclei-runtime fetch-model`. |
+| "Your browser is blocking this page from reaching your computer." | The browser's local network permission is off for the site. Allow it in the site settings. |
+| "A newer runtime is available" | The page expects runtime 0.2.0 or later. Install it again with `--upgrade --force-reinstall --no-deps`. |
 | BioMCP not connected | Open `biomcp-server.log` in the workspace. `bionuclei-runtime doctor` checks the MCP SDK. |
 
 ## Checks

@@ -118,7 +118,8 @@ export function mount(studio, root) {
       q('#morphServerStatus').textContent = st.server.available
         ? `The trained model is loaded on the server. Uploads up to ${Math.round(st.server.maxUploadBytes / 2 ** 20)} MiB. Input retention: ${st.server.inputRetention}. Results kept at most ${st.server.retentionHours} h.`
         : st.server.reason;
-      q('#morphRun').disabled = !st.server.available;
+      // Another method may have been chosen while the server was waking: leave its button alone.
+      if (model() === m) q('#morphRun').disabled = !st.server.available;
     } else q('#morphRun').disabled = false;
   }
 
