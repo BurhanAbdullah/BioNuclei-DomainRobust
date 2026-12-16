@@ -1,16 +1,18 @@
 // Image Studio page controller. Wires the interface to the tested engine
 // modules. All processing happens in this browser tab.
 
-import { readTiff } from './tiff.js?v=ac117b5aeb';
-import { getPlane, planeStats, describe, StudioError, typeRange, SOFTWARE } from './stack.js?v=6bec6dc6d3';
+import { readTiff } from './tiff.js?v=e6e2950350';
+import { getPlane, planeStats, describe, StudioError, typeRange, SOFTWARE, plural } from './stack.js?v=80ede77285';
 import { mountTour } from './tour.js?v=87a59a6e31';
-import { mountWorkstation } from './workstation.js?v=fced9d7d8e';
-import { buildSession, parseSession, replaySession } from './session.js?v=aa62b36daf';
-import { runTask } from './offload.js?v=d4ccd32c14';
-import { crop, cropZT, splitChannel, mergeChannels, reinterpretPages, project, backgroundPreview, BACKGROUND_METHODS, estimateSeconds } from './ops.js?v=3511a9de80';
+import { mountLayers } from './layers.js?v=ab569551fd';
+import { mountPalette } from './palette.js?v=e35e31f893';
+import { mountWorkstation } from './workstation.js?v=4af4be1834';
+import { buildSession, parseSession, replaySession } from './session.js?v=f33b2979f6';
+import { runTask } from './offload.js?v=a07536522e';
+import { crop, cropZT, splitChannel, mergeChannels, reinterpretPages, project, backgroundPreview, BACKGROUND_METHODS, estimateSeconds } from './ops.js?v=773b21e56b';
 import { renderComposite, histogram, autoRange, windowFromBC, bcFromWindow } from './display.js?v=62d025bec9';
 import { renderFigure } from './figure.js?v=e120c97f7a';
-import { writeTiff, provenanceJson } from './export.js?v=94da9264b0';
+import { writeTiff, provenanceJson } from './export.js?v=d660ddb481';
 
 const $ = id => document.getElementById(id);
 const state = { original: null, current: null, versions: [], redo: [], compare: false, compareDisplay: null, display: [], z: 0, t: 0, zoom: null, cropping: false, sel: null, bgPreview: false, previewCache: null, listeners: [] };
@@ -36,6 +38,11 @@ export const studio = {
   overlays: [], // further drawing functions, in order (the morphology module adds one)
   // Segmented objects shared between modules: { labels, count, width, height, source }.
   objects: null,
+  // Display settings of one channel, changed from outside the Channels panel (the Layers panel).
+  setDisplay(c, patch) { const d = state.display[c]; if (!d) return; Object.assign(d, patch); if (d.min >= d.max) d.max = d.min + 1; buildChannels(); draw(); },
+  autoDisplay(c) { const s = state.current; if (!s) return; const [min, max] = autoRange(getPlane(s, { c, z: state.z, t: state.t })); this.setDisplay(c, { min, max }); },
+  drawListeners: [], // called after every redraw
+  onDraw(fn) { this.drawListeners.push(fn); },
   objectListeners: [],
   setObjects(o) { this.objects = o; this.objectListeners.forEach(fn => fn(o)); },
   onObjects(fn) { this.objectListeners.push(fn); },
@@ -43,6 +50,7 @@ export const studio = {
   clickOwner: null,
   claimClick(name) { this.clickOwner = name; document.dispatchEvent(new CustomEvent('studio-click-owner', { detail: name })); },
   message: (text, kind) => message(text, kind),
+  openStack: stack => setOriginal(stack),
   download: (name, data, type) => download(name, data, type),
   canvasToImage: (ev) => canvasToImage(ev),
   canvas: () => $('studioCanvas'),
@@ -83,7 +91,7 @@ async function busy(label, work, { cancellable = false } = {}) {
 
 function setStep(step) {
   document.querySelectorAll('#studioSteps li').forEach(li => {
-    const order = ['open', 'inspect', 'process', 'morph', 'foci', 'chromatin', 'organelles', 'view3d', 'export'];
+    const order = ['open', 'inspect', 'process', 'morph', 'foci', 'chromatin', 'organelles', 'tracking', 'view3d', 'export'];
     li.classList.toggle('is-active', li.dataset.step === step);
     const at = order.indexOf(li.dataset.step); // tools outside the step order are never "done"
     li.classList.toggle('is-done', at >= 0 && at < order.indexOf(step));
@@ -117,7 +125,7 @@ function setOriginal(stack) {
   $('studioWork').hidden = false; // show first so the viewer has a width to fit to
   setCurrent(stack, true);
   setStep('inspect');
-  message(`Opened ${stack.source.name}: ${stack.width} x ${stack.height}, ${stack.sizeC} channel(s), ${stack.sizeZ} Z plane(s), ${stack.sizeT} time point(s).`);
+  message(`Opened ${stack.source.name}: ${stack.width} × ${stack.height} px, ${plural(stack.sizeC, 'channel')}, ${plural(stack.sizeZ, 'Z plane')}, ${plural(stack.sizeT, 'time point')}.`);
 }
 
 function setCurrent(stack, resetDisplay = false) {
@@ -211,6 +219,7 @@ function draw() {
   canvas.getContext('2d').putImageData(new ImageData(rgba, s.width, s.height), 0, 0);
   syncOverlay();
   drawOverlay();
+  studio.drawListeners.forEach(fn => fn());
 }
 
 // Display scale only. Fit scales the image to the viewer, small images included.
@@ -218,8 +227,11 @@ function fitScale() {
   const s = viewStack(), wrap = $('canvasWrap');
   // On wide screens the viewer has a fixed height, so fit to it. Elsewhere the page scrolls.
   const boxed = window.matchMedia('(min-width:1200px)').matches && wrap.clientHeight > 200;
-  const availW = Math.max(100, wrap.clientWidth - (boxed ? 24 : 0));
-  const availH = boxed ? wrap.clientHeight - 24 : Math.max(200, window.innerHeight * 0.7);
+  const css = getComputedStyle(wrap), px = v => parseFloat(v) || 0, cap = px(css.maxHeight);
+  const padX = px(css.paddingLeft) + px(css.paddingRight), padY = px(css.paddingTop) + px(css.paddingBottom);
+  const availW = Math.max(100, wrap.clientWidth - padX);
+  // Below that width the viewer grows to a maximum height. Fit stays inside it, so nothing scrolls.
+  const availH = boxed ? wrap.clientHeight - padY : Math.max(200, Math.min(window.innerHeight * 0.7, (cap || Infinity) - padY));
   return Math.min(availW / s.width, availH / s.height);
 }
 function currentScale() { return state.zoom ?? fitScale(); }
@@ -368,7 +380,7 @@ function escapeHtml(s) { return String(s).replace(/[&<>"']/g, c => ({ '&': '&amp
 function buildMeta() {
   const s = state.current, d = describe(s), src = s.source || {};
   const rows = [
-    ['File', src.name], ['Size', `${d.width} x ${d.height} px`], ['Channels', d.channels], ['Z planes', d.zPlanes], ['Time points', d.timePoints],
+    ['File', src.name], ['Size', `${d.width} × ${d.height} px`], ['Channels', d.channels], ['Z planes', d.zPlanes], ['Time points', d.timePoints],
     ['Pixel type', `${s.dtype}${src.bitsPerSample ? ` (${src.bitsPerSample}-bit in file)` : ''}`], ['Pixel size', d.pixelSize], ['Z spacing', d.zSpacing], ['Frame interval', d.frameInterval],
     ['Axes', d.axes], ['Channel names', d.channelNames.join(', ')], ['Byte order', src.byteOrder || 'n/a'],
     ['File SHA-256', src.sha256 ? `${src.sha256.slice(0, 16)}…` : 'n/a'],
@@ -453,6 +465,17 @@ function wire() {
   drop.addEventListener('drop', e => { e.preventDefault(); const f = e.dataTransfer.files[0]; if (f) openFile(f); });
   $('studioSample').addEventListener('click', openSample);
   mountWorkstation(studio);
+  mountLayers(studio);
+  mountPalette(studio);
+  // A TIFF dropped anywhere on the page opens, as on the drop area.
+  const isFile = e => [...(e.dataTransfer?.types || [])].includes('Files');
+  addEventListener('dragover', e => { if (isFile(e)) e.preventDefault(); });
+  addEventListener('drop', e => {
+    if (!isFile(e) || e.defaultPrevented || e.target.closest?.('input[type=file]')) return;
+    e.preventDefault();
+    const f = e.dataTransfer.files[0]; if (!f) return;
+    if (/\.tiff?$/i.test(f.name)) openFile(f); else message('Drop a TIFF or OME-TIFF file.', 'warn');
+  });
   if ($('tourStart')) mountTour($('tourStart'), { openSample: async () => { if (!state.current) await openSample(); } });
   $('studioCancel')?.addEventListener('click', () => activeCancel?.abort());
 
@@ -533,7 +556,7 @@ function wire() {
       const url = URL.createObjectURL(new Blob([JSON.stringify(session, null, 2)], { type: 'application/json' }));
       const a = document.createElement('a'); a.href = url; a.download = `${base}.bionuclei-session.json`; a.click();
       setTimeout(() => URL.revokeObjectURL(url), 1000);
-      message(`Session saved: ${session.history.length} step(s) and the display settings. The image itself is not in the file.`);
+      message(`Session saved: ${plural(session.history.length, 'step')} and the display settings. The image itself is not in the file.`);
     } catch (e) { message(e.message, 'error'); }
   });
   $('sessionOpen').addEventListener('click', () => {
@@ -555,7 +578,7 @@ function wire() {
     if (Array.isArray(d) && d.length === state.display.length) { state.display = state.display.map((cur, i) => ({ ...cur, ...d[i] })); buildChannels(); }
     if (result.session.view) { state.z = Math.min(result.session.view.z | 0, result.stack.sizeZ - 1); state.t = Math.min(result.session.view.t | 0, result.stack.sizeT - 1); buildSliders(); }
     draw(); setStep('process');
-    message(`Session reopened: ${result.session.history.length} step(s) replayed and each one matched the saved pixels. Run analysis panels again if you need their results.`);
+    message(`Session reopened: ${plural(result.session.history.length, 'step')} replayed, and the pixels match the saved ones. Run analysis panels again if you need their results.`);
   });
   $('undoBtn').addEventListener('click', () => {
     if (!state.versions.length) return;
@@ -601,22 +624,26 @@ wire();
 setStep('open');
 document.documentElement.dataset.studio = SOFTWARE;
 // Morphology mounts first so that its objects can feed the foci panel.
-import('./morph-ui.js?v=2a8228d216').then(m => m.mount(studio, $('morphMount'))).catch(e => {
+import('./morph-ui.js?v=9dcdd2ad0e').then(m => m.mount(studio, $('morphMount'))).catch(e => {
   $('morphMount').innerHTML = '<p class="st-note">The morphology module could not be loaded. Reload the page to try again.</p>';
   console.error(e);
-}).finally(() => import('./foci-ui.js?v=e883ff940a').then(m => m.mount(studio, $('fociMount'))).catch(e => {
+}).finally(() => import('./foci-ui.js?v=dcf7753ebd').then(m => m.mount(studio, $('fociMount'))).catch(e => {
   $('fociMount').innerHTML = '<p class="st-note">The foci module could not be loaded. Reload the page to try again.</p>';
   console.error(e);
 }));
-import('./chromatin-ui.js?v=2d89979837').then(m => m.mount(studio, $('chromatinMount'))).catch(e => {
+import('./chromatin-ui.js?v=237716b94c').then(m => m.mount(studio, $('chromatinMount'))).catch(e => {
   $('chromatinMount').innerHTML = '<p class="st-note">The chromatin module could not be loaded. Reload the page to try again.</p>';
   console.error(e);
 });
-import('./organelle-ui.js?v=c3bb162633').then(m => m.mount(studio, $('organelleMount'))).catch(e => {
+import('./organelle-ui.js?v=9cca4cf160').then(m => m.mount(studio, $('organelleMount'))).catch(e => {
   $('organelleMount').innerHTML = '<p class="st-note">The organelle module could not be loaded. Reload the page to try again.</p>';
   console.error(e);
 });
-import('./view3d-ui.js?v=ea9d58e59e').then(m => m.mount(studio, $('view3dMount'))).catch(e => {
+import('./track-ui.js?v=d9812092a3').then(m => m.mount(studio, $('trackMount'))).catch(e => {
+  $('trackMount').innerHTML = '<p class="st-note">The tracking module could not be loaded. Reload the page to try again.</p>';
+  console.error(e);
+});
+import('./view3d-ui.js?v=bfd1c87aa3').then(m => m.mount(studio, $('view3dMount'))).catch(e => {
   $('view3dMount').innerHTML = '<p class="st-note">The 3-D module could not be loaded. Reload the page to try again.</p>';
   console.error(e);
 });

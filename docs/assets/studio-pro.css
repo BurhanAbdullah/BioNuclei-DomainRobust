@@ -18,7 +18,7 @@ body.studio :focus-visible{outline:2px solid var(--st-accent);outline-offset:2px
 /* ---------- application bar ---------- */
 body.studio .ws-bar{height:var(--st-bar-h);padding:0 14px;gap:12px;background:var(--st-panel);border-bottom:1px solid var(--st-line)}
 body.studio .ws-brand img{width:24px;height:24px}
-body.studio .ws-brand{margin-right:10px}
+body.studio .ws-brand{margin-right:10px;flex:none}
 body.studio .ws-brand span{font-size:15px}
 body.studio .ws-nav{gap:2px}
 body.studio .ws-nav a{padding:6px 10px;font-size:13px;border-radius:6px}
@@ -117,7 +117,8 @@ body.studio #viewerCard .st-sliders output{color:var(--st-view-muted);font-varia
 body.studio #viewerCard .st-sliders input[type=range]{width:160px;accent-color:#d9dce3}
 .st-cursor{font-variant-numeric:tabular-nums;font-family:var(--sans);margin-left:auto}
 body.studio #viewerCard .st-viewer-note{margin:0;padding:0 10px 8px;color:var(--st-view-muted);font-size:11.5px}
-.st-scalebar{position:absolute;left:20px;bottom:58px;display:flex;flex-direction:column;align-items:flex-start;gap:3px;padding:6px 8px 4px;border-radius:4px;background:#000000a6;color:#fff;font-size:11.5px;font-weight:600;pointer-events:none;font-variant-numeric:tabular-nums}
+/* In flow with no net height, so it stays on the image whatever rows sit below it. */
+.st-scalebar{position:relative;z-index:2;align-self:flex-start;box-sizing:border-box;height:34px;margin:-46px 0 12px 20px;display:flex;flex-direction:column;align-items:flex-start;gap:3px;padding:6px 8px 4px;border-radius:4px;background:#000000a6;color:#fff;font-size:11.5px;font-weight:600;pointer-events:none;font-variant-numeric:tabular-nums}
 .st-scalebar i{display:block;height:4px;background:#fff;border-radius:1px}
 .st-scalebar[hidden]{display:none}
 .st-grip{position:absolute;top:0;bottom:0;right:-11px;width:10px;cursor:col-resize;z-index:3;display:none}
@@ -164,7 +165,7 @@ body.st-fullscreen #viewerCard .st-canvas-wrap{height:auto}
   body.studio .st-tools li>a>span,body.studio .st-tools .st-planned>span,body.studio .st-tools .st-planned em,body.studio .st-group,body.studio .st-rail-note,body.studio .st-rail-toggle{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
   body.studio .st-tools li>a,body.studio .st-tools .st-planned{justify-content:center;padding:0}
   body.studio #viewerCard .st-canvas-wrap{max-height:70vh}
-  body.studio .ws-nav a:not([aria-current]){display:none}
+  body.studio .ws-nav{display:none} /* the version switch beside it already names this page */
   .st-chip span{display:none}
   #chipModel[data-state="unchecked"]{display:none}
 }
@@ -246,8 +247,8 @@ body.studio.has-image .st-versions{display:none}
 .rt-cmd,.rt-prov{margin:6px 0;padding:8px 10px;border-radius:5px;background:var(--st-bg);font-size:12px;line-height:1.5;white-space:pre-wrap;word-break:break-all;max-height:260px;overflow:auto}
 .rt-modes{border:1px solid var(--st-line);border-radius:6px;margin:10px 0;padding:6px 10px 8px;display:grid;gap:4px}
 .rt-modes legend{font-size:12px;font-weight:600;color:var(--st-muted);padding:0 4px}
-.rt-modes label{display:flex;gap:8px;align-items:baseline;font-size:13px}
-.rt-modes small{color:var(--st-muted)}
+.rt-modes label{display:flex;gap:8px;align-items:baseline;font-size:13px;white-space:nowrap}
+.rt-modes small{color:var(--st-muted);white-space:normal}
 .rt-modes .is-planned{color:var(--st-muted)}
 .rt-tools{list-style:none;margin:4px 0 8px;padding:0;display:grid;gap:6px}
 .rt-tools li{padding:6px 8px;border:1px solid var(--st-line);border-radius:5px;font-size:12.5px}
@@ -261,7 +262,7 @@ html[data-theme="dark"] .rt-perm[data-perm="compute"]{color:#f0c46b}
 .rt-plan li[data-state="running"]{color:var(--st-accent)}
 .rt-plan li[data-state="done"]::marker{content:"✓  "}
 .rt-plan li[data-state="failed"]{color:#b42318}
-#rtAssist textarea{width:100%;box-sizing:border-box;font:inherit;font-size:13px;padding:6px 8px;border:1px solid var(--st-line,#c9c3c6);border-radius:6px;background:transparent;color:inherit;margin:4px 0 6px}
+#rtAssist textarea,#asText{width:100%;box-sizing:border-box;font:inherit;font-size:13px;padding:6px 8px;border:1px solid var(--st-line,#c9c3c6);border-radius:6px;background:transparent;color:inherit;margin:4px 0 6px}
 #rtAssist h4{font-size:12px;margin:10px 0 4px}
 .rt-obs,.rt-flags,.rt-notes{margin:0 0 8px;padding-left:18px;font-size:13px;display:grid;gap:4px}
 .rt-obs small,.rt-flags small{color:var(--st-muted)}
@@ -271,15 +272,123 @@ html[data-theme="dark"] .rt-perm[data-perm="compute"]{color:#f0c46b}
 .rt-approve p{margin:0 0 6px;font-size:13px}
 
 /* Before an image is open, the runtime panel sits under the Open panel. */
-@media (min-width:1200px){body.studio:not(.has-image) #runtimeCard{grid-column:1 / -1;max-width:760px;width:100%;justify-self:center;margin-top:0}}
-body.studio:not(.has-image) #runtimeCard{max-width:760px;margin-left:auto;margin-right:auto}
+@media (min-width:1200px){body.studio:not(.has-image) :is(#runtimeCard,#assistantCard){grid-column:1 / -1;max-width:760px;width:100%;justify-self:center;margin-top:0}}
+body.studio:not(.has-image) :is(#runtimeCard,#assistantCard){max-width:760px;margin-left:auto;margin-right:auto}
 
 /* Version switch in the top bar: Studio 1.x and Studio 2.0, always one click apart. */
 .st-verswitch{display:inline-flex;flex:none;border:1px solid var(--st-line-2);border-radius:6px;overflow:hidden}
 .st-verswitch a{display:inline-flex;align-items:center;gap:5px;height:28px;padding:0 10px;font-size:12.5px;font-weight:650;color:var(--st-muted);text-decoration:none}
 .st-verswitch a+a{border-left:1px solid var(--st-line-2)}
-.st-verswitch a small{font-size:10.5px;font-weight:600;opacity:.85}
+.st-verswitch a small{font-size:10.5px;font-weight:600}
 .st-verswitch a[aria-current="page"]{background:var(--st-accent);color:#fff}
+.st-verswitch a[aria-current="page"] small{color:inherit}
+html[data-theme="dark"] .st-verswitch a[aria-current="page"]{color:#1b1b21}
 .st-verswitch a:not([aria-current]):hover{background:var(--st-bg);color:var(--st-ink)}
 @media (max-width:640px){.st-verswitch a small{display:none}}
 @media (max-width:420px){body.studio .ws-brand span{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}}
+.rt-need{margin:8px 0;padding:8px 10px;border-left:3px solid var(--st-accent);background:var(--st-bg);border-radius:4px;font-size:13px}
+.rt-examples{display:flex;flex-wrap:wrap;gap:5px;margin:0 0 8px}
+.rt-example{padding:3px 9px;border:1px solid var(--st-line-2);border-radius:5px;background:none;color:var(--st-muted);font:inherit;font-size:12px;cursor:pointer;text-align:left}
+.rt-example:hover{border-color:var(--st-accent);color:var(--st-ink)}
+.rt-truth{margin:0 0 6px;font-size:13px}
+.rt-truth summary{cursor:pointer}
+.rt-truth label{display:grid;gap:3px;margin:4px 0}
+.rt-truth small{color:var(--st-muted)}
+.rt-truth input{font-size:12px;max-width:100%}
+/* ---------- layers panel (beside the image) ---------- */
+.st-dock{background:var(--st-view-2);color:var(--st-view-ink);font-size:12.5px;display:flex;flex-direction:column;overflow:auto}
+.st-dock[hidden]{display:none}
+.st-dock section{padding:8px 10px 10px}
+body.studio .st-dock h3{margin:0 0 6px;font-size:12px;font-weight:600;color:var(--st-view-muted)}
+.ly-listwrap{border-top:1px solid var(--st-view-line);flex:1}
+.ly-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:4px}
+.ly-head h3{margin:0!important}
+.st-dock .st-tool{height:26px;padding:0 8px;font-size:12px;border-color:var(--st-view-line)}
+.ly-list{list-style:none;margin:0;padding:0;display:grid;gap:3px}
+.ly-item{display:flex;align-items:center;border-radius:5px;border:1px solid transparent}
+.ly-item.is-selected{background:#ffffff1a;border-color:#ffffff3a}
+.ly-item button{border:0;background:none;color:inherit;font:inherit;cursor:pointer;min-height:30px}
+.ly-eye{flex:none;width:30px;display:grid;place-items:center;border-radius:5px}
+.ly-eye[aria-pressed="false"]{opacity:.35}
+.ly-name{flex:1;min-width:0;display:flex;align-items:center;gap:7px;text-align:left;padding:0 6px 0 2px;border-radius:5px}
+.ly-name span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ly-name small{margin-left:auto;color:#b9bec8;font-variant-numeric:tabular-nums;white-space:nowrap}
+.ly-kind{flex:none;width:11px;height:11px;border-radius:2px;background:#888}
+.ly-kind.is-labels{background:conic-gradient(#ff5a5a,#ffd23d,#2ee66b,#3df2ff,#a06bff,#ff5a5a)}
+.ly-kind.is-points{border-radius:50%;background:#ff3df5}
+.ly-row{display:flex;align-items:center;gap:6px;min-height:26px;flex-wrap:wrap}
+label.ly-row{display:grid;grid-template-columns:50px minmax(0,1fr) 44px;flex-wrap:nowrap}
+.ly-row input[type=range]{width:100%;min-width:0;accent-color:#d9dce3}
+.ly-row output{font-size:11.5px;color:var(--st-view-muted);text-align:right;font-variant-numeric:tabular-nums}
+.ly-row input[type=color]{width:30px;height:22px;padding:0;border:1px solid var(--st-view-line);background:none;vertical-align:middle}
+.ly-tools{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;margin-bottom:6px}
+.ly-tools .st-tool{padding:0}
+.ly-tools .st-tool[aria-pressed="true"]{background:var(--st-accent);border-color:var(--st-accent)}
+.ly-note{margin:6px 0 0;font-size:11.5px;line-height:1.4;color:var(--st-view-muted)}
+.st-play{height:22px!important;min-width:26px!important;padding:0 5px!important;font-size:10px!important;vertical-align:middle}
+.st-canvas-wrap.is-painting{cursor:crosshair;touch-action:none}
+.st-canvas-wrap.is-painting canvas{touch-action:none}
+@media (min-width:981px){
+  body.studio #viewerCard.has-dock{padding-left:216px}
+  #viewerCard.has-dock .st-dock{position:absolute;left:0;top:0;bottom:0;width:216px;border-right:1px solid var(--st-view-line);border-radius:8px 0 0 8px}
+  #viewerCard.has-dock .st-viewer-head{border-radius:0 8px 0 0!important}
+}
+@media (min-width:981px) and (max-width:1199px){body.studio #viewerCard{position:relative}}
+@media (max-width:980px){.st-dock{order:9;max-height:none;border-top:1px solid var(--st-view-line);border-radius:0 0 8px 8px}}
+/* ---------- command palette ---------- */
+.st-palette{width:min(560px,calc(100vw - 32px));margin:12vh auto auto;padding:0;border:1px solid var(--st-line);border-radius:10px;background:var(--st-panel);color:var(--st-ink);box-shadow:0 24px 60px -20px #0009}
+.st-palette::backdrop{background:#0007}
+.st-palette input{width:100%;box-sizing:border-box;height:48px;padding:0 16px;border:0;border-bottom:1px solid var(--st-line);border-radius:10px 10px 0 0;background:none;color:inherit;font:inherit;font-size:16px}
+.st-palette input:focus{outline:none;border-bottom-color:var(--st-accent);box-shadow:inset 0 -1px 0 var(--st-accent)}
+.st-palette ul{list-style:none;margin:0;padding:6px;max-height:min(50vh,420px);overflow:auto}
+.st-palette li{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:7px 10px;border-radius:6px;font-size:14px;cursor:pointer}
+.st-palette li[aria-selected="true"]{background:var(--st-accent);color:#fff}
+.st-palette li.is-empty{color:var(--st-muted);cursor:default}
+.st-palette kbd{font:600 11.5px/1 var(--sans);opacity:.8}
+#viewerCard.has-dock #cropMode span{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+
+/* Tracking panel and the in-page assistant */
+.trk-charts{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px}.trk-charts .ch{margin:0}.ch figcaption{font-size:12.5px;font-weight:600;margin-bottom:2px}
+.trk-charts svg,.trk-tree svg{display:block;width:100%}.ch text,.trk-tree text{font:11px/1 var(--sans);fill:var(--st-muted)}
+.ch-grid{stroke:var(--st-line)}.ch-line{fill:none;stroke:var(--st-accent);stroke-width:2}.ch-now{stroke:var(--st-muted);stroke-dasharray:3 3}
+.trk-tree{max-height:260px;overflow:auto;border:1px solid var(--st-line);border-radius:6px;padding:4px}.trk-tree g{cursor:pointer}.ln-hit{fill:transparent}.ln-join{fill:none;stroke:var(--st-muted)}.trk-tree g:hover .ln-hit,.trk-tree g.is-sel .ln-hit{fill:var(--st-accent);fill-opacity:.14}
+
+/* ---------- one form system for every tool panel ---------- */
+/* A row with fields is a grid: the name sits above its field, so pairs never break apart. */
+body.studio #studioMain .ws-card:not(#viewerCard) .st-row:has(>label>:is(select,input[type=number],input[type=text],input[type=search],input:not([type]))){display:grid;grid-template-columns:repeat(auto-fill,minmax(128px,1fr));gap:8px 12px;align-items:end;margin:8px 0}
+body.studio #studioMain .ws-card:not(#viewerCard) .st-row>label:has(>:is(select,input[type=number],input[type=text],input[type=search],input:not([type]))){display:flex;flex-direction:column;align-items:stretch;flex-wrap:nowrap;gap:3px;min-width:0;color:var(--st-ink)}
+body.studio #studioMain .ws-card:not(#viewerCard) .st-row>label:has(>:is(#morphModel,#fociMethod,#nucSource,#chMethod,#asModel,#bgMethod,#v3Mode,#recFormat,#cmpMetric)){grid-column:1 / -1}
+body.studio #studioMain .st-row>.ws-btn{justify-self:start}
+body.studio #studioMain .st-row>label[hidden]{display:none!important}
+body.studio #studioMain .ws-card:not(#viewerCard) :is(select,input[type=number],input[type=text],input[type=search],.st-row input:not([type])){box-sizing:border-box;height:30px;padding:0 8px;border:1px solid var(--st-line-2);border-radius:6px;background-color:var(--st-panel);color:var(--st-ink);font:inherit;font-size:13px;font-weight:500;max-width:100%}
+body.studio #studioMain .ws-card:not(#viewerCard) .st-row>label>:is(select,input[type=number],input[type=text],input[type=search],input:not([type])){width:100%}
+body.studio #studioMain select{appearance:none;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' fill='none' stroke='%23858b98' stroke-width='1.6'%3E%3Cpath d='M1 1l4 4 4-4'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 9px center;padding-right:24px!important;text-overflow:ellipsis}
+body.studio #studioMain :is(select,input,textarea):focus-visible{outline:2px solid var(--st-accent);outline-offset:1px}
+body.studio #studioMain ::placeholder{color:var(--st-muted);opacity:1}
+/* The one action a panel is for. */
+body.studio :is(#asPlanBtn,#rtAskBtn,#morphRun,#fociRun,#chRun,#orgRun,#trkRun,#v3Build):not(:disabled){background:var(--st-accent);border-color:var(--st-accent);color:#fff}
+html[data-theme="dark"] body.studio :is(#asPlanBtn,#rtAskBtn,#morphRun,#fociRun,#chRun,#orgRun,#trkRun,#v3Build,.st-primary):not(:disabled){color:#1b1b21}
+body.studio .ws-btn.small:not(.st-primary):not(.ghost){border-color:var(--st-line-2)}
+/* Headings, status lines and boxes line up. */
+body.studio .st-status-line{display:flex;align-items:center;gap:8px;margin:4px 0 8px}
+body.studio .st-status-line .ws-badge{flex:none}.st-status-line .ws-muted{margin:0}
+body.studio .st-op>:is(h3,.st-row,p):first-child,body.studio .st-op>:first-child>:first-child{margin-top:0}
+body.studio .st-op>:last-child{margin-bottom:0}
+body.studio .st-op{padding:12px}
+body.studio .ws-sample{display:flex;flex-wrap:wrap;align-items:center;gap:8px 10px}.ws-sample .ws-muted{margin:0}
+body.studio.has-image #openCard :is(.ws-sample>span,.st-drop>.ws-muted){display:none}
+body.studio.has-image #openCard .ws-sample{display:inline-flex;margin:4px 6px 0 0}
+body.studio.has-image #openCard .st-drop{min-height:44px;margin:6px 0 4px;padding:8px}
+body.studio:not(.has-image) #openCard{margin-bottom:12px;padding:24px 28px}
+body.studio:not(.has-image) #openCard .st-drop{min-height:150px}
+body.studio:not(.has-image) :is(#assistantCard,#runtimeCard){padding:18px 28px;box-sizing:border-box}
+/* The version switch already names this page, so the link beside it leaves room for the file name. */
+@media (max-width:1599px){body.studio .ws-nav,#chipModel[data-state="unchecked"]{display:none}}
+body.studio #studioMain .ws-card:not(#viewerCard) .st-row>:is(.ws-btn,.ws-muted,label:has(>input[type=checkbox])){grid-column:1 / -1}
+body.studio #studioMain .ws-card label:has(>input[type=checkbox]){display:inline-flex;align-items:center;flex-wrap:nowrap;gap:7px}
+body.studio #studioMain .st-row>label:has(>input[type=checkbox])[hidden]{display:none!important}
+body.studio #studioMain input[type=checkbox]{flex:none}
+#asProgress:empty,.st-row:has(>#asProgress:empty):not(:has(.ws-btn:not([hidden]))){display:none}
+/* A hint that changes while you work keeps its line, so the button below never moves from under a click. */
+body.studio #studioMain .st-row>:is(span,small,p).ws-muted{margin:0}.st-row>.ws-muted:empty::before{content:"\200b"}
+body.studio .ws-card :is(#asPlan,#asSummary,#rtAssistSummary,#rtAssistPlan) h4{font-size:13.5px;font-weight:650;margin:10px 0 4px}

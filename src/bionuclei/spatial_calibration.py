@@ -142,6 +142,12 @@ def _from_imagej(metadata: dict[str, Any], page: Any = None) -> SpatialCalibrati
     return None
 
 
+# Resolutions that image editors and export tools write by default for printing. They say
+# nothing about the microscope, so they are not a pixel size. Image Studio ignores the same
+# list (docs/assets/studio/tiff.js).
+PRINT_DPI = frozenset({72, 96, 150, 300, 600})
+
+
 def _from_tiff_resolution(page: Any) -> SpatialCalibration | None:
     """Use TIFF X/YResolution only when ResolutionUnit defines a physical scale."""
     try:
@@ -154,6 +160,8 @@ def _from_tiff_resolution(page: Any) -> SpatialCalibration | None:
         # TIFF ResolutionUnit: 2 = inch, 3 = centimetre. 1 means no unit.
         unit_um = {2: 25400.0, 3: 10000.0}.get(resolution_unit)
         x_res, y_res = _rational(x_tag.value), _rational(y_tag.value)
+        if resolution_unit == 2 and x_res and round(x_res) in PRINT_DPI:
+            return None
         if unit_um and x_res and y_res:
             return SpatialCalibration(unit_um / x_res, unit_um / y_res, "TIFF resolution tags",
                                       "inch" if resolution_unit == 2 else "cm")

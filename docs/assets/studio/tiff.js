@@ -3,7 +3,7 @@
 // metadata, and builds a Stack with X, Y, Z, C and T axes. Every assumption the
 // reader has to make is written to stack.notes.
 
-import { makeStack, sha256, StudioError, LIMITS, DEFAULT_COLORS } from './stack.js?v=6bec6dc6d3';
+import { makeStack, sha256, StudioError, LIMITS, DEFAULT_COLORS } from './stack.js?v=80ede77285';
 
 const UNIT_ALIASES = { micron: 'µm', microns: 'µm', um: 'µm', 'µm': 'µm', 'μm': 'µm', nm: 'nm', mm: 'mm', cm: 'cm', m: 'm' };
 const TO_MICRON = { 'µm': 1, nm: 1e-3, mm: 1e3, cm: 1e4, m: 1e6 };
@@ -160,7 +160,7 @@ export async function readTiff(buffer, { UTIF, name = 'image.tif' } = {}) {
   // Keep full-resolution image pages; skip thumbnails and reduced-resolution pages (NewSubfileType bit 0).
   const pages = ifds.filter(p => tag(p, 256) && (first(p, 254, 0) & 1) === 0);
   if (!pages.length) throw new StudioError('The TIFF contains no image pages.');
-  if (pages.length < ifds.length) notes.push(`${ifds.length - pages.length} thumbnail or reduced-resolution page(s) were skipped.`);
+  if (pages.length < ifds.length) notes.push(`Skipped ${ifds.length - pages.length} thumbnail or reduced-resolution pages.`);
   // UTIF fills missing bytes instead of failing, so check that every strip or tile lies inside the file.
   for (const p of pages) {
     const offsets = tag(p, 273) || tag(p, 324) || [];

@@ -9,7 +9,7 @@ Image Studio is the browser workspace at `bionuclei-studio.html`. It opens micro
 
 On screens 1200 pixels wide or more the Studio works like a desktop application, in three parts.
 
-- **Tool rail** on the left, grouped as Project, Image, Analysis, View and Output. It highlights the tool in view and opens a collapsed tool when clicked. It collapses to icons with the arrow at its top or the `[` key, and remembers that choice. Tracking and the assistant are marked Planned and do nothing yet.
+- **Tool rail** on the left, grouped as Project, Image, Analysis, View and Output. It highlights the tool in view and opens a collapsed tool when clicked. It collapses to icons with the arrow at its top or the `[` key, and remembers that choice. The assistant is in Studio 2.0.
 - **Viewer** in the centre, on a dark background, always in view. The toolbar has crop selection, zoom, Fit, 1:1 (one image pixel per screen pixel), overlays on or off, and full screen. Below the image are the Z and time sliders and the pixel readout. A scale bar appears when the file records a pixel size in µm, and it follows the zoom. Files without a pixel size get no scale bar.
 - **Tool panels** on the right, which scroll beside the viewer. Each panel collapses to its title and remembers that. Moving keyboard focus into a collapsed panel opens it. Drag the edge of the viewer, or focus it and press the arrow keys, to change the panel width.
 
@@ -31,6 +31,38 @@ Keyboard shortcuts, outside text fields (press `?` in the Studio for this list):
 Below 1200 pixels the page is one column with the viewer first. Between 981 and 1199 pixels the rail shows icons only. On phones the tools become a strip that scrolls sideways.
 
 Layout preferences (rail, collapsed panels, panel width) are kept in this browser's local storage. Nothing about the image is stored there.
+
+## Layers and painting
+
+The **Layers** panel beside the image lists every channel and result. Click a layer to change its colour, range and opacity, or the eye to hide it. This changes the view, never the pixels.
+
+Select **Nuclei labels** to correct outlines: **P** paints, **E** erases, **G** fills a closed outline, **M** starts the next nucleus and Ctrl+Z takes back a stroke. **+ Labels** starts an empty layer, to outline everything by hand. Measurements follow each stroke, and each edit is listed in the settings file. Painting works on 2-D labels.
+
+**Ctrl+K** finds any command by name.
+
+## Assistant (Studio 2.0)
+
+Status: **Experimental**. It runs in the page and needs no installation. Choose a mode:
+
+| Mode | What you do | What it does |
+|---|---|---|
+| Manual | Press a step | Runs that one step, then summarises it |
+| AI-assisted | Type a request, read the plan, approve it | Runs the plan, then summarises it |
+| Agentic | Type a goal and press Start, once | Picks the tools that fit the image, runs them, checks the nuclei result, may correct one setting and try once more, and logs each decision |
+
+The agent never uploads. It stops when you press Stop, and it stops by itself if it finds no nuclei. It never changes a limit that you gave. Fixed rules in `assets/studio2/assistant-rules.js` choose the steps. There is no language model. The steps use the same controls as the panels, so the table, outlines and exports are the same either way.
+
+It can check the image, outline and measure nuclei, count spots in each nucleus, measure chromatin, track a time-lapse, filter the table and save it. It answers from existing results without running again. It refuses or redirects anything else, including organelles, 3-D volumes, image changes, focus, and questions about disease or cell state.
+
+Nothing is computed, downloaded or uploaded before you approve. Reading the image's size and brightness, filtering, and reading existing results happen at once. If you choose the trained model, the button reads "Approve, upload this plane and run". "Do not upload" in a request always wins.
+
+## Tracking
+
+Status: **Experimental**, checked on synthetic movies only. This is offline analysis of a saved recording, not live tracking. It outlines each time point with the classical method and links nuclei by position. A division is a candidate from size and position.
+
+On synthetic movies with clear, separate nuclei, link recall was 0.998 or higher. It fails when nuclei overlap (17 of 30 divisions found, 15 false), when they move further than their own diameter between frames (13 of 20, 9 false), and at very low signal (729 false divisions). All numbers are in `validation/nuclei_tracking_synthetic.json`. Accuracy on real time-lapses is not known.
+
+Exports: tracks CSV, per-frame CSV, label stack with track ids, Cell Tracking Challenge text, and JSON with every setting.
 
 ## What it reads
 
@@ -72,7 +104,7 @@ The current image as an ImageJ TIFF, the visible channels as one TIFF, each chan
 
 ## Morphology
 
-The Morphology step outlines each nucleus or cell, measures its size and shape, and lets you correct the outlines by hand. The objects then become the nuclei for per-nucleus foci counts.
+Segmentation outlines each nucleus or cell, measures its size and shape, and lets you correct the outlines by hand. The objects then become the nuclei for per-nucleus foci counts.
 
 ### Segmentation methods
 
@@ -131,7 +163,7 @@ These checks use synthetic images. Accuracy on real tissue or cell images is not
 
 ## Chromatin and DNA domains
 
-The Chromatin step measures how a marker is organised inside each nucleus segmented in the Morphology step. The marker is whatever you stained for: DAPI or Hoechst for DNA, or an antibody such as H3K9me3, HP1, H3K27me3 or H3K4me3. You name it, and the name is kept with the results.
+The Chromatin step measures how a marker is organised inside each nucleus outlined in Segmentation. The marker is whatever you stained for: DAPI or Hoechst for DNA, or an antibody such as H3K9me3, HP1, H3K27me3 or H3K4me3. You name it, and the name is kept with the results.
 
 **What a domain means.** A domain is a region where the chosen marker's signal is concentrated. Bright DAPI or H3K9me3 domains are often read as heterochromatin, but intensity alone does not establish that. The interpretation depends on the marker, controls and the experiment, and stays with the researcher. The page says so next to the results.
 
@@ -272,7 +304,7 @@ A detected spot is a local intensity peak. It is not assumed to be one molecule 
 
 ### Nuclei
 
-Per-nucleus counts need nuclei. The objects from the Morphology step are used automatically once you segment them there. There are two more sources.
+Per-nucleus counts need nuclei. The objects from Segmentation are used automatically once you segment them there. There are two more sources.
 
 1. Load a label or mask TIFF, for example `segmentation_mask.tif` from the Lab. A label image is used as it is. A binary mask is split into connected objects.
 2. A simple threshold of a nuclear channel. This is an Otsu threshold with holes filled and small objects removed. It is not the trained segmentation model, and touching nuclei stay merged.
@@ -424,7 +456,7 @@ The image filters are checked against scipy and scikit-image in `tests/test_stud
 
 ## Limitations
 
-- 3-D foci detection uses LoG only. Nuclei are a 2-D mask applied at each spot's x and y. Tracking over time exists only in the Organelles step (lysosomes), and it is Experimental.
+- 3-D foci detection uses LoG only. Nuclei are a 2-D mask applied at each spot's x and y. Tracking (nuclei and lysosomes) is Experimental and checked on synthetic data only.
 - No deconvolution and no chromatic shift correction between channels.
 - The simple threshold mask does not split touching nuclei.
 - Accuracy on real microscopy data is not yet measured. A validation set with hand-annotated spots is needed for that.

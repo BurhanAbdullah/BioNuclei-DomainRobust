@@ -8,5 +8,5 @@ origin-checked HTTP bridge on 127.0.0.1 for the browser.
 Status: Experimental.
 """
 
-RUNTIME_VERSION = "0.1.0"
+RUNTIME_VERSION = "0.2.0"
 DEFAULT_PORT = 47615

@@ -27,7 +27,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from .tools import HEX64, JOB, TOOLS
 
-ASSISTANT_VERSION = "1"
+ASSISTANT_VERSION = "2"
 OLLAMA_URL = "http://127.0.0.1:11434"
 
 
@@ -45,17 +45,45 @@ class ExplainRequest(BaseModel):
 
 
 # Intents, in priority order. Each maps words in the request to a tool sequence.
-_INTENTS: list[tuple[str, re.Pattern, list[str], str]] = [
-    ("evaluate", re.compile(r"\b(evaluat|score|ground.?truth|accuracy|dice|iou|benchmark|compare (with|to|against) (the )?(truth|annotation))", re.I),
-     ["inspect_image", "evaluate_image"], "Scores the trained model against your ground-truth label image."),
-    ("provenance", re.compile(r"\b(provenance|how was .* made|which model|reproduc|audit)", re.I),
-     ["read_provenance"], "Reads what produced an earlier result: model, device, decoder and calibration."),
-    ("results", re.compile(r"\b(result|summar|explain|what did|show (me )?the (count|numbers))", re.I),
-     ["load_result_summary"], "Reads the results of an earlier segmentation."),
-    ("inspect", re.compile(r"\b(inspect|metadata|pixel size|calibrat|dimension|what is (this|the) image|bit depth|metadata)\b", re.I),
-     ["inspect_image"], "Reads the image's size, pixel type and intensity range."),
-    ("segment", re.compile(r"\b(segment|count|nucle|outline|mask|measure|morpholog|size|shape|area|cells?)\b", re.I),
-     ["inspect_image", "predict_image"], "Checks the image, then segments nuclei with the trained model and measures each one."),
+_RESULTS = re.compile(r"\b(results?|summar\w*|explain|what did|show (me )?the (count|numbers))\b", re.I)
+_SEGMENT = re.compile(r"\b(segment\w*|count\w*|how many|nucle(us|i|ar)|outlin\w*|masks?|measur\w*|morpholog\w*|"
+                      r"siz(e|es|ed|ing)|shapes?|areas?|big|large|small|round\w*|circularity|cells?)\b", re.I)
+# Words that ask for new work, so "count the cells and explain the results" starts a run.
+_NEW_RUN = re.compile(r"\b(segment|count (all |the |my |every )*(nuclei|nucleus|cells?)|measure|find|detect)\b", re.I)
+
+_INTENTS: list[tuple[str, re.Pattern, list[str]]] = [
+    ("evaluate", re.compile(r"\b(evaluat\w*|scor(e|es|ing)|ground.?truth|accura\w*|dice|iou|benchmark\w*|compare \w* ?(with|to|against) (the |my )?(truth|annotations?))\b", re.I),
+     ["inspect_image", "evaluate_image"]),
+    ("provenance", re.compile(r"\b(provenance|how was .* made|which model|what model|reproduc\w*|audit)\b", re.I),
+     ["read_provenance"]),
+    ("results", _RESULTS, ["load_result_summary"]),
+    ("inspect", re.compile(r"\b(inspect\w*|metadata|pixel size|calibrat\w*|dimensions?|what is (this|the) image|bit depth|"
+                           r"saturat\w*|over.?expos\w*|under.?expos\w*|bright\w*|intensity range)\b", re.I),
+     ["inspect_image"]),
+    ("segment", _SEGMENT, ["inspect_image", "predict_image"]),
+]
+
+_REASONS = {
+    "inspect_image": "Reads the image's size, pixel type and intensity range.",
+    "predict_image": "Outlines each nucleus with the trained model and measures it.",
+    "evaluate_image": "Segments the image and scores it against your ground-truth label image.",
+    "read_provenance": "Reads what produced the last result: model, device, decoder and calibration.",
+    "load_result_summary": "Reads the results of the last segmentation.",
+}
+
+# Work that Studio does in the page and the assistant cannot run. It says where to find it.
+_IN_STUDIO: list[tuple[re.Pattern, str]] = [
+    (re.compile(r"\b(foci|focus|puncta|spots?)\b", re.I),
+     "The assistant cannot count foci. Use the Foci tool in the left rail. It can count them inside the nuclei outlined here."),
+    (re.compile(r"\b(chromatin|texture|heterochromatin)\b", re.I),
+     "The assistant cannot measure chromatin. Use the Chromatin tool in the left rail after the nuclei are outlined."),
+    (re.compile(r"\b(mitochondri\w*|lysosom\w*|golgi|organelles?|cytoskelet\w*|actin|tubulin|cristae)\b", re.I),
+     "The assistant cannot measure organelles. Use the Organelles tool in the left rail."),
+    (re.compile(r"\b(3.?d|volumes?|z.?stack)\b", re.I),
+     "The assistant works on one 2-D plane. Use the 3-D and time tool in the left rail for volumes."),
+    (re.compile(r"\b(track\w*|time.?lapse)\b", re.I), "Tracking objects over time is not available yet."),
+    (re.compile(r"\b(crop\w*|background|project(ion)?|denois\w*)\b", re.I),
+     "The assistant does not change the image. Use Preprocess in the left rail first, then ask again."),
 ]
 
 _HELP = ("I can inspect an image, segment and measure nuclei with the trained BioNuclei model, "
@@ -92,28 +120,43 @@ def _arguments(tool: str, req: PlanRequest) -> tuple[dict | None, str | None]:
 
 _MISSING = {
     "image_id": "Open an image and send it to the runtime first.",
-    "ground_truth_image_id": "Scoring needs a ground-truth label image of the same size. Add it in the runtime panel.",
+    "ground_truth_image_id": "Scoring needs a ground-truth label image of the same size. Add it under Ground-truth labels, then press Plan again.",
     "job_id": "There is no finished segmentation yet. Run one first.",
 }
 
 
-def _steps_for(tools: list[str], req: PlanRequest, reason: str) -> tuple[list[Step], list[str]]:
+def _steps_for(tools: list[str], req: PlanRequest, reason: str = "") -> tuple[list[Step], list[str]]:
     steps, notes = [], []
     for tool in tools:
         args, missing = _arguments(tool, req)
         if args is None:
             notes.append(_MISSING.get(missing or "", f"Missing {missing}."))
             continue
-        steps.append(Step(tool, args, reason))
+        steps.append(Step(tool, args, reason or _REASONS.get(tool, "")))
     return steps, notes
 
 
+def _intent(req: PlanRequest) -> tuple[str, list[str]] | None:
+    text = req.request
+    for name, pattern, tools in _INTENTS:
+        if not pattern.search(text):
+            continue
+        # A summary needs a run. Without one, or when new work is asked for, segment first.
+        if name == "results" and _SEGMENT.search(text) and (req.job_id is None or _NEW_RUN.search(text)):
+            return "segment", ["inspect_image", "predict_image"]
+        return name, tools
+    return None
+
+
 def rule_plan(req: PlanRequest) -> dict:
-    for name, pattern, tools, reason in _INTENTS:
-        if pattern.search(req.request):
-            steps, notes = _steps_for(tools, req, reason)
-            return {"intent": name, "steps": steps, "notes": notes}
-    return {"intent": "help", "steps": [], "notes": [_HELP]}
+    elsewhere = [note for pattern, note in _IN_STUDIO if pattern.search(req.request)]
+    found = _intent(req)
+    if found is None:
+        return {"intent": "elsewhere" if elsewhere else "help", "steps": [], "notes": elsewhere or [_HELP]}
+    if elsewhere and found[0] == "segment" and not re.search(r"\b(nucle(us|i|ar)|cells?)\b", req.request, re.I):
+        return {"intent": "elsewhere", "steps": [], "notes": elsewhere}  # "measure mitochondria" is not a nuclei run
+    steps, notes = _steps_for(found[1], req)
+    return {"intent": found[0], "steps": steps, "notes": notes + elsewhere}
 
 
 class LocalModel:
@@ -196,6 +239,14 @@ def summarise(tool: str, result: Any, files: dict[str, bytes], provenance: dict)
             o(f"Image is {' × '.join(map(str, res['shape']))} px, {res.get('dtype', '?')}.", "inspect_image result")
         if {"min", "max"} <= res.keys():
             o(f"Intensity range {_fmt(res['min'])} to {_fmt(res['max'])}, mean {_fmt(res.get('mean', 0))}.", "inspect_image result")
+            top = {"uint8": 255, "uint16": 65535}.get(str(res.get("dtype")))
+            # 10, 12 and 14-bit cameras store their top value in a 16-bit file.
+            ceiling = next((c for c in (255, 1023, 4095, 16383, 65535) if res["max"] == c and top and c <= top), None)
+            if ceiling and res["max"] != res["min"]:
+                f(f"The brightest pixel is {_fmt(ceiling)}, the top of a {ceiling.bit_length()}-bit range, so some pixels may be saturated.",
+                  "Check the bright areas. Saturated pixels make intensities too low.", "inspect_image result")
+            elif top:
+                o(f"The brightest pixel is below the top of the {str(res['dtype'])} range ({_fmt(top)}), so the file's range is not saturated.", "inspect_image result")
             if res["max"] == res["min"]:
                 f("The image is constant, so nothing can be segmented.", "Check that the right channel was sent.", "inspect_image result")
     if tool in ("predict_image", "evaluate_image", "load_result_summary"):
@@ -224,22 +275,31 @@ def summarise(tool: str, result: Any, files: dict[str, bytes], provenance: dict)
                     small = sum(a < 0.25 * med for a in areas)
                     big = sum(a > 2.5 * med for a in areas)
                     if small:
-                        f(f"{small} objects are under a quarter of the median area. They may be debris or over-split nuclei.", "Look at them in the viewer and delete or merge if needed.", "measurements.csv area_pixels")
+                        f(f"Under a quarter of the median area: {small} of {len(areas)} objects. They may be debris or over-split nuclei.", "Look at them in the viewer and delete or merge if needed.", "measurements.csv area_pixels")
                     if big:
-                        f(f"{big} objects are over 2.5 times the median area. They may be touching nuclei merged into one.", "Check them and split if needed.", "measurements.csv area_pixels")
+                        f(f"Over 2.5 times the median area: {big} of {len(areas)} objects. They may be touching nuclei merged into one.", "Check them and split if needed.", "measurements.csv area_pixels")
             ums = [float(r["area_um2"]) for r in rows if r.get("area_um2")]
             if ums:
                 o(f"Median area {_fmt(statistics.median(ums))} µm².", "measurements.csv area_um2")
             circ = [float(r["circularity"]) for r in rows if r.get("circularity")]
             if circ:
-                o(f"Median circularity {statistics.median(circ):.2f} (1 is a perfect circle).", "measurements.csv circularity")
+                o(f"Median circularity {statistics.median(circ):.2f}. This file measures the outline along pixel edges, where a round nucleus scores about 0.6. The Studio table uses a smoothed outline, so its values are higher.", "measurements.csv circularity")
             if shape and len(shape) >= 2:
                 h, w = int(shape[-2]), int(shape[-1])
                 edge = sum(1 for r in rows if r.get("bbox_min_row_px") not in (None, "") and (
                     int(float(r["bbox_min_row_px"])) <= 0 or int(float(r["bbox_min_col_px"])) <= 0
                     or int(float(r["bbox_max_row_px"])) >= h or int(float(r["bbox_max_col_px"])) >= w))
                 if edge:
-                    f(f"{edge} nuclei touch the image edge and are cut off, so their size and shape are incomplete.", "Exclude them from size statistics.", "measurements.csv bbox_*_px")
+                    f(f"{edge} of {len(rows)} nuclei touch the image edge and are cut off, so their size and shape are incomplete.", "Exclude them from size statistics.", "measurements.csv bbox_*_px")
+    if tool == "read_provenance":
+        for key, label in (("decoder", "Decoder"), ("timestamp_utc", "Run at (UTC)"), ("package", "Software")):
+            if res.get(key):
+                o(f"{label}: {str(res[key])[:80]}.", f"provenance.json {key}")
+        cal = res.get("spatial_calibration") or {}
+        if cal.get("available") and cal.get("pixel_size_x_um_per_px"):
+            o(f"Pixel size {float(cal['pixel_size_x_um_per_px']):.4g} µm ({cal.get('source', 'metadata')}).", "provenance.json spatial_calibration")
+        elif cal:
+            o("No pixel size was recorded, so sizes are in pixels.", "provenance.json spatial_calibration")
     if provenance:
         sha = provenance.get("model_sha256")
         if sha:

@@ -43,6 +43,10 @@ Test totals on main: `pytest` 299 passed, 1 skipped (`tests/test_mcp_server.py`:
 | 3-D view: ray-cast MIP, volume rendering, isosurface, slices, crop | Yes (#202) | Node | GPU MIP equals CPU projection on every pixel | Chrome (software GPU), owner's Chrome (Intel UHD 770, also exact) | Not applicable | Tested |
 | Animation: rotation X, Y, Z, Z sweep, time, keyframes | Yes (#202) | Node (interpolation) | Browser | Chrome | Not applicable | Tested |
 | Recording: MP4, WebM, GIF, screenshots, details JSON | Yes (#202) | Reference: GIF decodes exactly | MP4 and WebM decoded with ffprobe | Chrome | Not applicable | Tested |
+| Layers panel, label painting, command finder, playback | Yes | Node (`paint.test.mjs`) | Browser | Chrome | Not applicable | Tested |
+| Nucleus tracking: segmentation, linking, division candidates, lineage, exports | Yes | Node (`nuclei-track.test.mjs`) | Browser (known tracks, every export opened) | Chrome | Synthetic only, with failure cases, `docs/validation/nuclei_tracking_synthetic.json` | Experimental |
+| Assistant in the page: plan, approval, run, summary | Yes | Node (`assistant.test.mjs`) | Browser (counts match the table, no request leaves the page) | Chrome | Not applicable: it runs the tools above | Experimental |
+| BioMCP workflow through the local runtime | Yes | pytest | Real runtime, MCP server and model, `docs/validation/biomcp_workflow_e2e.json` | Chrome | One public image | Experimental |
 | Firefox and Safari | | | | Not run: Playwright cannot download Firefox or WebKit in this environment | | Blocked |
 | Heavy operations in a background worker | No | | | | | Not started |
 | Saving and reopening a whole analysis session | Partly: chromatin comparisons and 3-D views save and load | | | | | In progress |
