@@ -107,7 +107,7 @@ Studio workstation layout (16 December 2026, branch `premium-redesign`, not merg
 | One tool at a time, presets, Object and Project tabs, small map, image only | Yes | Browser tests | Not live | Not applicable | Tested |
 | Phenotype gates | Yes | Checked against NumPy, browser test on the sample | Not live | No annotated classes | Experimental |
 | Spatial statistics | Yes | Checked against SciPy, browser test on the sample | Not live | No reference data | Experimental |
-| Single-molecule tracking | Yes | SciPy and NumPy on random inputs, movies drawn by separate code, browser test | Not live | No recording with known answers | Experimental |
+| Single-molecule tracking | Yes | SciPy and NumPy on random inputs, movies drawn by separate code, browser test, one real recording of beads against trackpy and Stokes-Einstein | 17 Dec 2026 | Not checked on single molecules in cells | Experimental |
 | Regions, line profiles, image quality | Yes | NumPy and SciPy on random inputs, browser tests | Not live | Arithmetic only | Tested |
 | Align, colocalisation, kymograph | Yes | Known shifts, SciPy, scikit-image, NumPy, browser tests | Not live | Arithmetic only | Tested |
 | Teach by painting | Yes | Compared with scikit-learn on 40 drawn images, browser test | Not live | 45 real images, strokes by a program: median Dice 0.92 | Experimental |

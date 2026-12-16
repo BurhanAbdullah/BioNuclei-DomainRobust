@@ -241,9 +241,11 @@ Follows single molecules through a finished recording and estimates how fast the
 
 Type the pixel size and the frame interval if the file does not hold them. Without both, diffusion is in pixels or frames. Exposure is the part of the frame interval when light is collected. It corrects for motion blur.
 
-The panel warns when molecules are too close together for the furthest jump, when jumps were probably cut off, and when there are few jumps. Exports: positions, tracks and MSD as CSV, and a full record as JSON.
+The panel warns when molecules are too close together for the furthest jump, when jumps were probably cut off, when steps repeat earlier steps (drift, directed motion or compressed video), and when there are few jumps. Exports: positions, tracks and MSD as CSV, and a full record as JSON.
 
 Checks: the fit equals SciPy's `least_squares` and the estimator equals NumPy on random inputs. On movies drawn by separate Python code, with Poisson noise and pixels that integrate the spot, the median diffusion coefficient is close to the truth. See `molecules_slow`, `molecules_fast` and `molecules_blurred` in [`validation/studio_random.json`](validation/studio_random.json).
+
+Real recording: On one real recording, 1 µm beads in water, Studio gives 0.39 µm²/s. trackpy gives 0.41 with drift removed and 0.45 without. The Stokes-Einstein equation gives 0.43 to 0.49 at 20 to 25 °C. The recording is compressed video, which makes every program read low from frame to frame and makes Studio report two populations where there is one kind of bead. Studio now warns when steps repeat earlier steps. Set the spot width to the width of the spot itself, not a search window: at 11 px instead of 4.7 px the result fell to 0.35. Record: `results/browser/molecules_real.json`, made by `scripts/validate_molecules_real.py`.
 
 Limits: two dimensions only, so fast molecules that leave the focal plane are missed. Links can swap where molecules are crowded. It assumes free diffusion. A spot is not proof of one molecule, and two populations are not proof of two states. It has not been tested on real recordings with known answers.
 

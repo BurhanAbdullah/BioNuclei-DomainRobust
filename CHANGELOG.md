@@ -4,6 +4,14 @@ Notable changes to the website, Image Studio and the Lab. Science results are re
 
 ## Unreleased
 
+### Real data in place of illustrations (17 December 2026)
+
+- **Try it page:** shows one real run of the released model on the public sample, with its five files. The made-up sample numbers and the "Live API" box, which the page's own security policy blocked, are gone.
+- **Example output:** the files in `docs/examples/bionuclei-output` are now from that run.
+- **Single molecules:** checked on a real recording of beads in water. Studio now warns when steps repeat earlier steps.
+- The menu and README no longer call Studio 2.0 Experimental. Each tool keeps its own status.
+- Random checks read text as UTF-8 on Windows.
+
 ### Studio 2.0 available: single molecules, regions, quality, batch (16 December 2026)
 
 - **Studio 2.0 is now marked Available.** The assistant is marked Tested: it does what it says. Each analysis tool keeps its own status, and most are Experimental until real annotated data exists.
