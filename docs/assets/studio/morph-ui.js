@@ -350,7 +350,7 @@ export function mount(studio, root) {
     if (studio.clickOwner !== 'morph' || !st.labels || st.is3d) return;
     const { x, y } = studio.canvasToImage(ev), id = st.labels[Math.floor(y) * studio.stack.width + Math.floor(x)] || null;
     if (st.merging && id && st.selected && id !== st.selected) { const a = st.selected; edit('merge', () => mergeObjects(st.labels, a, id), { objects: [a, id] }); return; }
-    st.selected = id; st.merging = false; render(); studio.redraw();
+    st.selected = id; st.merging = false; render(); studio.redraw(); studio.phenotype?.redraw();
   }
 
   studio.overlays.push(ctx => {
@@ -430,6 +430,7 @@ export function mount(studio, root) {
       const before = st.labels; await run();
       return st.labels !== before ? this.result : null;
     },
+    select(id) { st.selected = id; st.merging = false; render(); studio.redraw(); studio.phenotype?.redraw(); },
     filter(text) { q('#morphFilter').value = text; st.filter = text; render(); return { shown: st.shownRows.length, of: st.rows.length, error: q('#morphFilterErr').textContent }; },
     save(shownOnly) { q(shownOnly ? '#morphCsvShown' : '#morphCsv').click(); },
   };
@@ -456,7 +457,7 @@ export function mount(studio, root) {
       if (st.sortKey === k) st.sortDir = st.sortDir === 'asc' ? 'desc' : 'asc'; else { st.sortKey = k; st.sortDir = 'asc'; }
       render(); q(`#morphTable button[data-sort="${k}"]`)?.focus(); return;
     }
-    const tr = e.target.closest('tr[data-id]'); if (!tr || st.is3d) return; st.selected = +tr.dataset.id; render(); studio.redraw();
+    const tr = e.target.closest('tr[data-id]'); if (!tr || st.is3d) return; st.selected = +tr.dataset.id; render(); studio.redraw(); studio.phenotype?.redraw();
   });
   q('#morphFilter').addEventListener('input', e => { st.filter = e.target.value; render(); });
   q('#morphCols').addEventListener('change', e => { const k = e.target.dataset.col; if (!k) return; if (e.target.checked) st.hidden.delete(k); else st.hidden.add(k); render(); });

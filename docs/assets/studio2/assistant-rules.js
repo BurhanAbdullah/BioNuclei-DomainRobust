@@ -29,9 +29,9 @@ const RX = {
   local: /\b(do not|don'?t|without|never|no)\b[^.,;]{0,30}\b(upload\w*|send\w*|server)\b/i,
   edge: /\b(exclud\w*|drop|ignor\w*|remov\w*|without|skip)\b[^.;]{0,40}\b(edges?|borders?)\b/i,
   elsewhere: [
-    [/\b(mitochondri\w*|lysosom\w*|golgi|organelles?|cytoskelet\w*|actin|tubulin|microtubul\w*|cristae|endoplasmic)\b/i, 'I do not run the organelle tools. Open Organelles in the left rail, switch on what your image shows and pick its channel.'],
-    [/\b(3.?d|volumes?|z.?stack)\b/i, 'I work on the plane you see. For volumes, use 3-D and time in the left rail.'],
-    [/\b(crop\w*|subtract\w*|background|projection|denois\w*)\b/i, 'I do not change the image. Use Preprocess in the left rail first, then ask again.'],
+    [/\b(mitochondri\w*|lysosom\w*|golgi|organelles?|cytoskelet\w*|actin|tubulin|microtubul\w*|cristae|endoplasmic)\b/i, 'I do not run the organelle tools. Open Organelles in the toolbar, switch on what your image shows and pick its channel.'],
+    [/\b(3.?d|volumes?|z.?stack)\b/i, 'I work on the plane you see. For volumes, use 3-D and time in the toolbar.'],
+    [/\b(crop\w*|subtract\w*|background|projection|denois\w*)\b/i, 'I do not change the image. Use Preprocess in the toolbar first, then ask again.'],
     [/\b(ground.?truth|accura\w*|dice|iou)\b/i, 'Scoring against your own labels needs the local runtime, in the panel below.'],
     [/\b(in focus|out of focus|blurr?y|sharpness)\b/i, 'Studio does not measure focus. Look at the edges of the nuclei at 100% zoom.'],
     [/\b(cancer\w*|diagnos\w*|patients?|disease|malignan\w*|apopto\w*|cell cycle)\b/i, 'I report measurements. I do not diagnose or name a biological state. This software is for research, not for clinical use.'],
@@ -82,7 +82,7 @@ export function planRequest(text, ctx) {
 
   if (want.track) {
     if (ctx.sizeT > 1) { add('track', { ...(ch.index != null ? { channel: ch.index } : {}) }, `Outlines the nuclei in all ${ctx.sizeT} time points and links them.`); return { steps, notes }; }
-    notes.push('Tracking needs a time-lapse, and this image has one time point. To see how it works, open Tracking in the left rail and try the synthetic time-lapse.');
+    notes.push('Tracking needs a time-lapse, and this image has one time point. To see how it works, open Tracking in the toolbar and try the synthetic time-lapse.');
     if (!/\bcount|segment|outline|measure\b/i.test(ask)) return { steps, notes };
   }
   // A question about results that are already here is answered from them. Nothing is run again.

@@ -32,6 +32,10 @@ python -m pip install -e .
 bionuclei predict --input sample.tif --checkpoint bionuclei_bbbc039.pt --output out/
 ```
 
+## Studio spatial statistics
+
+Node on 2 CPU cores, 1 thread, 2048 x 2048 field, 60 px neighbour distance, 500 shuffles of four classes: 500 nuclei 0.02 s, 5,000 nuclei 0.23 s, 20,000 nuclei 5.2 s (525,963 pairs). The page waits while it runs.
+
 ## Not yet measured
 
 - Seconds per 2-D image at 1024² and 2048² on the reference laptop.

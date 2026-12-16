@@ -9,6 +9,9 @@ This file lists what BioNuclei cannot do, or cannot yet claim. It is updated wit
 - The Studio's organelle modules (lysosome tracking, mitochondria and cristae, ER, Golgi, actin and microtubules) are Experimental. They are checked on synthetic images and against SciPy and scikit-image, not on annotated real images. Shape classes and Golgi states use fixed cut-offs that are conventions, not biology. Fission and fusion events are candidates from object overlap and are wrong when objects move more than their own size between frames or touch. Cristae need electron microscopy or super-resolution. Proximity between channels in light microscopy is not proof of a membrane contact site, and no chromatic shift correction is applied between channels.
 - Lysosome tracking cannot separate two identical spots that overlap completely, so identities can swap where tracks cross on top of each other.
 - Nucleus tracking in Studio links outlines by position, on one 2-D plane. It is tested on synthetic movies only. It fails when nuclei overlap, move further than their own diameter between frames, or are very dim. It does not confirm mitosis or detect cell death, and it is not live tracking.
+- Phenotype classes in Studio are two thresholds on measured values. They are not cell types, and the Studio does not suggest where to put a gate.
+- Spatial statistics in Studio work on the centres of nuclei on one plane, without edge correction and without p-values. Crowded fields read as evenly spaced because nuclei cannot overlap.
+- Studio presets are starting points. They have not been validated on real images.
 - No learned 3-D model exists. The Studio's 3-D segmentation is a classical threshold method.
 - BioNuclei is for research use only. It is not a medical device and must not be used for clinical diagnosis.
 
