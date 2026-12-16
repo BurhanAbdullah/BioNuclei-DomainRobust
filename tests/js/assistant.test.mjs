@@ -59,7 +59,7 @@ test('the summary repeats the tools\' numbers and flags what can mislead', () =>
 test('the agent picks only tools that fit the image, and never uploads', () => {
   const go = (t, c) => agentPlan(t, c).steps.map(s => s.id).join(' ');
   assert.equal(go('Analyse this image', one), 'inspect nuclei chromatin spatial');
-  assert.equal(go('analyse everything', two), 'inspect nuclei foci chromatin');
+  assert.equal(go('analyse everything', two), 'inspect nuclei foci chromatin spatial coloc');
   assert.equal(go('full analysis', movie), 'inspect nuclei chromatin spatial track');
   assert.equal(go('hello', one), '');
   const p = agentPlan('count nuclei with the trained model', server);
