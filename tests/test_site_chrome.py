@@ -59,7 +59,7 @@ def test_homepage_passes_the_deploy_time_website_check() -> None:
 
 def test_how_it_works_recordings_are_real_files_with_posters_and_captions() -> None:
     """Recordings exist, stay small, never autoplay, and each has a poster and a caption."""
-    pages = {"index.html": 3, "bionuclei.html": 4, "bionuclei-lab.html": 1, "studio2-guide.html": 4}
+    pages = {"index.html": 3, "bionuclei.html": 4, "bionuclei-lab.html": 1, "studio2-guide.html": 5}
     for page, expected in pages.items():
         html = (DOCS / page).read_text(encoding="utf-8")
         videos = re.findall(r"<video[^>]*>.*?</video>", html, re.S)
