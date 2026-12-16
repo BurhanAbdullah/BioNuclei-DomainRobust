@@ -99,3 +99,11 @@ Main CI after the merges: every workflow green, including Live public agent E2E 
 | PyPI-ready package `bionuclei`, release workflow | Yes (#236) | Wheel install and demo in a clean environment | Not published (D10) | Not applicable | Tested |
 
 Milestone progress (10 December 2026): M0, M1, M1b and M2 done, except publishing to PyPI (waits on decision D10) and ONNX or quantised CPU inference (needs a frozen-split accuracy comparison, moved to M3). M3 to M6 not started.
+
+Studio workstation layout (16 December 2026, branch `premium-redesign`, not merged):
+
+| Feature | In the branch | Automated test | Live | Real data | Status |
+|---|---|---|---|---|---|
+| One tool at a time, presets, Object and Project tabs, small map, image only | Yes | Browser tests | Not live | Not applicable | Tested |
+| Phenotype gates | Yes | Checked against NumPy, browser test on the sample | Not live | No annotated classes | Experimental |
+| Spatial statistics | Yes | Checked against SciPy, browser test on the sample | Not live | No reference data | Experimental |

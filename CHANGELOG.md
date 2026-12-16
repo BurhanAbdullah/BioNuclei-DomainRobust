@@ -4,6 +4,7 @@ Notable changes to the website, Image Studio and the Lab. Science results are re
 
 ## Unreleased
 
+
 ### TIFF reading, found by 15,400 random tests (16 December 2026)
 
 Fixed in Image Studio and the Lab previews:
@@ -18,6 +19,18 @@ Added: `scripts/validate_studio_random.py` compares the Studio with SciPy, sciki
 ### Install app, in every browser (16 December 2026)
 
 - The **Install app** button was shown only when Chrome or Edge offered it, so people on Safari, iPhone and Firefox never saw it, and Studio and the Lab had none. It now shows on every page until BioNuclei runs as an installed app. Where the browser has no install window, it lists the clicks that do it.
+
+### Studio: workstation layout, phenotype gates, spatial statistics (16 December 2026)
+
+Added:
+
+- **One tool at a time** on wide screens, from a numbered toolbar. "Show all tools" brings back the long list. Small screens are unchanged.
+- **Phenotype** (Experimental): two gates on any two measurements, live counts, classes painted on the image, CSV and JSON.
+- **Spatial** (Experimental): nearest distance, neighbours, Clark-Evans ratio and whether classes mix. Checked against SciPy.
+- **Object** and **Project** tabs beside the image, a small map while zoomed in, and an image-only view (I).
+- **Presets** for Segmentation and Foci, and your own, kept in this browser. Starting points, not validated settings.
+- Ctrl and the mouse wheel zoom at the pointer, and zooming keeps the middle in place.
+
 
 ### Studio: assistant without installing, tracking, layers, layout (16 December 2026)
 

@@ -3,10 +3,11 @@
 
 import { readTiff } from './tiff.js?v=25e6e06082';
 import { getPlane, planeStats, describe, StudioError, typeRange, SOFTWARE, plural } from './stack.js?v=80ede77285';
-import { mountTour } from './tour.js?v=87a59a6e31';
+import { mountTour } from './tour.js?v=682f8f082e';
 import { mountLayers } from './layers.js?v=ac3b2478cc';
-import { mountPalette } from './palette.js?v=5082753c7f';
-import { mountWorkstation } from './workstation.js?v=4af4be1834';
+import { mountPalette } from './palette.js?v=8fb32f4bdc';
+import { mountShell } from './shell.js?v=d002c92aa7';
+import { mountWorkstation } from './workstation.js?v=aa04ce41c3';
 import { buildSession, parseSession, replaySession } from './session.js?v=41dde49075';
 import { runTask } from './offload.js?v=ff854a397b';
 import { crop, cropZT, splitChannel, mergeChannels, reinterpretPages, project, backgroundPreview, BACKGROUND_METHODS, estimateSeconds } from './ops.js?v=773b21e56b';
@@ -91,7 +92,7 @@ async function busy(label, work, { cancellable = false } = {}) {
 
 function setStep(step) {
   document.querySelectorAll('#studioSteps li').forEach(li => {
-    const order = ['open', 'inspect', 'process', 'morph', 'foci', 'chromatin', 'organelles', 'tracking', 'molecules', 'view3d', 'export'];
+    const order = ['open', 'inspect', 'process', 'morph', 'foci', 'chromatin', 'organelles', 'tracking', 'molecules', 'phenotype', 'spatial', 'view3d', 'export'];
     li.classList.toggle('is-active', li.dataset.step === step);
     const at = order.indexOf(li.dataset.step); // tools outside the step order are never "done"
     li.classList.toggle('is-done', at >= 0 && at < order.indexOf(step));
@@ -243,6 +244,14 @@ new ResizeObserver(entries => {
   const width = Math.round(entries[0].contentRect.width);
   if (width && width !== lastWrapWidth) { lastWrapWidth = width; if (state.current && state.zoom == null) applyZoom(); }
 }).observe($('canvasWrap'));
+// Zoom by a factor and keep one place still: the pointer, or the middle of the viewer.
+function zoomBy(factor, at = null) {
+  const wrap = $('canvasWrap'), canvas = $('studioCanvas'), w = wrap.getBoundingClientRect(), x = at ? at.x - w.left : wrap.clientWidth / 2, y = at ? at.y - w.top : wrap.clientHeight / 2;
+  const a = canvas.getBoundingClientRect(), fx = (x + w.left - a.left) / a.width, fy = (y + w.top - a.top) / a.height;
+  state.zoom = Math.max(0.05, Math.min(32, currentScale() * factor)); applyZoom();
+  const b = canvas.getBoundingClientRect();
+  wrap.scrollLeft += b.left + fx * b.width - w.left - x; wrap.scrollTop += b.top + fy * b.height - w.top - y;
+}
 function applyZoom() {
   if (!state.current) return;
   const scale = currentScale(), canvas = $('studioCanvas'), v = viewStack();
@@ -467,6 +476,7 @@ function wire() {
   mountWorkstation(studio);
   mountLayers(studio);
   mountPalette(studio);
+  mountShell(studio);
   // A TIFF dropped anywhere on the page opens, as on the drop area.
   const isFile = e => [...(e.dataTransfer?.types || [])].includes('Files');
   addEventListener('dragover', e => { if (isFile(e)) e.preventDefault(); });
@@ -484,8 +494,9 @@ function wire() {
   window.addEventListener('resize', () => { if (state.current) { applyZoom(); drawOverlay(); } });
   $('fitView').addEventListener('click', () => { state.zoom = null; applyZoom(); });
   $('zoomActual')?.addEventListener('click', () => { state.zoom = 1; applyZoom(); });
-  $('zoomIn').addEventListener('click', () => { state.zoom = Math.min(32, currentScale() * 1.5); applyZoom(); });
-  $('zoomOut').addEventListener('click', () => { state.zoom = Math.max(0.05, currentScale() / 1.5); applyZoom(); });
+  $('zoomIn').addEventListener('click', () => zoomBy(1.5));
+  $('zoomOut').addEventListener('click', () => zoomBy(1 / 1.5));
+  $('canvasWrap').addEventListener('wheel', e => { if (!(e.ctrlKey || e.metaKey) || !state.current) return; e.preventDefault(); zoomBy(Math.exp(-Math.max(-60, Math.min(60, e.deltaY)) / 150), { x: e.clientX, y: e.clientY }); }, { passive: false });
 
   const canvas = $('studioCanvas');
   canvas.addEventListener('mousemove', e => {
@@ -624,7 +635,7 @@ wire();
 setStep('open');
 document.documentElement.dataset.studio = SOFTWARE;
 // Morphology mounts first so that its objects can feed the foci panel.
-import('./morph-ui.js?v=90e1c2c4b5').then(m => m.mount(studio, $('morphMount'))).catch(e => {
+import('./morph-ui.js?v=7b4cd978d9').then(m => m.mount(studio, $('morphMount'))).catch(e => {
   $('morphMount').innerHTML = '<p class="st-note">The morphology module could not be loaded. Reload the page to try again.</p>';
   console.error(e);
 }).finally(() => import('./foci-ui.js?v=51ac095759').then(m => m.mount(studio, $('fociMount'))).catch(e => {
@@ -639,12 +650,16 @@ import('./organelle-ui.js?v=516b736357').then(m => m.mount(studio, $('organelleM
   $('organelleMount').innerHTML = '<p class="st-note">The organelle module could not be loaded. Reload the page to try again.</p>';
   console.error(e);
 });
-import('./molecule-ui.js?v=ba684d2a35').then(m => m.mount(studio, $('moleculeMount'))).catch(e => {
+import('./molecule-ui.js?v=dfda695b2c').then(m => m.mount(studio, $('moleculeMount'))).catch(e => {
   $('moleculeMount').innerHTML = '<p class="st-note">The single-molecule module could not be loaded. Reload the page to try again.</p>';
   console.error(e);
 });
 import('./track-ui.js?v=5d13b76c46').then(m => m.mount(studio, $('trackMount'))).catch(e => {
   $('trackMount').innerHTML = '<p class="st-note">The tracking module could not be loaded. Reload the page to try again.</p>';
+  console.error(e);
+});
+import('./pheno-ui.js?v=7d735515ef').then(m => m.mountPhenotype(studio, $('phenoMount'), $('spatialMount'))).catch(e => {
+  for (const id of ['phenoMount', 'spatialMount']) $(id).innerHTML = '<p class="st-note">This module could not be loaded. Reload the page to try again.</p>';
   console.error(e);
 });
 import('./view3d-ui.js?v=bfd1c87aa3').then(m => m.mount(studio, $('view3dMount'))).catch(e => {
