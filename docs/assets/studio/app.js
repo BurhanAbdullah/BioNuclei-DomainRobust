@@ -4,6 +4,8 @@
 import { readTiff } from './tiff.js?v=ac117b5aeb';
 import { getPlane, planeStats, describe, StudioError, typeRange, SOFTWARE } from './stack.js?v=6bec6dc6d3';
 import { mountTour } from './tour.js?v=87a59a6e31';
+import { mountLayers } from './layers.js?v=4b1fe76831';
+import { mountPalette } from './palette.js?v=e35e31f893';
 import { mountWorkstation } from './workstation.js?v=4af4be1834';
 import { buildSession, parseSession, replaySession } from './session.js?v=aa62b36daf';
 import { runTask } from './offload.js?v=d4ccd32c14';
@@ -36,6 +38,11 @@ export const studio = {
   overlays: [], // further drawing functions, in order (the morphology module adds one)
   // Segmented objects shared between modules: { labels, count, width, height, source }.
   objects: null,
+  // Display settings of one channel, changed from outside the Channels panel (the Layers panel).
+  setDisplay(c, patch) { const d = state.display[c]; if (!d) return; Object.assign(d, patch); if (d.min >= d.max) d.max = d.min + 1; buildChannels(); draw(); },
+  autoDisplay(c) { const s = state.current; if (!s) return; const [min, max] = autoRange(getPlane(s, { c, z: state.z, t: state.t })); this.setDisplay(c, { min, max }); },
+  drawListeners: [], // called after every redraw
+  onDraw(fn) { this.drawListeners.push(fn); },
   objectListeners: [],
   setObjects(o) { this.objects = o; this.objectListeners.forEach(fn => fn(o)); },
   onObjects(fn) { this.objectListeners.push(fn); },
@@ -211,6 +218,7 @@ function draw() {
   canvas.getContext('2d').putImageData(new ImageData(rgba, s.width, s.height), 0, 0);
   syncOverlay();
   drawOverlay();
+  studio.drawListeners.forEach(fn => fn());
 }
 
 // Display scale only. Fit scales the image to the viewer, small images included.
@@ -456,6 +464,17 @@ function wire() {
   drop.addEventListener('drop', e => { e.preventDefault(); const f = e.dataTransfer.files[0]; if (f) openFile(f); });
   $('studioSample').addEventListener('click', openSample);
   mountWorkstation(studio);
+  mountLayers(studio);
+  mountPalette(studio);
+  // A TIFF dropped anywhere on the page opens, as on the drop area.
+  const isFile = e => [...(e.dataTransfer?.types || [])].includes('Files');
+  addEventListener('dragover', e => { if (isFile(e)) e.preventDefault(); });
+  addEventListener('drop', e => {
+    if (!isFile(e) || e.defaultPrevented || e.target.closest?.('input[type=file]')) return;
+    e.preventDefault();
+    const f = e.dataTransfer.files[0]; if (!f) return;
+    if (/\.tiff?$/i.test(f.name)) openFile(f); else message('Drop a TIFF or OME-TIFF file.', 'warn');
+  });
   if ($('tourStart')) mountTour($('tourStart'), { openSample: async () => { if (!state.current) await openSample(); } });
   $('studioCancel')?.addEventListener('click', () => activeCancel?.abort());
 
@@ -604,7 +623,7 @@ wire();
 setStep('open');
 document.documentElement.dataset.studio = SOFTWARE;
 // Morphology mounts first so that its objects can feed the foci panel.
-import('./morph-ui.js?v=7258a57c08').then(m => m.mount(studio, $('morphMount'))).catch(e => {
+import('./morph-ui.js?v=32e201e12a').then(m => m.mount(studio, $('morphMount'))).catch(e => {
   $('morphMount').innerHTML = '<p class="st-note">The morphology module could not be loaded. Reload the page to try again.</p>';
   console.error(e);
 }).finally(() => import('./foci-ui.js?v=89747bbc65').then(m => m.mount(studio, $('fociMount'))).catch(e => {
