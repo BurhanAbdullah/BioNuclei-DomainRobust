@@ -13,7 +13,7 @@
 <link rel="stylesheet" href="assets/theme.css?v=cc4579ecf3">
 <script src="assets/theme.js?v=6fa4932db6"></script>
 <link rel="stylesheet" href="assets/studio.css?v=41148ae7d2">
-<link rel="stylesheet" href="assets/studio-pro.css?v=9e58a95284">
+<link rel="stylesheet" href="assets/studio-pro.css?v=8e004e0ba8">
 </head>
 <body class="ws studio">
 <a class="ws-skip" href="#studioMain">Skip to workspace</a>
@@ -27,6 +27,7 @@
   <symbol id="i-chromatin" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M7.5 10c2-2 4 2 6 0s3-1 3-1M7 14.5c2-1.5 4 1.5 6 0s3.5-.5 3.5-.5"/></symbol>
   <symbol id="i-organelle" viewBox="0 0 24 24"><path d="M5 14c0-5 4-8 9-8 3 0 5 2 5 4 0 5-5 8-10 8-2.5 0-4-1.5-4-4z"/><path d="M8.5 13c1.5-2 2.5 1 4-1s2.5 1 4-1"/></symbol>
   <symbol id="i-track" viewBox="0 0 24 24"><circle cx="5" cy="17" r="2"/><circle cx="12" cy="9" r="2"/><circle cx="19" cy="13" r="2"/><path d="M6.4 15.6l4.2-5.2M13.8 9.8l3.4 2.4"/></symbol>
+  <symbol id="i-molecule" viewBox="0 0 24 24"><path d="M4 18l3-4 2 2 3-6 2 3 3-5"/><circle cx="18.5" cy="6" r="1.8"/></symbol>
   <symbol id="i-view2d" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="1"/><path d="M4 15l5-4 4 3 3-2 4 3"/></symbol>
   <symbol id="i-view3d" viewBox="0 0 24 24"><path d="M12 3.5l7.5 4.2v8.6L12 20.5l-7.5-4.2V7.7z"/><path d="M4.5 7.7L12 12l7.5-4.3M12 12v8.5"/></symbol>
   <symbol id="i-export" viewBox="0 0 24 24"><path d="M12 15V4M7.5 8.5L12 4l4.5 4.5"/><path d="M5 13v6.5h14V13"/></symbol>
@@ -89,6 +90,7 @@
         <li data-step="chromatin"><a href="#chromatinCard" title="Domains, texture, radial profile, group comparison"><svg class="st-ic"><use href="#i-chromatin"/></svg><span>Chromatin</span></a></li>
         <li data-step="organelles"><a href="#organelleCard" title="Lysosomes, mitochondria, ER, Golgi, cytoskeleton"><svg class="st-ic"><use href="#i-organelle"/></svg><span>Organelles</span></a></li>
         <li data-step="tracking"><a href="#trackCard" title="Follow nuclei and divisions through a time-lapse"><svg class="st-ic"><use href="#i-track"/></svg><span>Tracking</span></a></li>
+        <li data-step="molecules"><a href="#moleculeCard" title="Follow single molecules and measure diffusion"><svg class="st-ic"><use href="#i-molecule"/></svg><span>Molecules</span></a></li>
       </ul>
       <p class="st-group">View</p>
       <ul>
@@ -294,14 +296,22 @@
         <div id="trackMount"><p class="ws-muted">Loading the tracking module.</p></div>
       </section>
 
+      <section class="ws-card" aria-labelledby="molTitle" id="moleculeCard">
+        <p class="ws-label">Step 9 · Single molecules</p>
+        <h2 id="molTitle">Track single molecules</h2>
+        <p class="st-status-line"><span class="ws-badge is-plane st-exp" title="Validated on synthetic data only">Experimental</span> <span class="ws-muted">Validated on synthetic data only.</span></p>
+        <details class="st-meaning"><summary>What this result does and does not mean</summary><p>It finds bright spots in each frame of a finished recording, links them by position and estimates how fast they diffuse. It is not live tracking. A spot is a diffraction-limited signal: whether it is one molecule depends on your labelling and is for you to show. Links can swap when molecules are close together, fast ones leave the focal plane, and two populations in the fit are not proof of two states. Checked on simulated movies with known answers only. Not for clinical use.</p></details>
+        <div id="moleculeMount"><p class="ws-muted">Loading the single-molecule module.</p></div>
+      </section>
+
       <section class="ws-card" aria-labelledby="v3Title" id="view3dCard">
-        <p class="ws-label">Step 9 · 3-D view</p>
+        <p class="ws-label">Step 10 · 3-D view</p>
         <h2 id="v3Title">3-D volume, animation and recording</h2>
         <div id="view3dMount"><p class="ws-muted">Loading the 3-D module.</p></div>
       </section>
 
       <section class="ws-card" aria-labelledby="expTitle" id="exportCard">
-        <p class="ws-label">Step 10 · Export</p>
+        <p class="ws-label">Step 11 · Export</p>
         <h2 id="expTitle">Export</h2>
         <p class="ws-muted">Exports are new files. The original file is never changed.</p>
         <div class="st-row">
@@ -361,6 +371,6 @@
 <script src="assets/studio/boot.js?v=f1e6a9a0a7"></script>
 <script src="assets/bionuclei-config.js"></script>
 <script src="assets/vendor/UTIF-3.1.0.js?v=b2f326ef7f"></script>
-<script type="module" src="assets/studio/app.js?v=dea0bd4a0d"></script>
+<script type="module" src="assets/studio/app.js?v=f4b77332d9"></script>
 </body>
 </html>

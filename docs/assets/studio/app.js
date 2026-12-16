@@ -4,11 +4,11 @@
 import { readTiff } from './tiff.js?v=25e6e06082';
 import { getPlane, planeStats, describe, StudioError, typeRange, SOFTWARE, plural } from './stack.js?v=80ede77285';
 import { mountTour } from './tour.js?v=87a59a6e31';
-import { mountLayers } from './layers.js?v=ab569551fd';
+import { mountLayers } from './layers.js?v=ac3b2478cc';
 import { mountPalette } from './palette.js?v=5082753c7f';
 import { mountWorkstation } from './workstation.js?v=4af4be1834';
-import { buildSession, parseSession, replaySession } from './session.js?v=f33b2979f6';
-import { runTask } from './offload.js?v=a07536522e';
+import { buildSession, parseSession, replaySession } from './session.js?v=41dde49075';
+import { runTask } from './offload.js?v=ff854a397b';
 import { crop, cropZT, splitChannel, mergeChannels, reinterpretPages, project, backgroundPreview, BACKGROUND_METHODS, estimateSeconds } from './ops.js?v=773b21e56b';
 import { renderComposite, histogram, autoRange, windowFromBC, bcFromWindow } from './display.js?v=62d025bec9';
 import { renderFigure } from './figure.js?v=e120c97f7a';
@@ -91,7 +91,7 @@ async function busy(label, work, { cancellable = false } = {}) {
 
 function setStep(step) {
   document.querySelectorAll('#studioSteps li').forEach(li => {
-    const order = ['open', 'inspect', 'process', 'morph', 'foci', 'chromatin', 'organelles', 'tracking', 'view3d', 'export'];
+    const order = ['open', 'inspect', 'process', 'morph', 'foci', 'chromatin', 'organelles', 'tracking', 'molecules', 'view3d', 'export'];
     li.classList.toggle('is-active', li.dataset.step === step);
     const at = order.indexOf(li.dataset.step); // tools outside the step order are never "done"
     li.classList.toggle('is-done', at >= 0 && at < order.indexOf(step));
@@ -637,6 +637,10 @@ import('./chromatin-ui.js?v=731f8220d8').then(m => m.mount(studio, $('chromatinM
 });
 import('./organelle-ui.js?v=516b736357').then(m => m.mount(studio, $('organelleMount'))).catch(e => {
   $('organelleMount').innerHTML = '<p class="st-note">The organelle module could not be loaded. Reload the page to try again.</p>';
+  console.error(e);
+});
+import('./molecule-ui.js?v=ba684d2a35').then(m => m.mount(studio, $('moleculeMount'))).catch(e => {
+  $('moleculeMount').innerHTML = '<p class="st-note">The single-molecule module could not be loaded. Reload the page to try again.</p>';
   console.error(e);
 });
 import('./track-ui.js?v=5d13b76c46').then(m => m.mount(studio, $('trackMount'))).catch(e => {

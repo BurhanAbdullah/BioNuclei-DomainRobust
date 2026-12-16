@@ -393,3 +393,7 @@ body.studio #studioMain input[type=checkbox]{flex:none}
 /* A hint that changes while you work keeps its line, so the button below never moves from under a click. */
 body.studio #studioMain .st-row>:is(span,small,p).ws-muted{margin:0}.st-row>.ws-muted:empty::before{content:"\200b"}
 body.studio .ws-card :is(#asPlan,#asSummary,#rtAssistSummary,#rtAssistPlan) h4{font-size:13.5px;font-weight:650;margin:10px 0 4px}
+/* Single molecules */
+.ph-bar{fill:var(--st-muted);opacity:.55}.ph-dot{fill:var(--st-accent)}.ch text{fill:var(--st-muted)}
+.ch-key{display:flex;flex-wrap:wrap;gap:4px 14px;margin:2px 0 0;font-size:12px}.ch-key span{display:inline-flex;align-items:center;gap:5px}.ch-key i{width:12px;height:3px;border-radius:2px}
+#moleculeMount .trk-charts{margin:10px 0}body.studio #molRun:not(:disabled){background:var(--st-accent);border-color:var(--st-accent);color:#fff}html[data-theme="dark"] body.studio #molRun:not(:disabled){color:#1b1b21}
