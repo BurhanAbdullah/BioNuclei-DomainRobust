@@ -368,6 +368,7 @@ body.studio #studioMain ::placeholder{color:var(--st-muted);opacity:1}
 /* The one action a panel is for. */
 body.studio :is(#asPlanBtn,#rtAskBtn,#morphRun,#fociRun,#chRun,#orgRun,#trkRun,#v3Build):not(:disabled){background:var(--st-accent);border-color:var(--st-accent);color:#fff}
 html[data-theme="dark"] body.studio :is(#asPlanBtn,#rtAskBtn,#morphRun,#fociRun,#chRun,#orgRun,#trkRun,#v3Build,.st-primary):not(:disabled){color:#1b1b21}
+html[data-theme="dark"] body.studio .ws-btn.st-primary{background:var(--st-accent)!important;border-color:var(--st-accent)}
 body.studio .ws-btn.small:not(.st-primary):not(.ghost){border-color:var(--st-line-2)}
 /* Headings, status lines and boxes line up. */
 body.studio .st-status-line{display:flex;align-items:center;gap:8px;margin:4px 0 8px}
@@ -400,10 +401,10 @@ body.studio .ws-card :is(#asPlan,#asSummary,#rtAssistSummary,#rtAssistPlan) h4{f
   body.studio{--st-ribbon-h:40px;--st-chips-h:0px;--st-top:calc(var(--st-bar-h) + var(--st-ribbon-h) + var(--st-chips-h))}
   body.studio.has-image{--st-chips-h:38px}
   body.studio .ws-shell{display:block;min-height:0}
-  body.studio .ws-rail.st-rail{position:sticky;top:var(--st-bar-h);z-index:12;height:var(--st-ribbon-h);box-sizing:border-box;flex-direction:row;align-items:center;gap:4px;padding:0 10px;border-right:0;border-bottom:1px solid var(--st-line);overflow-x:auto;overflow-y:hidden;scrollbar-width:thin}
+  body.studio .ws-rail.st-rail{position:sticky;top:var(--st-bar-h);z-index:12;height:var(--st-ribbon-h);box-sizing:border-box;flex-direction:row;align-items:center;gap:4px;padding:0 10px;border-right:0;border-bottom:1px solid var(--st-line);overflow:hidden}
   body.studio .st-rail-toggle{order:3;align-self:center;margin:0 0 0 auto;flex:none}
   body.studio .st-rail-note,body.studio .st-group,body.studio .st-tools li:is(.is-planned,[data-step="viewer"]){display:none}
-  body.studio .st-tools{display:flex;flex:none;align-items:center;gap:1px;counter-reset:tool}
+  body.studio .st-tools{position:relative;display:flex;flex:0 1 auto;min-width:0;align-items:center;gap:1px;counter-reset:tool;overflow-x:auto;overflow-y:hidden;scrollbar-width:none;height:100%}
   body.studio .st-tools ul{display:contents}
   body.studio .st-tools li{margin:0;flex:none;counter-increment:tool}
   body.studio .st-tools li>a{gap:5px;min-height:28px;padding:0 7px;font-size:12.5px;white-space:nowrap}
@@ -435,6 +436,7 @@ body.studio .ws-card :is(#asPlan,#asSummary,#rtAssistSummary,#rtAssistPlan) h4{f
   body.studio.image-only .ws-main{grid-template-columns:minmax(0,1fr)}
   body.studio.image-only #viewerCard.has-dock{padding-left:0}body.image-only #viewerCard .st-dock{display:none}
 }
+@media (min-width:1200px) and (max-width:1500px){body.studio .st-tools li>a{padding:0 5px;gap:4px;font-size:12px}}
 /* Tabs beside the image: Layers, Object, Project */
 .dk-tabs{display:flex;position:sticky;top:0;z-index:1;background:var(--st-view-2);border-bottom:1px solid var(--st-view-line);flex:none}
 .dk-tabs button{flex:1;height:34px;border:0;border-bottom:2px solid transparent;background:none;color:var(--st-view-muted);font:600 12px/1 var(--sans);cursor:pointer}

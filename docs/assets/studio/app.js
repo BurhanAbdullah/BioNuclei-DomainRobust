@@ -6,7 +6,7 @@ import { getPlane, planeStats, describe, StudioError, typeRange, SOFTWARE, plura
 import { mountTour } from './tour.js?v=682f8f082e';
 import { mountLayers } from './layers.js?v=ab569551fd';
 import { mountPalette } from './palette.js?v=dd5a01d96d';
-import { mountShell } from './shell.js?v=c0eb497bf6';
+import { mountShell } from './shell.js?v=ad3290f5c5';
 import { mountWorkstation } from './workstation.js?v=aa04ce41c3';
 import { buildSession, parseSession, replaySession } from './session.js?v=f33b2979f6';
 import { runTask } from './offload.js?v=a07536522e';
@@ -645,7 +645,7 @@ import('./track-ui.js?v=d9812092a3').then(m => m.mount(studio, $('trackMount')))
   $('trackMount').innerHTML = '<p class="st-note">The tracking module could not be loaded. Reload the page to try again.</p>';
   console.error(e);
 });
-import('./pheno-ui.js?v=5bb1f010e3').then(m => m.mountPhenotype(studio, $('phenoMount'), $('spatialMount'))).catch(e => {
+import('./pheno-ui.js?v=e72c41da86').then(m => m.mountPhenotype(studio, $('phenoMount'), $('spatialMount'))).catch(e => {
   for (const id of ['phenoMount', 'spatialMount']) $(id).innerHTML = '<p class="st-note">This module could not be loaded. Reload the page to try again.</p>';
   console.error(e);
 });

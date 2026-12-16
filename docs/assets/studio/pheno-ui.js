@@ -12,7 +12,7 @@ export const nice = k => k.replace(/_/g, ' ').replace(/\bpx\b/, '(px)').replace(
 const W = 340, H = 250, M = { l: 44, r: 18, t: 12, b: 34 };
 
 export function mountPhenotype(studio, root, spatialRoot) {
-  const st = { x: 'area_px', y: null, gateX: null, gateY: null, names: ['High X, high Y', 'Low X, high Y', 'Low X, low Y', 'High X, low Y'], paint: false, noEdge: false, rows: [], res: null, lines: false, spatial: null };
+  const st = { x: 'area_px', y: null, gateX: null, gateY: null, names: ['Both high', 'Only up high', 'Both low', 'Only across high'], paint: false, noEdge: false, rows: [], res: null, lines: false, spatial: null };
   root.innerHTML = `
     <p class="st-note" id="phNone">Outline the nuclei in Segmentation first. Every nucleus then appears here as a point.</p>
     <div id="phBody" hidden>
@@ -28,7 +28,7 @@ export function mountPhenotype(studio, root, spatialRoot) {
   spatialRoot.innerHTML = `
     <p class="st-note" id="spNone">Outline the nuclei in Segmentation first. This tool measures how they are spread out.</p>
     <div id="spBody" hidden>
-      <div class="st-row"><label>Neighbour distance (<span id="spUnit">px</span>) <input id="spR" type="number" min="1" step="any" value="60"></label></div>
+      <div class="st-row"><label><span>Neighbour distance (<span id="spUnit">px</span>)</span> <input id="spR" type="number" min="1" step="any" value="60"></label></div>
       <div class="st-row"><label><input type="checkbox" id="spClasses" checked> Compare the classes from Phenotype</label><button class="ws-btn small" type="button" id="spRun">Measure</button></div>
       <div id="spOut" hidden></div>
     </div>`;
@@ -129,7 +129,7 @@ export function mountPhenotype(studio, root, spatialRoot) {
     const ce = out.clark_evans, word = ce == null ? '' : ce < 0.9 ? 'Closer together than random' : ce > 1.1 ? 'More evenly spaced than random' : 'Close to random';
     p('#spOut').innerHTML = `<dl class="st-meta"><dt>Nuclei</dt><dd>${out.n}</dd><dt>Density (per ${u === 'µm' ? 'mm²' : 'million px'})</dt><dd>${fmt(out.density * 1e6)}</dd><dt>Median nearest distance (${u})</dt><dd>${fmt(out.median_nearest)}</dd><dt>Median neighbours within ${fmt(radius)} ${u}</dt><dd>${fmt(out.median_neighbours)}</dd><dt>Without a neighbour</dt><dd>${out.isolated}</dd><dt>Clark-Evans ratio</dt><dd>${fmt(ce)} <small>${word}</small></dd></dl>
       <div class="st-row"><label><input type="checkbox" id="spLines"${st.lines ? ' checked' : ''}> Draw the neighbour links</label></div>
-      ${out.mixing ? `<h3>Do the classes mix?</h3><table class="st-table"><thead><tr><th scope="col">Neighbours</th><th scope="col">Pairs</th><th scope="col">By chance</th><th scope="col">Ratio</th></tr></thead><tbody>${out.mixing.map(m => `<tr><td>${esc(st.names[m.a])} and ${esc(st.names[m.b])}</td><td>${m.observed}</td><td>${fmt(m.expected)}</td><td>${fmt(m.ratio)}</td></tr>`).join('')}</tbody></table><p class="ws-muted">By chance is the mean of 500 shuffles of the classes. Above 1 means found together more often. One image is not a replicate, so this is a description, not a test.</p>` : ''}
+      ${out.mixing ? `<h3>Do the classes mix?</h3><table class="st-table"><thead><tr><th scope="col">Neighbours</th><th scope="col">Pairs</th><th scope="col">By chance</th><th scope="col">Ratio</th></tr></thead><tbody>${out.mixing.map(m => `<tr><td>${esc(st.names[m.a])} · ${esc(st.names[m.b])}</td><td>${m.observed}</td><td>${fmt(m.expected)}</td><td>${fmt(m.ratio)}</td></tr>`).join('')}</tbody></table><p class="ws-muted">By chance is the mean of 500 shuffles of the classes. Above 1 means found together more often. One image is not a replicate, so this is a description, not a test.</p>` : ''}
       <p class="ws-muted">The Clark-Evans ratio has no edge correction, so it reads slightly high when there are few nuclei. Missed or merged nuclei change every number here.</p>
       <div class="st-row"><button class="ws-btn ghost small" type="button" id="spCsv">Per nucleus CSV</button><button class="ws-btn ghost small" type="button" id="spJson">Summary (JSON)</button></div>`;
     p('#spOut').hidden = false; studio.redraw();
@@ -144,12 +144,15 @@ export function mountPhenotype(studio, root, spatialRoot) {
   });
 
   // ---------- on the image ----------
+  const paint = document.createElement('canvas');
   studio.overlays.push(ctx => {
     const r = result(), o = studio.objects, s = studio.stack; if (!r || !o || !s || o.labels.length !== s.width * s.height) return;
-    if (st.paint && st.res) {
-      const cls = new Map(st.rows.map((x, i) => [x.object_id, st.res.classes[i]])), img = ctx.getImageData(0, 0, s.width, s.height), d = img.data, L = o.labels;
-      for (let i = 0; i < L.length; i++) { if (!L[i] || d[i * 4 + 3]) continue; const c = cls.get(L[i]); if (c == null || c < 0) continue; const k = CLASS_COLOURS[c]; d[i * 4] = k[0]; d[i * 4 + 1] = k[1]; d[i * 4 + 2] = k[2]; d[i * 4 + 3] = 120; }
-      ctx.putImageData(img, 0, 0);
+    if (st.paint && st.res && studio.labelLayer.state.visible) {
+      // Painted behind the outlines that are already there.
+      const cls = new Map(st.rows.map((x, i) => [x.object_id, st.res.classes[i]])), L = o.labels, img = new ImageData(s.width, s.height), d = img.data;
+      for (let i = 0; i < L.length; i++) { const c = L[i] ? cls.get(L[i]) : null; if (c == null || c < 0) continue; const k = CLASS_COLOURS[c]; d[i * 4] = k[0]; d[i * 4 + 1] = k[1]; d[i * 4 + 2] = k[2]; d[i * 4 + 3] = 130; }
+      paint.width = s.width; paint.height = s.height; paint.getContext('2d').putImageData(img, 0, 0);
+      ctx.save(); ctx.globalCompositeOperation = 'destination-over'; ctx.drawImage(paint, 0, 0); ctx.restore();
     }
     if (st.lines && st.spatial) {
       ctx.save(); ctx.strokeStyle = 'rgba(255,255,255,.75)'; ctx.lineWidth = Math.max(1, 1.2 / (studio.scale || 1)); ctx.beginPath();

@@ -13,8 +13,8 @@
 <link rel="stylesheet" href="assets/workstation.css?v=119f9e5dd5">
 <link rel="stylesheet" href="assets/theme.css?v=cc4579ecf3">
 <script src="assets/theme.js?v=6fa4932db6"></script>
-<link rel="stylesheet" href="assets/studio.css?v=e96ea44f71">
-<link rel="stylesheet" href="assets/studio-pro.css?v=dc8d430d57">
+<link rel="stylesheet" href="assets/studio.css?v=eb718dca0f">
+<link rel="stylesheet" href="assets/studio-pro.css?v=9b91b5d64c">
 </head>
 <body class="ws studio">
 <a class="ws-skip" href="#studioMain">Skip to workspace</a>
@@ -202,7 +202,7 @@
       </div>
 
       <section class="ws-card" aria-labelledby="procTitle" id="procCard">
-        <p class="ws-label">Step 3 · Preprocess</p>
+        <p class="ws-label">Step 4 · Preprocess</p>
         <h2 id="procTitle">Preprocessing</h2>
         <p class="ws-muted">Each operation creates a new version of the image and keeps the previous one, so you undo or reset to the original at any time.</p>
         <div class="st-ops">
@@ -278,7 +278,7 @@
       </section>
 
       <section class="ws-card" aria-labelledby="morphTitle" id="morphCard">
-        <p class="ws-label">Step 4 · Segmentation</p>
+        <p class="ws-label">Step 5 · Segmentation</p>
         <h2 id="morphTitle">Segment objects and measure their shape</h2>
         <p class="st-status-line"><span class="ws-badge is-plane st-exp" title="Validated on synthetic data only">Experimental</span> <span class="ws-muted">Validated on synthetic data only.</span></p>
         <details class="st-meaning"><summary>What this result does and does not mean</summary><p>Classical thresholding and watershed splitting, not the trained BioNuclei model. The method is checked against scikit-image on synthetic images only. Counts and shapes depend on the threshold and on touching nuclei being split correctly, so check the outline overlay before you use the numbers. Not for clinical use.</p></details>
@@ -286,7 +286,7 @@
       </section>
 
       <section class="ws-card" aria-labelledby="fociTitle" id="fociCard">
-        <p class="ws-label">Step 5 · Foci and puncta</p>
+        <p class="ws-label">Step 6 · Foci and puncta</p>
         <h2 id="fociTitle">Foci and puncta counting</h2>
         <p class="st-status-line"><span class="ws-badge is-plane st-exp" title="Validated on synthetic data only">Experimental</span> <span class="ws-muted">Validated on synthetic data only.</span></p>
         <details class="st-meaning"><summary>What this result does and does not mean</summary><p>Spot detection (LoG, blob or adaptive threshold), checked on synthetic images with known spot positions. It has not yet been compared with manual counts on real images. A count is the number of local peaks above your threshold, and a peak is no proof of a biological focus. Not for clinical use.</p></details>
@@ -294,7 +294,7 @@
       </section>
 
       <section class="ws-card" aria-labelledby="chromatinTitle" id="chromatinCard">
-        <p class="ws-label">Step 6 · Chromatin</p>
+        <p class="ws-label">Step 7 · Chromatin</p>
         <h2 id="chromatinTitle">Chromatin and DNA domains</h2>
         <p class="st-status-line"><span class="ws-badge is-plane st-exp" title="Validated on synthetic data only">Experimental</span> <span class="ws-muted">Validated on synthetic data only.</span></p>
         <details class="st-meaning"><summary>What this result does and does not mean</summary><p>Texture, domain and radial measures computed from pixel intensities, checked on synthetic images only. They depend on staining, exposure, pixel size and focus, so compare only images acquired the same way. Group comparisons treat biological replicates, not cells, as the unit. Not for clinical use.</p></details>
@@ -302,13 +302,13 @@
       </section>
 
       <section class="ws-card" aria-labelledby="orgTitle" id="organelleCard">
-        <p class="ws-label">Step 7 · Organelles</p>
+        <p class="ws-label">Step 8 · Organelles</p>
         <h2 id="orgTitle">Organelle shape and dynamics in 2-D and 3-D</h2>
         <div id="organelleMount"><p class="ws-muted">Loading the organelle module.</p></div>
       </section>
 
       <section class="ws-card" aria-labelledby="trackTitle" id="trackCard">
-        <p class="ws-label">Step 8 · Tracking</p>
+        <p class="ws-label">Step 9 · Tracking</p>
         <h2 id="trackTitle">Follow nuclei through time</h2>
         <p class="st-status-line"><span class="ws-badge is-plane st-exp" title="Validated on synthetic data only">Experimental</span> <span class="ws-muted">Validated on synthetic data only.</span></p>
         <details class="st-meaning"><summary>What this result does and does not mean</summary><p>Classical segmentation of each saved frame, then linking by position. It is offline analysis of a finished recording, not live tracking. Checked on synthetic movies only, where it fails when nuclei overlap, move further than their own diameter between frames, or are very dim. A division is a candidate from size and position, not a confirmed mitosis. Not for clinical use.</p></details>
@@ -316,7 +316,7 @@
       </section>
 
       <section class="ws-card" aria-labelledby="phenoTitle" id="phenoCard">
-        <p class="ws-label">Step 9 · Phenotype</p>
+        <p class="ws-label">Step 10 · Phenotype</p>
         <h2 id="phenoTitle">Sort nuclei into classes</h2>
         <p class="st-status-line"><span class="ws-badge is-plane st-exp" title="Validated on synthetic data only">Experimental</span> <span class="ws-muted">Validated on synthetic data only.</span></p>
         <details class="st-meaning"><summary>What this result does and does not mean</summary><p>Two thresholds split the measured nuclei into four classes. The counts are exact for the thresholds you set. The classes are yours: a gate does not show that a nucleus is positive, dividing or sick. Set gates from your controls, and keep them the same for every image.</p></details>
@@ -324,7 +324,7 @@
       </section>
 
       <section class="ws-card" aria-labelledby="spatialTitle" id="spatialCard">
-        <p class="ws-label">Step 10 · Spatial</p>
+        <p class="ws-label">Step 11 · Spatial</p>
         <h2 id="spatialTitle">How the nuclei are spread out</h2>
         <p class="st-status-line"><span class="ws-badge is-plane st-exp" title="Validated on synthetic data only">Experimental</span> <span class="ws-muted">Validated on synthetic data only.</span></p>
         <details class="st-meaning"><summary>What this result does and does not mean</summary><p>Distances between nucleus centres, on this plane only. Checked against SciPy on synthetic points. Clustering can come from how cells were plated, from the field you chose or from missed nuclei, so compare several fields and replicates.</p></details>
@@ -332,13 +332,13 @@
       </section>
 
       <section class="ws-card" aria-labelledby="v3Title" id="view3dCard">
-        <p class="ws-label">Step 11 · 3-D view</p>
+        <p class="ws-label">Step 12 · 3-D view</p>
         <h2 id="v3Title">3-D volume, animation and recording</h2>
         <div id="view3dMount"><p class="ws-muted">Loading the 3-D module.</p></div>
       </section>
 
       <section class="ws-card" aria-labelledby="expTitle" id="exportCard">
-        <p class="ws-label">Step 12 · Export</p>
+        <p class="ws-label">Step 13 · Export</p>
         <h2 id="expTitle">Export</h2>
         <p class="ws-muted">Exports are new files. The original file is never changed.</p>
         <div class="st-row">
@@ -401,6 +401,6 @@
 <script src="assets/vendor/UTIF-3.1.0.js?v=e3e76115f4"></script>
 <script type="module" src="assets/studio2/assistant-ui.js?v=1e3a7bebc6"></script>
 <script type="module" src="assets/studio2/runtime-ui.js?v=76ecdda83c"></script>
-<script type="module" src="assets/studio/app.js?v=b8088cbd9b"></script>
+<script type="module" src="assets/studio/app.js?v=5edc0c08b0"></script>
 </body>
 </html>

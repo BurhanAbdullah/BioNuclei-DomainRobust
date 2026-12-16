@@ -2,7 +2,7 @@
 // beside the image, the minimap and the image-only view. It moves nothing and renames nothing.
 // Every control keeps its id, and choosing "All tools" shows the long list as before.
 
-import { nice } from './pheno-ui.js?v=5bb1f010e3';
+import { nice } from './pheno-ui.js?v=e72c41da86';
 
 const TOOLS_KEY = 'bionuclei.studio.tools.v1', PRESET_KEY = 'bionuclei.studio.presets.v1';
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -28,14 +28,16 @@ export function mountShell(studio, doc = document) {
   let mode = load(TOOLS_KEY, 'one') === 'all' ? 'all' : 'one', open = null;
   const toggle = doc.createElement('button');
   toggle.type = 'button'; toggle.id = 'toolsMode'; toggle.className = 'st-ribbon-mode';
-  $('studioSteps').append(toggle);
+  $('studioSteps').after(toggle);
   function showTool(id, scroll = true) {
     const card = $(id); if (!card || !cards.includes(card)) return;
     open = id; cards.forEach(c => c.classList.toggle('is-open-tool', c === card));
     if (mode === 'one' && wide.matches) {
       card._stExpand?.();
       doc.querySelectorAll('#studioSteps li').forEach(li => li.classList.toggle('is-current', li.querySelector('a')?.getAttribute('href') === `#${id}`));
+      const li = doc.querySelector('#studioSteps li.is-current'), nav = $('studioSteps'); if (li && (li.offsetLeft < nav.scrollLeft || li.offsetLeft + li.offsetWidth > nav.scrollLeft + nav.clientWidth)) nav.scrollLeft = li.offsetLeft - 60;
       if (scroll) scrollTo({ top: 0 });
+      dispatchEvent(new Event('resize')); // a panel that was hidden has no size until now
     }
   }
   function setMode(m, remember) {
