@@ -7,7 +7,7 @@
 // does not reproduce the same pixels is refused, not shown.
 
 import { SOFTWARE, StudioError, pixelId } from './stack.js?v=80ede77285';
-import { crop, cropZT, splitChannel, reinterpretPages, project, subtractBackground, align } from './ops.js?v=3ba76d2e3e';
+import { crop, cropZT, splitChannel, reinterpretPages, project, subtractBackground, align } from './ops.js?v=6f50852205';
 
 export const SESSION_FORMAT = 'bionuclei-studio-session/1';
 const MAX_SESSION_BYTES = 5 * 1024 * 1024;
@@ -88,6 +88,6 @@ export async function replaySession(original, session, { run = defaultRun, onSte
 }
 
 async function defaultRun(op, args) {
-  const { TASKS } = await import('./tasks.js?v=5a029ca76e');
+  const { TASKS } = await import('./tasks.js?v=74a16be688');
   return TASKS[op](...args);
 }

@@ -261,7 +261,7 @@ A line on a time-lapse also gives a **kymograph**: distance across, time down. S
 
 Status: **Tested** against NumPy, SciPy and known shifts. In Preprocess.
 
-Moves whole planes to put channels on one another, or to remove drift from a time-lapse. The shift is found by phase correlation and refined to a fraction of a pixel. On 600 random scenes with noise it was within 0.2 pixels. It does not rotate, stretch or bend. Use elastix for that. Places that move in from outside the image are zero. The step can be undone, and sessions and provenance record every shift.
+Moves whole planes to put channels on one another, or to remove drift from a time-lapse. The shift is found by phase correlation and refined to a fraction of a pixel. On 600 random scenes with noise it was within 0.2 pixels. A channel whose structures do not match the reference (fit below 0.3) is left where it is, and Studio says so. It does not rotate, stretch or bend. Use elastix for that. Places that move in from outside the image are zero. The step can be undone, and sessions and provenance record every shift.
 
 ## Colocalisation
 

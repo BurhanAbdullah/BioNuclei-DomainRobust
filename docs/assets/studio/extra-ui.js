@@ -5,7 +5,7 @@ import { colocalise, shuffled } from './coloc.js?v=a4120d0e2a';
 import { label, cleanMask } from './labels.js?v=069e3be880';
 import { splitTouching, dropSmall } from './morphology.js?v=ca087d5b5f';
 import { getPlane, makeStack, SOFTWARE } from './stack.js?v=80ede77285';
-import { runTask } from './offload.js?v=73083eb689';
+import { runTask } from './offload.js?v=b739a81fd9';
 import { writeTiff, toCsv } from './export.js?v=489f05db26';
 
 const fmt = v => v == null || !Number.isFinite(v) ? 'n/a' : String(+v.toPrecision(3));
@@ -19,8 +19,9 @@ export function mountAlign(studio, doc = document) {
     const o = { what: $('alWhat').value, reference: +$('alRef').value, maxShift: Math.max(1, +$('alMax').value || 50) }, before = studio.stack; if (!before || waiting) return null;
     waiting = true; try { await studio.apply('Aligning…', signal => runTask('align', [before, o], { signal }), { cancellable: true }); } finally { waiting = false; }
     const h = studio.stack?.history?.at(-1); if (studio.stack === before || h?.operation !== 'align') return null;
-    const far = h.parameters.shifts_px.map(s => Math.hypot(s.dx, s.dy)), most = Math.max(...far); $('alSay').textContent = o.what === 'time' ? `Largest shift ${most.toFixed(1)} px over ${far.length} time points.` : h.parameters.shifts_px.map((s, i) => `Channel ${i + 1}: ${s.dx}, ${s.dy} px`).join('. ') + '.';
-    if (most > 0.9 * o.maxShift) studio.message('A shift is close to the largest one allowed. Check the result, or allow a larger shift.', 'warn'); return { what: o.what, largest: most, shifts: h.parameters.shifts_px };
+    const far = h.parameters.shifts_px.map(s => Math.hypot(s.dx, s.dy)), most = Math.max(...far); $('alSay').textContent = o.what === 'time' ? `Largest shift ${most.toFixed(1)} px over ${far.length} time points.` : h.parameters.shifts_px.map((s, i) => (s.left_alone ? `Channel ${i + 1}: not moved` : `Channel ${i + 1}: ${s.dx}, ${s.dy} px`)).join('. ') + '.';
+    if (h.parameters.shifts_px.some(s => s.left_alone)) studio.message('A channel was not moved, because it does not show the same structures as the reference. Align with images of beads, or choose another reference channel.', 'warn');
+    else if (most > 0.9 * o.maxShift) studio.message('A shift is close to the largest one allowed. Check the result, or allow a larger shift.', 'warn'); return { what: o.what, largest: most, shifts: h.parameters.shifts_px };
   };
   $('alApply').addEventListener('click', run); studio.alignTool = { run };
   studio.onChange(s => { if (!s) return; options($('alRef'), s); if (!touched) $('alWhat').value = s.sizeC < 2 && s.sizeT > 1 ? 'time' : 'channels'; $('alApply').disabled = s.sizeC < 2 && s.sizeT < 2; });

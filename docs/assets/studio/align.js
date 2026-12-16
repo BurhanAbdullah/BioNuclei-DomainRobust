@@ -24,12 +24,12 @@ export function spectrum(plane, w, h, ox = 0, oy = 0) {
   fft2(re, im, N, M, false); return { re, im, N, M };
 }
 
-// How far `moving` has to be moved to lie on `fixed`: { dx, dy, peak }. maxShift limits the search.
+// How far `moving` has to be moved to lie on `fixed`: { dx, dy, fit }. maxShift limits the search.
 export function findShift(fixed, moving, { maxShift = Infinity, sigma = 1.2 } = {}) {
-  const { N, M } = fixed, re = new Float64Array(N * M), im = new Float64Array(N * M);
+  const { N, M } = fixed, re = new Float64Array(N * M), im = new Float64Array(N * M); let top = 0;
   for (let y = 0; y < M; y++) { const fy = (y <= M / 2 ? y : y - M) / M; for (let x = 0; x < N; x++) {
     // Normalised cross power spectrum under a Gaussian, so noise at high frequencies does not decide.
-    const i = y * N + x, fx = (x <= N / 2 ? x : x - N) / N, a = fixed.re[i] * moving.re[i] + fixed.im[i] * moving.im[i], b = fixed.im[i] * moving.re[i] - fixed.re[i] * moving.im[i], m = Math.hypot(a, b) || 1, g = Math.exp(-2 * (Math.PI * sigma) ** 2 * (fx * fx + fy * fy)) / m;
+    const i = y * N + x, fx = (x <= N / 2 ? x : x - N) / N, a = fixed.re[i] * moving.re[i] + fixed.im[i] * moving.im[i], b = fixed.im[i] * moving.re[i] - fixed.re[i] * moving.im[i], m = Math.hypot(a, b) || 1, g = Math.exp(-2 * (Math.PI * sigma) ** 2 * (fx * fx + fy * fy)) / m; top += g * m;
     re[i] = a * g; im[i] = b * g; } }
   const cr = re.slice(), ci = im.slice(); fft2(re, im, N, M, true);
   let best = -Infinity, bx = 0, by = 0; for (let y = 0; y < M; y++) { const sy = y <= M / 2 ? y : y - M; if (Math.abs(sy) > maxShift) continue; for (let x = 0; x < N; x++) { const sx = x <= N / 2 ? x : x - N; if (Math.abs(sx) > maxShift) continue; const v = re[y * N + x]; if (v > best) { best = v; bx = sx; by = sy; } } }
@@ -37,7 +37,7 @@ export function findShift(fixed, moving, { maxShift = Infinity, sigma = 1.2 } = 
   const at = (dx, dy) => { let s = 0; const cx = new Float64Array(N), sx = new Float64Array(N); for (let x = 0; x < N; x++) { const p = 2 * Math.PI * (x <= N / 2 ? x : x - N) * dx / N; cx[x] = Math.cos(p); sx[x] = Math.sin(p); }
     for (let y = 0; y < M; y++) { const p = 2 * Math.PI * (y <= M / 2 ? y : y - M) * dy / M, c = Math.cos(p), d = Math.sin(p); let a = 0, b = 0; for (let x = 0; x < N; x++) { const i = y * N + x; a += cr[i] * cx[x] - ci[i] * sx[x]; b += cr[i] * sx[x] + ci[i] * cx[x]; } s += a * c - b * d; } return s; };
   let x = bx, y = by; for (let step = 0.5; step > 0.01; step /= 2) for (let k = 0; k < 2; k++) { const x1 = at(x - step, y), x0 = at(x, y), x2 = at(x + step, y), qx = x1 - 2 * x0 + x2; if (qx < 0) x += Math.max(-step, Math.min(step, step * (x1 - x2) / (2 * qx))); const y1 = at(x, y - step), y0 = at(x, y), y2 = at(x, y + step), qy = y1 - 2 * y0 + y2; if (qy < 0) y += Math.max(-step, Math.min(step, step * (y1 - y2) / (2 * qy))); }
-  return { dx: x, dy: y, peak: best };
+  return { dx: x, dy: y, fit: Math.max(0, Math.min(1, at(x, y) / top)) }; // fit: 1 when both planes show the same thing
 }
 
 // Move a plane by a fraction of a pixel, linear between pixels. Places with no data get `fill`.
@@ -63,7 +63,7 @@ function refined(a, b, w, h, A, B, options) {
 // and the first wins when both agree to within 2 pixels, so small errors do not add up.
 export function driftOf(planes, w, h, options = {}) {
   const S = planes.map(p => spectrum(p, w, h)), out = [{ dx: 0, dy: 0 }];
-  for (let t = 1; t < S.length; t++) { const a = refined(planes[t - 1], planes[t], w, h, S[t - 1], S[t], options), p = out[t - 1], step = { dx: p.dx + a.dx, dy: p.dy + a.dy }, b = refined(planes[0], planes[t], w, h, S[0], S[t], options); out.push(Math.hypot(step.dx - b.dx, step.dy - b.dy) < 2 ? { dx: b.dx, dy: b.dy } : step); }
+  for (let t = 1; t < S.length; t++) { const a = refined(planes[t - 1], planes[t], w, h, S[t - 1], S[t], options), p = out[t - 1], step = { dx: p.dx + a.dx, dy: p.dy + a.dy, fit: a.fit }, b = refined(planes[0], planes[t], w, h, S[0], S[t], options); out.push(Math.hypot(step.dx - b.dx, step.dy - b.dy) < 2 ? { dx: b.dx, dy: b.dy, fit: b.fit } : step); }
   return out;
 }
 export const shiftBetween = (a, b, w, h, options) => refined(a, b, w, h, spectrum(a, w, h), spectrum(b, w, h), options);

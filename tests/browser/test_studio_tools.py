@@ -176,7 +176,7 @@ def test_align_channels_and_drift_undo_and_session(page, tmp_path):  # noqa: F81
     page.click("#alApply")
     page.wait_for_function("document.getElementById('alSay').textContent.includes('Channel 2')", timeout=30000)
     shifts = page.evaluate("window.BioNucleiStudio.stack.history.at(-1).parameters.shifts_px")
-    assert shifts[0] == {"dx": 0, "dy": 0} and shifts[1]["dx"] == pytest.approx(7, abs=0.25) and shifts[1]["dy"] == pytest.approx(-4, abs=0.25)
+    assert shifts[0] == {"dx": 0, "dy": 0} and shifts[1]["fit"] > 0.3 and shifts[1]["dx"] == pytest.approx(7, abs=0.25) and shifts[1]["dy"] == pytest.approx(-4, abs=0.25)
     with page.expect_download() as d:
         page.click("#barSave")
     page.click("#barUndo")
@@ -301,7 +301,7 @@ def test_a_pipeline_is_saved_loaded_and_run_on_two_channels(page, tmp_path):  # 
 
     nuc = ndi.gaussian_filter(truth * 1500.0, 1.2) + 200
     ring = ndi.binary_dilation(truth, iterations=8) & ~truth
-    cyt = np.roll(ndi.gaussian_filter(np.where(ring, 900.0, np.where(truth, 300.0, 100.0)), 1), (3, 5), (0, 1))
+    cyt = ndi.gaussian_filter(np.where(ring, 900.0, np.where(truth, 300.0, 100.0)), 1)
     files = []
     for k in range(2):
         files.append(tmp_path / f"pair_{k}.tif")
@@ -328,7 +328,9 @@ def test_a_pipeline_is_saved_loaded_and_run_on_two_channels(page, tmp_path):  # 
     out = rows(page, "[data-ba='files']")
     assert [int(r["nuclei"]) for r in out] == [10, 10]
     key = next(k for k in out[0] if k.startswith("median_nucleus_over_ring") and k.endswith("2"))
-    assert all(float(r[key]) < 0.6 for r in out), "the second channel is in the cytoplasm, so nucleus over ring is below 1"
+    # The second channel is in the cytoplasm, so nucleus over ring is below 1. It looks nothing like the
+    # nuclei, so the alignment step must leave it where it is instead of moving it by a false match.
+    assert all(float(r[key]) < 0.6 for r in out), [r[key] for r in out]
 
 
 def test_agentic_mode_does_more_jobs_and_aligns_on_request(server, browser, tmp_path):  # noqa: F811
