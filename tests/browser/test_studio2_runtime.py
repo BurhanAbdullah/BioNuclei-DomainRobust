@@ -71,7 +71,10 @@ def test_studio2_page_stays_quiet_and_reports_a_missing_runtime(server, browser)
     page.wait_for_function("document.getElementById('rtState').dataset.state === 'down'", timeout=15000)
     assert "not reachable" in page.inner_text("#rtState")
     assert page.get_attribute("#rtInstall", "open") is not None
-    assert page.is_disabled("input[name=rtMode][value=agentic]")
+    assert page.is_enabled("input[name=rtMode][value=agentic]")
+    for mode in ("manual", "assisted", "agentic"):
+        page.check(f"input[name=rtMode][value={mode}]")
+        assert page.is_visible("#rtNeed") and not page.is_visible("#rtAssist") and not page.is_visible("#rtFlow"), f"{mode}: nothing can run without a runtime"
     assert not errors, errors
 
 
@@ -213,3 +216,22 @@ def test_assistant_drops_a_plan_when_the_image_changes_and_closes_on_disconnect(
     page.wait_for_selector("#rtPairForm:not([hidden])", timeout=10000)
     assert not page.is_visible("#rtAssist") and page.is_visible("#rtNeed")
     assert not errors, errors
+
+
+def test_agentic_mode_runs_one_request_after_start_and_stays_on_this_computer(server, browser, runtime):
+    page = browser.new_page(service_workers="block", viewport={"width": 1440, "height": 900})
+    errors, elsewhere = [], []
+    page.on("pageerror", lambda e: errors.append(str(e)))
+    page.on("request", lambda r: elsewhere.append(r.url) if not r.url.startswith((server, "http://127.0.0.1:47615", "blob:", "data:")) else None)
+    connect_assistant(page, server, runtime)
+    page.check("input[name=rtMode][value=agentic]")
+    assert page.inner_text("#rtAskBtn") == "Start" and "approves every step" in page.inner_text("#rtAgentNote")
+    page.click(".rt-example:text-is('How many nuclei are in this image?'):below(#rtAskText)")
+    page.wait_for_timeout(300)
+    assert not page.is_visible("#rtAssistSteps"), "an example only fills in the text"
+    page.fill("#rtAskText", "Count the nuclei and measure them")
+    page.click("#rtAskBtn")
+    page.wait_for_selector("#rtAssistSummary:not([hidden])", timeout=60000)
+    assert page.eval_on_selector_all("#rtAssistSteps li", "l => l.map(x => x.dataset.state)") == ["done", "done"]
+    assert "nuclei found by the trained model" in page.inner_text("#rtAssistSummary")
+    assert not errors and not elsewhere, (errors, elsewhere)

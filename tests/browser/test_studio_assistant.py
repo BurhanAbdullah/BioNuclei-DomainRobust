@@ -113,6 +113,78 @@ def test_trained_model_needs_approval_that_names_the_upload(page):
     assert page.inner_text("#asRun") == "Approve and run"
 
 
+def test_manual_mode_runs_one_step_per_press(page):
+    sample(page)
+    page.check("input[name=asMode][value=manual]")
+    assert page.is_visible("#asManual") and not page.is_visible("#asForm")
+    page.click("#asManual [data-step=foci]")
+    assert "Outline the nuclei first" in page.inner_text("#asProgress"), "a step that cannot work says why"
+    page.click("#asManual [data-step=track]")
+    assert "one time point" in page.inner_text("#asProgress")
+    page.click("#asManual [data-step=results]")
+    assert "no results" in page.inner_text("#asProgress")
+    for step, words in (("inspect", "696 × 520"), ("nuclei", "nuclei outlined"), ("foci", "spots per nucleus"), ("chromatin", "bright domains"), ("results", "spots per nucleus")):
+        page.click(f"#asManual [data-step={step}]")
+        page.wait_for_function("w => { const s = document.getElementById('asSummary'); return !s.hidden && s.innerText.includes(w); }", arg=words, timeout=60000)
+    assert page.locator("#morphTable tbody tr").count() == 135 and page.sent == []
+
+
+def test_agentic_mode_works_through_a_goal_after_one_approval(page):
+    sample(page)
+    page.check("input[name=asMode][value=agentic]")
+    assert page.inner_text("#asPlanBtn") == "Start" and "approves every step" in page.inner_text("#asAgentNote")
+    page.click(".rt-example:text-is('Count spots in each nucleus') >> visible=true")
+    page.wait_for_timeout(300)
+    assert page.locator("#morphTable tbody tr").count() == 0, "an example only fills in the text. Start is the approval"
+    page.fill("#asText", "Analyse this image")
+    page.click("#asPlanBtn")
+    said = finish(page)
+    assert "nuclei outlined" in said and "bright domain" in said
+    plan = page.inner_text("#asPlan")
+    assert "skips spot counting" in plan and "skips tracking" in plan and "No correction was needed" in plan
+    assert set(page.eval_on_selector_all("#asPlan .rt-plan li", "l => l.map(x => x.dataset.state)")) == {"done"}
+    with page.expect_download() as d:
+        page.click("#asRecord")
+    record = json.loads(Path(d.value.path()).read_text())
+    assert record["mode"] == "agentic" and record["approval"] == "one approval for the whole request" and record["decisions"] and record["uploaded"] is False
+    page.fill("#asText", "count nuclei with the trained model")
+    page.click("#asPlanBtn")
+    finish(page)
+    assert "never uploads" in page.inner_text("#asPlan") and page.sent == [], "the agent never uploads"
+
+
+def test_agentic_mode_corrects_itself_once_and_says_so(page, tmp_path):
+    y, x = np.mgrid[:200, :200]
+    tiny = sum(3000 * (np.hypot(y - r, x - c) < 4) for r in (40, 100, 160) for c in (40, 100, 160)) + 200
+    tifffile.imwrite(tmp_path / "tiny.tif", tiny.astype(np.uint16))
+    page.set_input_files("#studioFile", str(tmp_path / "tiny.tif"))
+    page.wait_for_selector("#studioWork:not([hidden])")
+    page.check("input[name=asMode][value=agentic]")
+    page.fill("#asText", "Count the nuclei")
+    page.click("#asPlanBtn")
+    said = finish(page)
+    log = page.inner_text("#asLog")
+    assert "tries once more with 20 px" in log and "9 objects" in log and "9 nuclei outlined" in said
+    assert page.locator("#asPlan .rt-plan li").count() == 3, "inspect, the first try and one correction"
+
+
+def test_mode_is_remembered_and_locked_during_a_run(page):
+    page.check("input[name=asMode][value=agentic]")
+    page.reload(wait_until="networkidle")
+    assert page.is_checked("input[name=asMode][value=agentic]") and page.inner_text("#asPlanBtn") == "Start"
+    sample(page)
+    page.click("#trkDemo")
+    page.wait_for_selector("#trkRun:visible")
+    page.fill("#asText", "Track the nuclei over time")
+    page.click("#asPlanBtn")
+    page.wait_for_selector("#asCancel:visible", timeout=10000)
+    assert page.is_disabled("input[name=asMode][value=manual]") and page.inner_text("#asCancel") == "Stop"
+    page.click("#asCancel")
+    page.wait_for_selector("#asPlanBtn:not([disabled])", timeout=30000)
+    assert "Cancelled" in page.inner_text("#asProgress") and page.is_enabled("input[name=asMode][value=manual]")
+    assert page.is_hidden("#asSummary"), "a stopped run writes no summary"
+
+
 def test_tracking_panel_follows_a_synthetic_movie_and_exports(page):
     sample(page)
     assert page.is_visible("#trkNone") and not page.is_visible("#trkRun")

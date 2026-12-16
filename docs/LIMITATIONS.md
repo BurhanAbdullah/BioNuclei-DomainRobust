@@ -52,4 +52,4 @@ This file lists what BioNuclei cannot do, or cannot yet claim. It is updated wit
 - No language model is connected yet. The tool list, approvals and cancellation are in place for it.
 - The runtime's assistant understands a fixed set of requests with its built-in rules: inspect, segment and measure, score against ground truth, read results or provenance. Anything else gets a list of what it can do. A local Ollama model widens the wording it understands, not the tools it can use.
 - The assistant's checks (edge nuclei, size outliers, missing pixel size) are simple rules on the outputs. They point at objects to review. They do not measure segmentation accuracy.
-- Agentic mode (running without approving each plan) is not built.
+- Agentic mode takes one approval for a request and then runs its steps. It follows fixed rules. It is not a language model, and it does not plan beyond the tools listed. In the page it may correct one setting and try once more, for two reasons only: no nuclei found, or more than one object in ten looking like debris. It logs the change. A corrected count is still unchecked against experts.

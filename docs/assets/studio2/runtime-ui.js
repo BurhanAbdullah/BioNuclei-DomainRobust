@@ -4,7 +4,8 @@
 // AI-assisted mode asks the runtime's assistant for a plan in plain words, shows it, and runs
 // it only after approval. The assistant uses built-in rules, or a local Ollama model when the
 // runtime was started with --assistant-model. Its summary quotes only the run's own outputs.
-// Agentic mode (running without a person approving each plan) stays planned.
+// Agentic mode asks for one approval per request, then runs its steps without stopping.
+// The runtime still checks every call against its tool list, and results stay on this computer.
 // Nothing here calculates a measurement: the engine does.
 
 import { RuntimeClient, RuntimeError, localAccess } from './runtime-client.js';
@@ -54,9 +55,9 @@ bionuclei-runtime</pre>
     <fieldset class="rt-modes"><legend>Mode</legend>
       <label><input type="radio" name="rtMode" value="manual" checked> Manual <small>you choose and run each step</small></label>
       <label><input type="radio" name="rtMode" value="assisted"> AI-assisted <small>ask in words, approve the plan, read a summary</small></label>
-      <label class="is-planned"><input type="radio" name="rtMode" value="agentic" disabled> Agentic <small>Planned: runs without approving each plan</small></label>
+      <label><input type="radio" name="rtMode" value="agentic"> Agentic <small>approve a request once, then its steps run without stopping</small></label>
     </fieldset>
-    <p class="rt-need" id="rtNeed" role="status" hidden>This mode uses the trained model on your computer, so connect the runtime first: start it, press Check connection, then type its pairing code. To ask without installing anything, use the Assistant above. <a href="studio2-guide.html">Show me how</a></p>
+    <p class="rt-need" id="rtNeed" role="status" hidden>These modes run the trained model on your computer, so connect the runtime first: start it, press Check connection, then type its pairing code. The same three modes work without installing anything in the Assistant above. <a href="studio2-guide.html">Show me how</a></p>
     <div id="rtAssist" hidden>
       <h3>Assistant <span class="rt-perm" id="rtPlanner" data-perm="read">rules</span></h3>
       <form id="rtAskForm" autocomplete="off">
@@ -65,6 +66,7 @@ bionuclei-runtime</pre>
         <div class="rt-examples" role="group" aria-label="Example requests">${EXAMPLES.map(t => `<button type="button" class="rt-example">${esc(t)}</button>`).join('')}</div>
         <details class="rt-truth"><summary>Ground-truth labels <small>optional, to score the model</small></summary>
           <label>Label image (TIFF, same size)<input type="file" id="rtAskTruth" accept=".tif,.tiff,image/tiff"></label></details>
+        <p class="st-note" id="rtAgentNote" hidden>Pressing Start approves every step for this one request, including the trained model, on this computer only. Press Cancel to stop it.</p>
         <div class="st-row"><label>Channel <select id="rtAskChannel"></select></label>
         <button class="ws-btn small" type="submit" id="rtAskBtn">Plan</button></div>
       </form>
@@ -170,8 +172,10 @@ bionuclei-runtime</pre>
     const connected = client.paired && st.status?.biomcp?.connected;
     const mode = mount.querySelector('input[name="rtMode"]:checked').value;
     $('#rtFlow').hidden = !connected || mode !== 'manual';
-    $('#rtAssist').hidden = !connected || mode !== 'assisted';
-    $('#rtNeed').hidden = !!connected || mode !== 'assisted';
+    $('#rtAssist').hidden = !connected || mode === 'manual';
+    $('#rtNeed').hidden = !!connected;
+    $('#rtAskBtn').textContent = mode === 'agentic' ? 'Start' : 'Plan';
+    $('#rtAgentNote').hidden = mode !== 'agentic';
   }
   mount.querySelectorAll('input[name="rtMode"]').forEach(r => r.addEventListener('change', syncMode));
 
@@ -282,7 +286,9 @@ bionuclei-runtime</pre>
       if (!samePlane(at)) { dropPlan(); return; }
       st.plan.channel = c; st.plan.at = at;
       renderPlan(st.plan);
-      aProgress(st.plan.steps.length ? 'Review the plan. Nothing has run yet.' : '');
+      const agentic = mount.querySelector('input[name="rtMode"]:checked').value === 'agentic';
+      aProgress(st.plan.steps.length && !agentic ? 'Review the plan. Nothing has run yet.' : '');
+      if (agentic && st.plan.steps.length) $('#rtAssistRun').click(); // Start approved this request
     } catch (e) { aProgress(e.message); } finally { syncChannels(); }
   });
   mount.querySelectorAll('.rt-example').forEach(b => b.addEventListener('click', () => { $('#rtAskText').value = b.textContent; $('#rtAskText').focus(); }));

@@ -1,7 +1,7 @@
 // The in-page assistant's planner and summary: what each wording leads to, and what it refuses.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { planRequest, filterFrom, channelFrom, summarise, imageFacts, STEPS } from '../../docs/assets/studio2/assistant-rules.js';
+import { planRequest, filterFrom, channelFrom, summarise, imageFacts, STEPS, agentPlan, agentCheck, AGENT_LIMITS } from '../../docs/assets/studio2/assistant-rules.js';
 
 const one = { channels: ['Channel 1'], sizeT: 1 }, two = { channels: ['DAPI', 'CENP-A'], sizeT: 1 }, movie = { channels: ['H2B'], sizeT: 20 };
 const done = { ...one, nuclei: { count: 131 }, results: true }, server = { ...one, model: 'bionuclei-unet' };
@@ -54,4 +54,23 @@ test('the summary repeats the tools\' numbers and flags what can mislead', () =>
   const im = imageFacts(Uint16Array.from([0, 5, 4095, 4095]), 'uint16');
   assert.deepEqual([im.ceiling, im.atCeiling, im.max], [4095, 2, 4095]);
   assert.match(JSON.stringify(summarise({ inspect: im }, ctx)), /2 pixels of 4 are at 4,095, the top of a 12-bit range/);
+});
+
+test('the agent picks only tools that fit the image, and never uploads', () => {
+  const go = (t, c) => agentPlan(t, c).steps.map(s => s.id).join(' ');
+  assert.equal(go('Analyse this image', one), 'inspect nuclei chromatin');
+  assert.equal(go('analyse everything', two), 'inspect nuclei foci chromatin');
+  assert.equal(go('full analysis', movie), 'inspect nuclei chromatin track');
+  assert.equal(go('hello', one), '');
+  const p = agentPlan('count nuclei with the trained model', server);
+  assert.ok(p.steps.every(s => !s.args.model) && /never uploads/.test(p.notes.join(' ')));
+});
+
+test('the agent corrects at most once, only for a clear reason', () => {
+  const step = { id: 'nuclei', args: {} }, rows = a => a.map(v => ({ area_px: v })), got = a => ({ count: a.length, rows: rows(a), parameters: { min_area_px: 80 } });
+  assert.equal(agentCheck(step, got([])).args.minArea, 20);
+  assert.equal(agentCheck(step, got([400, 400, 400, 400, 400, 400, 400, 400, 90, 90])).args.minArea, 100);
+  assert.equal(agentCheck(step, got(Array(20).fill(400))), null, 'a good result is left alone');
+  assert.equal(agentCheck(step, got([]), AGENT_LIMITS.corrections), null, 'no second correction');
+  assert.equal(agentCheck({ id: 'nuclei', args: { minArea: 50 } }, got([])), null, 'a limit the person gave is never changed');
 });

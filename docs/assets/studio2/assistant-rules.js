@@ -120,6 +120,39 @@ export function planRequest(text, ctx) {
   return { steps, notes };
 }
 
+// ---------- agentic mode ----------
+// One approval covers the goal. The agent then picks tools, checks the nuclei result and may correct a
+// setting once. It uses the same steps as above, never uploads, and every decision is logged.
+export const AGENT_LIMITS = { steps: 8, corrections: 1 };
+
+export function agentPlan(text, ctx) {
+  const all = /\b(everything|full analysis|complete analysis|all (the )?(tools|steps|measurements|analys[ei]s))\b|^\s*anal[iy][sz]e( (this|the|my) image)?[.!]?\s*$/i.test(text);
+  const plan = planRequest(all ? 'segment the nuclei' : text, { ...ctx, model: null });
+  const notes = [...plan.notes];
+  let steps = plan.steps.map(s => (s.args.model ? { ...s, args: { ...s.args, model: undefined }, reason: 'Classical threshold and watershed, in this page. Not machine learning.' } : s));
+  if (ctx.model === 'bionuclei-unet' || plan.steps.some(s => s.args.model)) notes.push('The agent never uploads, so it uses the classical method. To use the trained model, switch to AI-assisted.');
+  if (all) {
+    const nuclear = steps.find(s => s.id === 'nuclei')?.args.channel ?? 0, other = ctx.channels.findIndex((_, i) => i !== nuclear);
+    const add = (id, args, reason) => steps.push({ id, ...STEPS[id], args, reason });
+    if (other >= 0) add('foci', { channel: other }, `Channel ${other + 1} is not the nuclear stain, so it looks for spots there.`);
+    else notes.push('It skips spot counting, because this image has only the nuclear channel.');
+    add('chromatin', { channel: nuclear }, `Finds bright domains inside each nucleus, in channel ${nuclear + 1}.`);
+    if (ctx.sizeT > 1) add('track', {}, `This is a time-lapse with ${ctx.sizeT} time points, so it follows the nuclei.`);
+    else notes.push('It skips tracking, because there is one time point.');
+  }
+  return { steps: steps.slice(0, AGENT_LIMITS.steps), notes };
+}
+
+// After outlining, decide whether one correction is justified. Returns { args, why } or null.
+export function agentCheck(step, got, corrections = 0) {
+  if (step.id !== 'nuclei' || corrections >= AGENT_LIMITS.corrections || step.args.minArea != null) return null;
+  const used = got.parameters?.min_area_px ?? got.parameters?.minArea ?? 80;
+  if (!got.count) return used > 20 ? { args: { ...step.args, minArea: 20 }, why: `No nuclei were found with a minimum area of ${used} px, so it tries once more with 20 px.` } : null;
+  const a = got.rows.map(r => r.area_px), med = median(a), small = a.filter(x => x < med / 4).length;
+  if (a.length >= 10 && small > a.length * 0.1) return { args: { ...step.args, minArea: Math.round(med / 4) }, why: `${small} of ${a.length} objects are under a quarter of the median area, which looks like debris, so it outlines again with a minimum area of ${Math.round(med / 4)} px.` };
+  return null;
+}
+
 // ---------- the summary ----------
 export const median = a => { const v = a.filter(Number.isFinite).sort((x, y) => x - y), m = (v.length - 1) / 2; return v.length ? (v[Math.floor(m)] + v[Math.ceil(m)]) / 2 : null; };
 const f = v => v == null ? 'n/a' : Math.abs(v) >= 100 ? Math.round(v).toLocaleString('en') : String(+v.toPrecision(3));

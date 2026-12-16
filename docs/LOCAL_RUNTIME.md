@@ -83,7 +83,7 @@ bionuclei-runtime --assistant-model llama3.2
 
 The model runs on this computer and sees only your typed request and the list of tools. It never sees the image. Its answer is treated as untrusted: only known tool names are kept, the runtime fills in the ids, and any other answer falls back to the rules. The model never writes the summary, so it cannot invent a measurement. Routes: `POST /v1/assistant/plan` and `POST /v1/assistant/explain`. The audit log records the plan's steps, not your request text.
 
-Agentic mode, where a plan runs without your approval, is not available.
+In Agentic mode, pressing Start approves every step of that one request, and the steps then run without stopping. The runtime makes the same checks on each call, only the six tools can run, and nothing leaves this computer. The provenance records `approved_by_user` because you pressed Start for that request.
 
 ## Security model
 

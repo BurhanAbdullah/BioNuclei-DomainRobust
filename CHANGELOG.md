@@ -9,6 +9,7 @@ Notable changes to the website, Image Studio and the Lab. Science results are re
 Added (all Experimental):
 
 - **Assistant that needs no installation**, in Studio 2.0. It turns plain requests into Studio steps, waits for approval, runs them in the page, and says what was measured and what can mislead. It follows fixed rules and is not a language model. The trained model is used only if you choose it, and the button then names the upload. The local runtime stays as an option for running the trained model on your own computer.
+- **Three working modes** in the assistant and in the local runtime panel: Manual (you press each step), AI-assisted (you approve each plan) and Agentic (you approve a goal once, then it picks tools, checks the nuclei result, may correct one setting once and logs every decision). Agentic used to be a label only. In the page, it never uploads.
 - **Tracking** panel: follow nuclei and possible divisions through a saved time-lapse, with lineage, charts and five exports. Checked on synthetic movies only, including hard ones where it fails (`docs/validation/nuclei_tracking_synthetic.json`).
 - **Layers** panel, painting and erasing labels with undo, a command finder (Ctrl+K), playback for Z and time, and dropping a file anywhere.
 - `scripts/run_biomcp_workflow.py` runs the whole BioMCP workflow against the real runtime and model and keeps the record in `docs/validation/biomcp_workflow_e2e.json`.
@@ -18,6 +19,13 @@ Fixed:
 - **Spots from one image stayed drawn over the next image you opened**, and were matched to its nuclei if you segmented it. Both could mislead. They no longer happen, and a browser test covers them.
 - When per-nucleus counts use nuclei outlined on another file, the Foci panel now says which file.
 - Contrast of the version switch in the dark theme.
+
+Corrected on the website:
+
+- The analysis page offered uploads up to 64 MiB. The server accepts 25 MiB.
+- The science page described agents that do not exist as if they did. They are now marked as planned.
+- The BioMCP page listed three finished milestones as under review. One is on its main branch and two are in development branches.
+- The E5 page said E6 was blocked. E6 and E7 are complete.
 
 Changed:
 

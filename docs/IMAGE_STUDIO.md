@@ -42,7 +42,15 @@ Select **Nuclei labels** to correct outlines: **P** paints, **E** erases, **G** 
 
 ## Assistant (Studio 2.0)
 
-Status: **Experimental**. Type a request, read the plan, approve it, then read the summary. It runs in the page and needs no installation. Fixed rules in `assets/studio2/assistant-rules.js` choose the steps. There is no language model. The steps use the same controls as the panels, so the table, outlines and exports are the same either way.
+Status: **Experimental**. It runs in the page and needs no installation. Choose a mode:
+
+| Mode | What you do | What it does |
+|---|---|---|
+| Manual | Press a step | Runs that one step, then summarises it |
+| AI-assisted | Type a request, read the plan, approve it | Runs the plan, then summarises it |
+| Agentic | Type a goal and press Start, once | Picks the tools that fit the image, runs them, checks the nuclei result, may correct one setting and try once more, and logs each decision |
+
+The agent never uploads. It stops when you press Stop, and it stops by itself if it finds no nuclei. It never changes a limit that you gave. Fixed rules in `assets/studio2/assistant-rules.js` choose the steps. There is no language model. The steps use the same controls as the panels, so the table, outlines and exports are the same either way.
 
 It can check the image, outline and measure nuclei, count spots in each nucleus, measure chromatin, track a time-lapse, filter the table and save it. It answers from existing results without running again. It refuses or redirects anything else, including organelles, 3-D volumes, image changes, focus, and questions about disease or cell state.
 
