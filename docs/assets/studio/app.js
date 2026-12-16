@@ -624,7 +624,7 @@ wire();
 setStep('open');
 document.documentElement.dataset.studio = SOFTWARE;
 // Morphology mounts first so that its objects can feed the foci panel.
-import('./morph-ui.js?v=9dcdd2ad0e').then(m => m.mount(studio, $('morphMount'))).catch(e => {
+import('./morph-ui.js?v=d4548b17fe').then(m => m.mount(studio, $('morphMount'))).catch(e => {
   $('morphMount').innerHTML = '<p class="st-note">The morphology module could not be loaded. Reload the page to try again.</p>';
   console.error(e);
 }).finally(() => import('./foci-ui.js?v=dcf7753ebd').then(m => m.mount(studio, $('fociMount'))).catch(e => {

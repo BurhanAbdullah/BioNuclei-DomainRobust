@@ -26,6 +26,8 @@ Corrected on the website:
 - The science page described agents that do not exist as if they did. They are now marked as planned.
 - The BioMCP page listed three finished milestones as under review. One is on its main branch and two are in development branches.
 - The E5 page said E6 was blocked. E6 and E7 are complete.
+- Boxes no longer touch the cards above them, on nine pages. Headings that only insiders would follow are in plain words.
+- While the free server wakes up, Studio says so and counts the seconds. If it stays unavailable, it says what to do next.
 
 Changed:
 

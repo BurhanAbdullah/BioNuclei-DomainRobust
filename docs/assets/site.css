@@ -484,3 +484,11 @@ main.page>.section.alt{padding-inline:clamp(20px,4vw,64px);border:1px solid var(
 /* Section heads inside a panel (Lab progress): one column, so heading and text never share a cell. */
 body.ws .section-head{display:block}
 body.ws .section-head>*{margin:0 0 6px}
+
+/* A box that follows cards, a table or a figure never touches it. */
+:is(.grid,.flow,.facts,.agents,.outputs,.page-grid,.guide-scroll,.table-scroll,.biomcp-grid,.biomcp-flow,.biomcp-architecture,.notice,.note,.howto-clip,.lab-howto)+:is(.note,.notice,.card,.cta,.boundary,.section-cta,.grid,.biomcp-grid,.biomcp-highlight,.guide-steps,.lab-grid,p){margin-top:20px}
+.hero h1+p{margin-top:14px}
+.metric{margin-top:8px}
+.biomcp-flow{grid-template-columns:repeat(auto-fit,minmax(190px,1fr))}
+.guide-table td:first-child b{white-space:nowrap}
+section.section>.wrap>.note:last-child,main>.wrap>.note:last-child{margin-bottom:8px}

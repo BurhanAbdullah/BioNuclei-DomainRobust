@@ -115,10 +115,15 @@ export function mount(studio, root) {
     if (m === 'bionuclei-unet') {
       q('#morphRun').disabled = true;
       q('#morphServerStatus').textContent = 'Checking whether the trained model is loaded on the server. No image is sent for this check.';
-      st.server = await checkServer();
+      // The free server sleeps when idle. Say so while it wakes, so the wait does not look like a fault.
+      const t0 = Date.now(), wait = setInterval(() => {
+        const sec = Math.round((Date.now() - t0) / 1000);
+        if (sec >= 3) q('#morphServerStatus').textContent = `Checking the server. It sleeps when idle and is waking up: ${sec} s, usually under a minute. No image is sent for this check.`;
+      }, 1000);
+      try { st.server = await checkServer(); } finally { clearInterval(wait); }
       q('#morphServerStatus').textContent = st.server.available
-        ? `The trained model is loaded on the server. Uploads up to ${Math.round(st.server.maxUploadBytes / 2 ** 20)} MiB. Input retention: ${st.server.inputRetention}. Results kept at most ${st.server.retentionHours} h.`
-        : st.server.reason;
+        ? `The trained model is loaded on the server. A run usually takes about a minute. Uploads up to ${Math.round(st.server.maxUploadBytes / 2 ** 20)} MiB. Input retention: ${st.server.inputRetention}. Results kept at most ${st.server.retentionHours} h.`
+        : `${st.server.reason} Choose another method and then this one to check again, or use the classical method now.`;
       // Another method may have been chosen while the server was waking: leave its button alone.
       if (model() === m) q('#morphRun').disabled = !st.server.available;
     } else q('#morphRun').disabled = false;
