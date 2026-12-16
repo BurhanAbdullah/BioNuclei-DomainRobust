@@ -84,10 +84,11 @@ def load(folder):
 
 def instances(prob, min_area=20):
     """Seeds are the connected insides. They grow over the rest of the nucleus. The browser does the same."""
-    seeds, _ = ndi.label(prob[1] > 0.5, np.ones((3, 3)))
+    cut = CONFIG["cut_offs"]
+    seeds, _ = ndi.label(prob[1] > cut["inside"], np.ones((3, 3)))
     sizes = np.bincount(seeds.ravel())
     seeds[sizes[seeds] < 6] = 0
-    lab = watershed(prob[0], seeds, mask=prob[0] < 0.5)
+    lab = watershed(prob[0], seeds, mask=prob[0] < cut["background"])
     sizes = np.bincount(lab.ravel())
     lab[sizes[lab] < min_area] = 0
     return np.unique(lab, return_inverse=True)[1].reshape(lab.shape).astype(np.int32)
@@ -199,13 +200,38 @@ def export(args):
     print(len(blob), "bytes", info["sha256"])
 
 
+def test(args):
+    """Scores the files the website serves, with the Studio's own code, next to its classical method."""
+    import sys
+
+    sys.path.insert(0, str(ROOT / "scripts"))
+    from validate_studio_random import Studio, arr, b64
+
+    studio, net, items = Studio(), restore(args) if args.checkpoint.is_file() else None, load(args.data / "test")
+    rows, gap, seconds = {"small network": [], "classical": []}, 0.0, []
+    for name, a, m in items:
+        q = {"plane": b64(a.astype(np.float64)), "w": a.shape[1], "h": a.shape[0]}
+        r = studio("small", **q)
+        seconds.append(studio.ms / 1000)
+        if net is not None:
+            gap = max(gap, float(np.abs(arr(r["prob"][0], a.shape) - predict(net, a)[0]).max()))
+        rows["small network"].append({"image": name, **score(arr(r["labels"], a.shape), m)})
+        rows["classical"].append({"image": name, **score(arr(studio("segment", **q, options={"smooth": 1, "minArea": 80, "split": True, "minDistance": 8})["labels"], a.shape), m)})
+    better = sum(x["f1"] > y["f1"] for x, y in zip(rows["small network"], rows["classical"]))
+    out = {"experiment": CONFIG["experiment"], "data": CONFIG["data"], "split": CONFIG["split"], "cut_offs": CONFIG["cut_offs"], "model_sha256": json.loads((WEB / f"{NAME}.json").read_text())["sha256"], "summary": {k: summary(v) for k, v in rows.items()},
+           "images_where_the_network_has_the_higher_f1": better, "images_where_it_has_the_lower_f1": sum(x["f1"] < y["f1"] for x, y in zip(rows["small network"], rows["classical"])), "largest_difference_from_pytorch": gap, "median_seconds_per_image_in_node": round(float(np.median(seconds)), 2), "images": rows,
+           "limits": ["BBBC038 images come from a limited set of laboratories and microscopes.", "Training and test images can come from the same experiment, so images from another laboratory may score lower.", "8-bit images. Nuclei of about 10 to 60 pixels.", "Not comparable with the released BioNuclei model's results, which use another protocol."]}
+    (OUT / "e11_test.json").write_text(json.dumps(out, indent=1) + "\n")
+    print(json.dumps({k: out[k] for k in ("summary", "images_where_the_network_has_the_higher_f1", "images_where_it_has_the_lower_f1", "largest_difference_from_pytorch", "median_seconds_per_image_in_node")}, indent=1))
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("step", choices=["train", "export"])
+    ap.add_argument("step", choices=["train", "export", "test"])
     ap.add_argument("--data", type=Path)
     ap.add_argument("--checkpoint", type=Path, default=Path("e11.pt"))
     args = ap.parse_args()
-    {"train": train, "export": export}[args.step](args)
+    {"train": train, "export": export, "test": test}[args.step](args)
 
 
 if __name__ == "__main__":

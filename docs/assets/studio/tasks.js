@@ -11,7 +11,7 @@ import { localiseFrames } from './molecule.js?v=203e31ce5c';
 
 import { classifyPixels } from './classifier.js?v=025227c2c0';
 
-import { segmentSmall } from './smallnet.js?v=3dcc0f8496';
+import { segmentSmall } from './smallnet.js?v=cdfa2565fd';
 
 export const TASKS = {
   segmentSmall: (plane, width, height, options) => segmentSmall(plane, width, height, options),

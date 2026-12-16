@@ -11,6 +11,8 @@ On screens 1200 pixels wide or more the Studio works like a desktop application.
 
 - **Toolbar** under the top bar, numbered in the order people usually work, from 01 Open to 16 Export. Choosing a tool shows its panel on the right. **All tools** puts every panel in one long list instead, and the Studio remembers the choice. The arrow at the end, or the `[` key, hides the names and keeps the icons.
 - **Presets** under the toolbar fill in the settings of Segmentation or Foci. They are starting points, not validated settings, and they run nothing. **+ Save current** keeps your own settings in this browser.
+- **Views** under the toolbar show every channel together or one alone, each with its colour, and switch outlines and classes on or off.
+- **Tool, Diagrams, Images, Raw data** on the right. Diagrams plots any two measurements with two lines you can drag. Images shows every channel side by side. Raw data is the whole table.
 - **Layers, Object, Project** beside the image. Object shows one nucleus, enlarged, with its measurements. Project lists what has been done to the image and opens the tool for each step.
 - **Viewer** in the centre, on a dark background, always in view. The toolbar has crop selection, zoom, Fit, 1:1 (one image pixel per screen pixel), overlays on or off, image only, and full screen. Zooming keeps the middle in place. Ctrl and the mouse wheel zoom at the pointer. A small map appears when part of the image is out of view. Click it to move there. Below the image are the Z and time sliders and the pixel readout. A scale bar appears when the file records a pixel size in µm, and it follows the zoom. Files without a pixel size get no scale bar.
 - **Tool panels** on the right. Each panel collapses to its title and remembers that. Moving keyboard focus into a collapsed panel opens it. Drag the edge of the viewer, or focus it and press the arrow keys, to change the panel width.
@@ -119,6 +121,14 @@ Segmentation outlines each nucleus or cell, measures its size and shape, and let
 | Cellpose, StarDist | Listed so you know they are not available. They need a Python server with those packages, and ideally a GPU. Neither is installed on the BioNuclei server. | Not installed |
 
 **Uploads for the trained model.** The trained model runs on the server, so this method sends one plane, the channel and plane chosen, as a 16-bit TIFF. It happens only after you tick the consent box, and the box clears after every run. The page first asks the server whether the model is loaded, without sending any image. After the run the page downloads the label image and deletes the job. The server keeps inputs transiently and results for at most 1 hour. Everything else in Image Studio stays in the browser.
+
+### The small network in the page
+
+Status: **Experimental**. Tested on 50 real images. Choose **Small network: learned, in this page** as the method. It is a U-Net with 66,723 weights, trained on open images (BBBC038, CC0), and runs in a worker without a library or an upload. On 50 test images with 2,460 expert outlines it scored F1 0.867, against 0.726 for the classical method. Full record: [`validation/browser_model.md`](validation/browser_model.md). It is not the released BioNuclei model.
+
+### The cell around each nucleus
+
+Status: **Tested** against scikit-image. **Measure the ring** grows every nucleus without letting neighbours overlap and measures a ring just outside it, in every channel. The table gets the ring's mean and nucleus divided by ring. The ring stands in for the cytoplasm. It is not a cell outline.
 
 ### Measurements per object
 
@@ -271,7 +281,7 @@ On 40 drawn images, with the same strokes and features, its accuracy was the sam
 
 Status: **Experimental**, like Segmentation and Foci, which it uses.
 
-Runs the classical outlines and, if you give a spot channel, spot counting on many TIFF files, one at a time in this tab, with the settings shown in those two panels. A file that cannot be read is listed and the rest go on. Output: one row per file, one row per nucleus, and a record of the settings and errors.
+A **pipeline** of steps runs from top to bottom on many TIFF files, one at a time in this tab: check quality, align channels, subtract background, outline nuclei (classical or small network), measure the ring, count spots, measure and collect. Switch on what you need. Settings come from each tool's panel. **Save pipeline** writes the settings to a file, without images or file names, and **Load pipeline** puts them back. A file that cannot be read is listed and the rest go on. Output: one row per file, one row per nucleus, and a record of the settings and errors.
 
 **Compare two groups** splits the files by a word in their names. Each file is one sample, because cells in one image are not independent. It gives Hedges' g, Welch's t-test and the Mann-Whitney test, without correction for the number of measures.
 
@@ -541,7 +551,7 @@ Detection on a 256 × 256 image takes 40 to 70 ms on the test machine (Node 22, 
 
 ### Random tests
 
-`python scripts/validate_studio_random.py` sends 23,000 random inputs through the Studio's own code and compares each answer with an independent reference. Record: [`validation/studio_random.json`](validation/studio_random.json). Seeds are fixed, so any case can be repeated. A short version runs with every test run.
+`python scripts/validate_studio_random.py` sends 23,600 random inputs through the Studio's own code and compares each answer with an independent reference. Record: [`validation/studio_random.json`](validation/studio_random.json). Seeds are fixed, so any case can be repeated. A short version runs with every test run.
 
 | Checked | Cases | Reference |
 |---|---|---|
@@ -555,6 +565,7 @@ Detection on a 256 × 256 image takes 40 to 70 ms on the test machine (Node 22, 
 | Nearest distances, neighbours and gates | 2,000 | SciPy, NumPy |
 | Regions, line profiles and image quality | 2,100 | NumPy, SciPy |
 | Single-molecule fit and diffusion estimator | 1,600 | SciPy `least_squares`, NumPy |
+| Ring around nuclei | 600 | scikit-image |
 | Alignment and Fourier transform | 600 | Known shifts, NumPy, SciPy |
 | Colocalisation | 1,000 | SciPy, scikit-image, NumPy |
 | One or two populations | 300 | Known mixtures |

@@ -14,7 +14,9 @@ This file lists what BioNuclei cannot do, or cannot yet claim. It is updated wit
 - Studio presets are starting points. They have not been validated on real images.
 - Single-molecule tracking in Studio is tested on simulated movies only. It is 2-D, assumes free diffusion, and links can swap where molecules are crowded. It does not localise overlapping molecules, so it is not a tool for dense PALM or STORM images.
 - Studio's alignment is a whole-image shift. It cannot rotate, scale or bend an image.
-- Teach by painting learns from one plane and is tested on synthetic images only. Its displayed error is optimistic, because neighbouring painted pixels are alike.
+- The small network in the page (E11) was trained and tested on one public collection. Its F1 of 0.87 on that test set is not a promise for other microscopes, stains or magnifications.
+- The ring around a nucleus stands in for the cytoplasm. It is not a cell outline.
+- Teach by painting learns from one plane and is tested on synthetic images and on 45 real ones with strokes drawn by a program. Its displayed error is optimistic, because neighbouring painted pixels are alike.
 - Colocalisation numbers describe overlap of signal, not binding. Studio does not correct for bleed-through.
 - Studio's group comparison counts files as samples. It cannot know whether files share a dish, a slide or an animal.
 - Agreement with SciPy and scikit-image on random inputs shows that Studio's arithmetic is right. It says nothing about biological validity.

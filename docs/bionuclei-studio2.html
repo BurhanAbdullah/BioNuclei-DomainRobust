@@ -14,7 +14,7 @@
 <link rel="stylesheet" href="assets/theme.css?v=cc4579ecf3">
 <script src="assets/theme.js?v=6fa4932db6"></script>
 <link rel="stylesheet" href="assets/studio.css?v=41148ae7d2">
-<link rel="stylesheet" href="assets/studio-pro.css?v=d3e82fdcf3">
+<link rel="stylesheet" href="assets/studio-pro.css?v=a386385162">
 </head>
 <body class="ws studio">
 <a class="ws-skip" href="#studioMain">Skip to workspace</a>
@@ -311,8 +311,8 @@
       <section class="ws-card" aria-labelledby="morphTitle" id="morphCard">
         <p class="ws-label">Step 6 · Segmentation</p>
         <h2 id="morphTitle">Segment objects and measure their shape</h2>
-        <p class="st-status-line"><span class="ws-badge is-plane st-exp" title="Validated on synthetic data only">Experimental</span> <span class="ws-muted">Validated on synthetic data only.</span></p>
-        <details class="st-meaning"><summary>What this result does and does not mean</summary><p>Classical thresholding and watershed splitting, not the trained BioNuclei model. The method is checked against scikit-image on synthetic images only. Counts and shapes depend on the threshold and on touching nuclei being split correctly, so check the outline overlay before you use the numbers. Not for clinical use.</p></details>
+        <p class="st-status-line"><span class="ws-badge is-plane st-exp" title="Outlines are checked on real images. Shape measures on synthetic images only">Experimental</span> <span class="ws-muted">Outlines checked on 50 real images with expert outlines. Shape measures checked on synthetic data only.</span></p>
+        <details class="st-meaning"><summary>What this result does and does not mean</summary><p>On 50 real images with 2,460 nuclei outlined by experts (BBBC038), the small network scored F1 0.87 and the classical method 0.73. One in five to ten nuclei is missed, merged or split, and other microscopes may do worse. Shape measures are checked against scikit-image on synthetic images only. Counts and shapes depend on the threshold and on touching nuclei being split correctly, so check the outline overlay before you use the numbers. Not for clinical use.</p></details>
         <div id="morphMount"><p class="ws-muted">Loading the morphology module.</p></div>
         <div id="teachMount"></div>
       </section>
@@ -449,6 +449,6 @@
 <script src="assets/vendor/UTIF-3.1.0.js?v=b2f326ef7f"></script>
 <script type="module" src="assets/studio2/assistant-ui.js?v=fdc914b438"></script>
 <script type="module" src="assets/studio2/runtime-ui.js?v=76ecdda83c"></script>
-<script type="module" src="assets/studio/app.js?v=877964e210"></script>
+<script type="module" src="assets/studio/app.js?v=f239e3f98b"></script>
 </body>
 </html>

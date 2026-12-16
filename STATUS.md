@@ -110,7 +110,9 @@ Studio workstation layout (16 December 2026, branch `premium-redesign`, not merg
 | Single-molecule tracking | Yes | SciPy and NumPy on random inputs, movies drawn by separate code, browser test | Not live | No recording with known answers | Experimental |
 | Regions, line profiles, image quality | Yes | NumPy and SciPy on random inputs, browser tests | Not live | Arithmetic only | Tested |
 | Align, colocalisation, kymograph | Yes | Known shifts, SciPy, scikit-image, NumPy, browser tests | Not live | Arithmetic only | Tested |
-| Teach by painting | Yes | Compared with scikit-learn on 40 drawn images, browser test | Not live | No annotated images | Experimental |
+| Teach by painting | Yes | Compared with scikit-learn on 40 drawn images, browser test | Not live | 45 real images, strokes by a program: median Dice 0.92 | Experimental |
+| Small network in the page (E11) | Yes | 50 held-out real images, equal to PyTorch to 0.0033, browser test | Not live | F1 0.87, classical 0.73 | Experimental |
+| Ring around nuclei, pipeline | Yes | scikit-image on 600 random cases, browser test | Not live | Arithmetic only | Tested |
 | Batch and two-group comparison | Yes | Browser test with six files and one broken file | Not live | Uses Experimental tools | Experimental |
 | Assistant in the page (rules) | Yes | 4,000 random requests, unit and browser tests | Live (#296) | Not applicable | Tested |
 | TIFF reading | Yes | 1,500 random files against tifffile, 3,000 damaged files | Not live | Not applicable | Tested |

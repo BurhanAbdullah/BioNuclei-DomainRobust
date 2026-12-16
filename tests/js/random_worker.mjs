@@ -14,6 +14,8 @@ import { shiftBetween, shiftPlane, fft } from '../../docs/assets/studio/align.js
 import { colocalise } from '../../docs/assets/studio/coloc.js';
 import { classifyPixels, features } from '../../docs/assets/studio/classifier.js';
 import { expandLabels, addRing } from '../../docs/assets/studio/cells.js';
+import { readFileSync } from 'node:fs';
+import { readModel, probabilities, outline, forward } from '../../docs/assets/studio/smallnet.js';
 import { label } from '../../docs/assets/studio/labels.js';
 import { measureObjects, distanceTransform, segmentClassical } from '../../docs/assets/studio/morphology.js';
 import { glcmFeatures } from '../../docs/assets/studio/chromatin.js';
@@ -28,7 +30,9 @@ const put = a => { const t = Object.keys(TYPES).find(k => a instanceof TYPES[k])
 const bytes = b => { const r = Buffer.from(b, 'base64'); return r.buffer.slice(r.byteOffset, r.byteOffset + r.byteLength); };
 const shape = s => ({ ok: true, width: s.width, height: s.height, sizeC: s.sizeC, sizeZ: s.sizeZ, sizeT: s.sizeT, dtype: s.dtype, sizes: s.planes.map(p => p.length) });
 
+let net = null; const model = async () => { if (!net) { const at = k => new URL(`../../docs/assets/models/nuclei-small-e11.${k}`, import.meta.url), b = readFileSync(at('bin')); net = await readModel(JSON.parse(readFileSync(at('json'), 'utf8')), b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength)); } return net; };
 const ops = {
+  small: async q => { const p = probabilities(await model(), get(q.plane), q.w, q.h, q.tiles || {}), r = outline(p, q.w, q.h, {}); return { count: r.count, labels: put(r.labels), prob: p.map(put) }; },
   measure: q => measureObjects(get(q.labels), q.count, q.w, q.h, { planes: [get(q.plane)], channelNames: ['c'] }),
   label: q => { const r = label(get(q.mask), q.w, q.h); return { count: r.count, labels: put(r.labels) }; },
   gaussian: q => put((q.laplace ? gaussianLaplace : gaussianFilter)(get(q.plane), q.w, q.h, q.sigma)),

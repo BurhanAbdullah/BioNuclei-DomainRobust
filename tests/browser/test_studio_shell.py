@@ -256,3 +256,47 @@ def test_shell_phenotype_and_spatial_run_under_the_content_security_policy(serve
     assert page.evaluate("getComputedStyle(document.querySelector('.ph-classes i')).backgroundColor") == "rgb(230, 159, 0)"
     assert not problems, problems
     page.close()
+
+
+def test_views_side_tabs_and_diagrams(page, tmp_path):  # noqa: F811
+    tifffile = pytest.importorskip("tifffile")
+    rng, yy, xx = np.random.default_rng(0), *np.mgrid[:200, :240]
+    a = np.full((200, 240), 200.0)
+    for cy in (40, 100, 160):
+        for cx in (40, 100, 160, 210):
+            a[(yy - cy) ** 2 + (xx - cx) ** 2 <= rng.uniform(9, 15) ** 2] = rng.uniform(900, 2000)
+    tifffile.imwrite(tmp_path / "two.tif", rng.normal(np.stack([a, a[::-1] * 0.5]), 15).clip(0).astype(np.uint16), imagej=True, metadata={"axes": "CYX"})
+    page.set_input_files("#studioFile", str(tmp_path / "two.tif"))
+    page.wait_for_selector("#presetBar:not([hidden])")
+    assert page.inner_text("#viewLabel") == "Overlay"
+    page.click("#viewBar [data-v='c1']")
+    page.wait_for_function("document.getElementById('viewLabel').textContent === 'Channel 2'")
+    assert page.evaluate("window.BioNucleiStudio.display.map(d => d.visible)") == [False, True]
+    page.click("#side-images")
+    assert page.locator("#sidePanel canvas").count() == 3 and shown(page) == []
+    page.click("#sidePanel [data-solo='-1']")
+    page.wait_for_function("document.getElementById('viewLabel').textContent === 'Overlay'")
+    page.click("#side-diagrams")
+    assert "Outline the nuclei first" in page.inner_text("#sidePanel")
+    segment(page)  # choosing a tool brings the Tool tab back
+    assert page.get_attribute("#side-tool", "aria-selected") == "true" and shown(page) == ["morphCard"]
+    page.click("#side-diagrams")
+    assert page.locator(".bn-card").count() == 2 and page.locator(".bn-card >> nth=0 >> circle").count() == 12
+    line = page.locator(".bn-card >> nth=0 >> [data-line='x']")
+    value = float(line.get_attribute("aria-valuenow"))
+    line.focus()
+    page.keyboard.press("ArrowRight")
+    assert float(page.get_attribute(".bn-card >> nth=0 >> [data-line='x']", "aria-valuenow")) > value
+    shares = [float(t[:-1]) for t in page.locator(".bn-card >> nth=0 >> .ph-pc").all_text_contents()]
+    assert sum(shares) == pytest.approx(100, abs=0.3)
+    page.locator(".bn-card >> nth=0 >> circle").nth(3).dispatch_event("pointerdown")
+    chosen = page.evaluate("window.BioNucleiStudio.labelLayer.state.selected")
+    assert chosen
+    page.click("#dgAdd")
+    assert page.locator(".bn-card").count() == 3
+    page.click(".bn-card >> nth=2 >> [data-do='remove']")
+    page.click("#side-raw")
+    assert page.locator("#sidePanel tbody tr").count() == 12 and page.locator("#sidePanel tr.is-selected").get_attribute("data-id") == str(chosen)
+    assert page.evaluate("document.documentElement.scrollWidth - innerWidth") <= 0
+    page.click("#viewBar [data-v='lab']")
+    page.wait_for_function("window.BioNucleiStudio.labelLayer.state.visible === false")

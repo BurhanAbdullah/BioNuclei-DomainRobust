@@ -4,6 +4,8 @@
 
 import { label, watershed } from './labels.js?v=069e3be880';
 
+// Chosen on validation images, configs/browser/e11.json.
+export const CUT = { inside: 0.6, background: 0.4 };
 export const SMALL_MODEL = 'nuclei-small-e11';
 function half(u) { const s = u & 0x8000 ? -1 : 1, e = (u >> 10) & 31, f = u & 1023; return e === 0 ? s * f * 2 ** -24 : e === 31 ? (f ? NaN : s * Infinity) : s * (1 + f / 1024) * 2 ** (e - 15); }
 
@@ -61,7 +63,7 @@ export function probabilities(net, plane, w, h, { tile = 512, margin = 32 } = {}
 
 // Seeds are the connected insides. They grow over the rest of each nucleus, as in training.
 export function outline(prob, w, h, { minArea = 20 } = {}) {
-  const n = w * h, count = l => { const c = new Map(); for (const v of l) if (v) c.set(v, (c.get(v) || 0) + 1); return c; }, inside = new Uint8Array(n), mask = new Uint8Array(n); for (let i = 0; i < n; i++) { inside[i] = prob[1][i] > 0.5 ? 1 : 0; mask[i] = prob[0][i] < 0.5 ? 1 : 0; }
+  const n = w * h, count = l => { const c = new Map(); for (const v of l) if (v) c.set(v, (c.get(v) || 0) + 1); return c; }, inside = new Uint8Array(n), mask = new Uint8Array(n); for (let i = 0; i < n; i++) { inside[i] = prob[1][i] > CUT.inside ? 1 : 0; mask[i] = prob[0][i] < CUT.background ? 1 : 0; }
   const seeds = label(inside, w, h).labels, a = count(seeds); for (let i = 0; i < n; i++) if (seeds[i] && (a.get(seeds[i]) < 6 || !mask[i])) seeds[i] = 0;
   const grown = watershed(prob[0], seeds, mask, w, h), b = count(grown), id = new Map(), out = new Int32Array(n); for (let i = 0; i < n; i++) { const v = grown[i]; if (v > 0 && b.get(v) >= minArea) { if (!id.has(v)) id.set(v, id.size + 1); out[i] = id.get(v); } }
   return { labels: out, count: id.size };

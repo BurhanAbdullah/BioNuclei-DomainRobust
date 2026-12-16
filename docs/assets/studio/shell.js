@@ -31,6 +31,7 @@ export function mountShell(studio, doc = document) {
   $('studioSteps').after(toggle);
   function showTool(id, scroll = true) {
     const card = $(id); if (!card || !cards.includes(card)) return;
+    doc.dispatchEvent(new CustomEvent('studio-tool-shown', { detail: id }));
     open = id; cards.forEach(c => c.classList.toggle('is-open-tool', c === card));
     if (mode === 'one' && wide.matches) {
       card._stExpand?.();
@@ -112,10 +113,10 @@ export function mountShell(studio, doc = document) {
   function drawProject() {
     if (project.hidden) return; const s = studio.stack; if (!s) { project.innerHTML = '<section><p class="ly-note">Open an image to start.</p></section>'; return; }
     const steps = (s.history || []).map(h => h.operation.replace(/_/g, ' ')), L = studio.labelLayer?.state, N = studio.nucleiTool?.result, F = studio.fociTool?.result, C = studio.chromatinTool?.result, T = studio.trackTool?.result;
-    const item = (card, name, value, exp) => `<li><button type="button" data-card="${card}"><b>${esc(name)}</b>${exp ? ' <em>Experimental</em>' : ''}<span>${esc(value)}</span></button></li>`;
-    project.innerHTML = `<section><h3>${esc(s.source?.name || 'Image')}</h3><ol class="pj">${item('inspCard', 'Image', `${s.width} × ${s.height}, ${s.dtype}${s.sizeC > 1 ? `, ${s.sizeC} channels` : ''}`)}${item('procCard', 'Preprocessing', steps.length ? steps.join(', ') : 'None. This is the original')}
-      ${item('morphCard', 'Nuclei', L?.exists ? `${L.count} ${L.stale ? 'on another plane or image' : 'outlined'}` : 'Not outlined yet', true)}${N?.edits ? item('morphCard', 'Edits by hand', String(N.edits)) : ''}
-      ${item('fociCard', 'Spots', F ? `${F.summary.total_spots} found` : 'Not run', true)}${item('chromatinCard', 'Chromatin', C ? `${C.domainCount} domains` : 'Not run', true)}${s.sizeT > 1 ? item('trackCard', 'Tracks', T ? `${T.summary.tracks} tracks` : 'Not run', true) : ''}</ol><p class="ly-note">Save session keeps these steps. The image stays where it is.</p></section>`;
+    const item = (card, name, value, exp, kids = '') => `<li><button type="button" data-card="${card}"><b>${esc(name)}</b>${exp ? ' <em>Experimental</em>' : ''}<span>${esc(value)}</span></button>${kids ? `<ol>${kids}</ol>` : ''}</li>`, sub = (card, name, value) => `<li><button type="button" data-card="${card}">${esc(name)}<span>${esc(value)}</span></button></li>`, P = N?.parameters;
+    project.innerHTML = `<section><h3>${esc(s.source?.name || 'Image')}</h3><ol class="pj">${item('inspCard', 'Image', `${s.width} × ${s.height}, ${s.dtype}${s.sizeC > 1 ? `, ${s.sizeC} channels` : ''}`, false, s.channels.map((ch, c) => sub('channelsCard', ch.name || `Channel ${c + 1}`, studio.display[c]?.visible === false ? 'hidden' : 'shown')).join(''))}${item('procCard', 'Preprocessing', steps.length ? `${steps.length} step${steps.length === 1 ? '' : 's'}` : 'None. This is the original', false, steps.map((t, i) => sub('procCard', `${i + 1}. ${t[0].toUpperCase()}${t.slice(1)}`, '')).join(''))}
+      ${item('morphCard', 'Nuclei', L?.exists ? `${L.count} ${L.stale ? 'on another plane or image' : 'outlined'}` : 'Not outlined yet', true, N ? sub('morphCard', 'Detection', P?.method || '') + sub('morphCard', 'Correction by hand', N.edits ? `${N.edits} edit${N.edits === 1 ? '' : 's'}` : 'None') + sub('phenoCard', 'Classes', studio.phenotype ? `${studio.phenotype.state.x?.replace(/_/g, ' ')} and ${studio.phenotype.state.y?.replace(/_/g, ' ')}` : '') + sub('morphCard', 'Measurements', `${Object.keys(N.rows[0] || {}).length} for each nucleus`) : '')}
+      ${item('fociCard', 'Spots', F ? `${F.summary.total_spots} found` : 'Not run', true)}${item('chromatinCard', 'Chromatin', C ? `${C.domainCount} domains` : 'Not run', true)}${s.sizeT > 1 ? item('trackCard', 'Tracks', T ? `${T.summary.tracks} tracks` : 'Not run', true) + item('moleculeCard', 'Molecules', studio.moleculeTool?.result ? `${studio.moleculeTool.result.summary.tracks} tracks` : 'Not run', true) : ''}</ol><p class="ly-note">Save session keeps these steps. The image stays where it is.</p></section>`;
   }
   project.addEventListener('click', ev => { const b = ev.target.closest('[data-card]'); if (b) { showTool(b.dataset.card); if (mode === 'all') $(b.dataset.card).scrollIntoView({ block: 'start' }); } });
 

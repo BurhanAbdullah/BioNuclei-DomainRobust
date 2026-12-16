@@ -5,7 +5,7 @@ import { colocalise, shuffled } from './coloc.js?v=a4120d0e2a';
 import { label, cleanMask } from './labels.js?v=069e3be880';
 import { splitTouching, dropSmall } from './morphology.js?v=ca087d5b5f';
 import { getPlane, makeStack, SOFTWARE } from './stack.js?v=80ede77285';
-import { runTask } from './offload.js?v=3aaee347c4';
+import { runTask } from './offload.js?v=73083eb689';
 import { writeTiff, toCsv } from './export.js?v=489f05db26';
 
 const fmt = v => v == null || !Number.isFinite(v) ? 'n/a' : String(+v.toPrecision(3));
@@ -52,7 +52,7 @@ export function mountColoc(studio, root) {
 const CLASSES = [['Nucleus', [255, 209, 61]], ['Background', [86, 180, 233]]];
 export function mountTeach(studio, root) {
   root.innerHTML = `<details class="st-details" id="teBox"><summary>Teach it by painting</summary>
-    <p class="st-status-line"><span class="ws-badge is-plane st-exp">Experimental</span> <span class="ws-muted">Validated on synthetic data only.</span></p>
+    <p class="st-status-line"><span class="ws-badge is-plane st-exp">Experimental</span> <span class="ws-muted">Checked on 45 real images, with strokes drawn by a program.</span></p>
     <p class="ws-muted">For images where a threshold fails. Paint a few strokes on nuclei and a few on background, also near the edges, then press Learn. It learns from this plane only, in this tab.</p>
     <div class="st-row"><label>Channel <select id="teCh"></select></label><label>Brush (px) <input id="teBrush" type="number" min="1" max="60" value="6"></label></div>
     <div class="st-row" role="group" aria-label="Paint">${CLASSES.map(([n, c], i) => `<button class="ws-btn ghost small" type="button" data-te="${i + 1}" aria-pressed="false"><i style="background:rgb(${c.join()})"></i> ${n}</button>`).join('')}<button class="ws-btn ghost small" type="button" data-te="erase" aria-pressed="false">Erase</button><button class="ws-btn ghost small" type="button" id="teClear">Clear</button></div>

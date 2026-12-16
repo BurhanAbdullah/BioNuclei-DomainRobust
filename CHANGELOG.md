@@ -7,6 +7,11 @@ Notable changes to the website, Image Studio and the Lab. Science results are re
 ### Studio 2.0 available: single molecules, regions, quality, batch (16 December 2026)
 
 - **Studio 2.0 is now marked Available.** The assistant is marked Tested: it does what it says. Each analysis tool keeps its own status, and most are Experimental until real annotated data exists.
+- **Small network in the page** (Experimental, E11): trained on 402 open images, 133 kB, offline, no upload. On 50 real test images F1 0.87, against 0.73 for the classical method.
+- **New workbench layout** on wide screens: view buttons with channel colours, project tree, toolbar under the image, and side tabs for Tool, Diagrams, Images and Raw data.
+- **Pipeline** in Batch: switch steps on, save it as a file, run it on many images. **Ring around each nucleus**: cytoplasm stand-in and nucleus-to-ring ratio.
+- The assistant can also align, measure colocalisation and spacing, and use the small network.
+- Studio 2.0 and the small network work offline in the installed app.
 - **Single molecules** (Experimental): localise, link, diffusion coefficient, one or two populations, MSD. With a simulated movie whose answers are known. The assistant can run it.
 - **Regions** (Tested): rectangle, ellipse, free shape and line, with statistics and profiles.
 - **Image quality** (Tested): saturation, zero pixels, noise, signal to noise and uneven background.

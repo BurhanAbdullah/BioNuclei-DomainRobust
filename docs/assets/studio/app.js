@@ -6,10 +6,11 @@ import { getPlane, planeStats, describe, StudioError, typeRange, SOFTWARE, plura
 import { mountTour } from './tour.js?v=682f8f082e';
 import { mountLayers } from './layers.js?v=ac3b2478cc';
 import { mountPalette } from './palette.js?v=8fb32f4bdc';
-import { mountShell } from './shell.js?v=3ed3843647';
+import { mountShell } from './shell.js?v=ed5c1ab650';
+import { mountBench } from './bench.js?v=66607b6bf9';
 import { mountWorkstation } from './workstation.js?v=aa04ce41c3';
-import { buildSession, parseSession, replaySession } from './session.js?v=cf8a34394e';
-import { runTask } from './offload.js?v=3aaee347c4';
+import { buildSession, parseSession, replaySession } from './session.js?v=d562943150';
+import { runTask } from './offload.js?v=73083eb689';
 import { crop, cropZT, splitChannel, mergeChannels, reinterpretPages, project, backgroundPreview, BACKGROUND_METHODS, estimateSeconds } from './ops.js?v=3ba76d2e3e';
 import { renderComposite, histogram, autoRange, windowFromBC, bcFromWindow } from './display.js?v=62d025bec9';
 import { renderFigure } from './figure.js?v=e120c97f7a';
@@ -477,6 +478,7 @@ function wire() {
   mountLayers(studio);
   mountPalette(studio);
   mountShell(studio);
+  mountBench(studio);
   // A TIFF dropped anywhere on the page opens, as on the drop area.
   const isFile = e => [...(e.dataTransfer?.types || [])].includes('Files');
   addEventListener('dragover', e => { if (isFile(e)) e.preventDefault(); });
@@ -658,11 +660,11 @@ import('./regions-ui.js?v=a8eabe9ed1').then(m => m.mount(studio, $('regionMount'
   $('regionMount').innerHTML = '<p class="st-note">The region module could not be loaded. Reload the page to try again.</p>';
   console.error(e);
 });
-import('./batch-ui.js?v=47d38ede3d').then(m => m.mount(studio, $('batchMount'))).catch(e => {
+import('./batch-ui.js?v=c0add26634').then(m => m.mount(studio, $('batchMount'))).catch(e => {
   $('batchMount').innerHTML = '<p class="st-note">The batch module could not be loaded. Reload the page to try again.</p>';
   console.error(e);
 });
-import('./extra-ui.js?v=cedb047961').then(m => { m.mountAlign(studio); m.mountColoc(studio, $('colocMount')); m.mountTeach(studio, $('teachMount')); }).catch(console.error);
+import('./extra-ui.js?v=82b75e395a').then(m => { m.mountAlign(studio); m.mountColoc(studio, $('colocMount')); m.mountTeach(studio, $('teachMount')); }).catch(console.error);
 import('./track-ui.js?v=5d13b76c46').then(m => m.mount(studio, $('trackMount'))).catch(e => {
   $('trackMount').innerHTML = '<p class="st-note">The tracking module could not be loaded. Reload the page to try again.</p>';
   console.error(e);
