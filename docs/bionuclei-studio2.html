@@ -14,7 +14,7 @@
 <link rel="stylesheet" href="assets/theme.css?v=cc4579ecf3">
 <script src="assets/theme.js?v=6fa4932db6"></script>
 <link rel="stylesheet" href="assets/studio.css?v=41148ae7d2">
-<link rel="stylesheet" href="assets/studio-pro.css?v=cb5a32b01a">
+<link rel="stylesheet" href="assets/studio-pro.css?v=b30bd997c0">
 </head>
 <body class="ws studio">
 <a class="ws-skip" href="#studioMain">Skip to workspace</a>
@@ -189,6 +189,7 @@
         <section class="ws-card" aria-labelledby="chTitle" id="channelsCard">
           <h2 id="chTitle">Channels and display</h2>
           <div id="channelList" class="st-channels"></div>
+          <div id="colocMount"></div>
         </section>
 
         <section class="ws-card" aria-labelledby="inspTitle" id="inspCard">
@@ -233,6 +234,18 @@
               <label>to <input id="cropT1" type="number" min="1" value="1"></label>
               <button class="ws-btn ghost small" type="button" id="cropZTApply">Crop Z and time</button>
             </div>
+          </div>
+
+          <div class="st-op" id="opAlign">
+            <h3>Align</h3>
+            <p class="ws-muted">Moves whole planes. It does not rotate, stretch or bend them.</p>
+            <div class="st-row">
+              <label>What <select id="alWhat"><option value="channels">Channels to each other</option><option value="time">Time points (remove drift)</option></select></label>
+              <label>Use channel <select id="alRef"></select></label>
+              <label title="A larger shift than this is never applied">Largest shift (px) <input id="alMax" type="number" min="1" max="500" value="50"></label>
+              <button class="ws-btn small" type="button" id="alApply">Align</button>
+            </div>
+            <p class="ws-muted" id="alSay">&#8203;</p>
           </div>
 
           <div class="st-op" id="opChannels">
@@ -301,6 +314,7 @@
         <p class="st-status-line"><span class="ws-badge is-plane st-exp" title="Validated on synthetic data only">Experimental</span> <span class="ws-muted">Validated on synthetic data only.</span></p>
         <details class="st-meaning"><summary>What this result does and does not mean</summary><p>Classical thresholding and watershed splitting, not the trained BioNuclei model. The method is checked against scikit-image on synthetic images only. Counts and shapes depend on the threshold and on touching nuclei being split correctly, so check the outline overlay before you use the numbers. Not for clinical use.</p></details>
         <div id="morphMount"><p class="ws-muted">Loading the morphology module.</p></div>
+        <div id="teachMount"></div>
       </section>
 
       <section class="ws-card" aria-labelledby="fociTitle" id="fociCard">
@@ -435,6 +449,6 @@
 <script src="assets/vendor/UTIF-3.1.0.js?v=b2f326ef7f"></script>
 <script type="module" src="assets/studio2/assistant-ui.js?v=2cd68ff424"></script>
 <script type="module" src="assets/studio2/runtime-ui.js?v=76ecdda83c"></script>
-<script type="module" src="assets/studio/app.js?v=4be5273b72"></script>
+<script type="module" src="assets/studio/app.js?v=5bf64dfbd6"></script>
 </body>
 </html>

@@ -1,9 +1,9 @@
 // Regions panel: draw a rectangle, ellipse, free shape or line and read the pixels under it.
 
-import { pixelsOf, regionStats, lineProfile, imageQuality } from './regions.js?v=aac940e803';
+import { pixelsOf, regionStats, lineProfile, imageQuality, kymograph } from './regions.js?v=56b748c1a7';
 import { plot } from './molecule-ui.js?v=03689b6cce';
-import { getPlane, SOFTWARE } from './stack.js?v=80ede77285';
-import { toCsv } from './export.js?v=489f05db26';
+import { getPlane, makeStack, SOFTWARE } from './stack.js?v=80ede77285';
+import { toCsv, writeTiff } from './export.js?v=489f05db26';
 
 const COLOURS = ['#e69f00', '#56b4e9', '#009e73', '#f0e442', '#cc79a7', '#d55e00'];
 const fmt = v => v == null || !Number.isFinite(v) ? 'n/a' : Math.abs(v) >= 1000 ? Math.round(v).toLocaleString('en') : String(+v.toPrecision(4));
@@ -18,7 +18,7 @@ export function mount(studio, root, qualityRoot) {
     <details class="st-details"><summary>Type the position instead</summary><div class="st-row"><label>Shape <select id="rgType"><option value="rect">Rectangle</option><option value="ellipse">Ellipse</option><option value="line">Line</option></select></label><label>x from <input id="rgX0" type="number" min="0" value="0"></label><label>y from <input id="rgY0" type="number" min="0" value="0"></label><label>x to <input id="rgX1" type="number" min="0" value="50"></label><label>y to <input id="rgY1" type="number" min="0" value="50"></label><button class="ws-btn small" type="button" id="rgAdd">Add region</button></div></details>
     <div class="st-row"><label>Channel <select id="rgChannel"></select></label><label title="Average across this many parallel lines">Line width (px) <input id="rgWidth" type="number" min="1" max="51" value="1"></label></div>
     <div id="rgOut" hidden><div class="st-table-wrap" tabindex="0" role="region" aria-label="Region measurements"><table class="st-table" id="rgTable"></table></div><div id="rgPlot"></div>
-      <div class="st-row"><button class="ws-btn small" type="button" id="rgCsv">Regions CSV</button><button class="ws-btn ghost small" type="button" id="rgProfile" hidden>Profile CSV</button><button class="ws-btn ghost small" type="button" id="rgJson">Shapes (JSON)</button><button class="ws-btn ghost small" type="button" id="rgDelete">Delete selected</button><button class="ws-btn ghost small" type="button" id="rgClear">Delete all</button></div></div>
+      <div class="st-row"><button class="ws-btn small" type="button" id="rgCsv">Regions CSV</button><button class="ws-btn ghost small" type="button" id="rgProfile" hidden>Profile CSV</button><button class="ws-btn ghost small" type="button" id="rgKymo" hidden>Kymograph TIFF</button><button class="ws-btn ghost small" type="button" id="rgJson">Shapes (JSON)</button><button class="ws-btn ghost small" type="button" id="rgDelete">Delete selected</button><button class="ws-btn ghost small" type="button" id="rgClear">Delete all</button></div></div>
     <div class="st-row"><label class="rg-load">Load shapes <input id="rgLoad" type="file" accept=".json,application/json"></label></div>`;
   const q = s => root.querySelector(s), canvas = studio.canvas(), wrap = document.getElementById('canvasWrap');
   const where = () => ({ c: +q('#rgChannel').value || 0, z: studio.z, t: studio.t }), plane = () => getPlane(studio.stack, where());
@@ -67,8 +67,8 @@ export function mount(studio, root, qualityRoot) {
     const has = st.list.length > 0; q('#rgOut').hidden = !has; if (!has || !studio.stack) return;
     const R = rows(), k = cal(), cols = [['region', 'Region'], ['shape', 'Shape'], ['size', k ? 'Size (µm)' : 'Size (px)'], ['mean', 'Mean'], ['sd', 'SD'], ['min', 'Min'], ['max', 'Max'], ...(R.some(r => r.nuclei != null) ? [['nuclei', 'Nuclei']] : [])];
     q('#rgTable').innerHTML = `<thead><tr>${cols.map(c => `<th scope="col">${c[1]}</th>`).join('')}</tr></thead><tbody>${R.map(r => `<tr data-id="${r.region}"${r.region === st.sel ? ' class="is-selected"' : ''}>${cols.map(([c]) => `<td>${c === 'region' ? `<button type="button" class="rg-pick" aria-pressed="${r.region === st.sel}" aria-label="Select region ${r.region}"><i style="background:${COLOURS[(r.region - 1) % 6]}"></i>${r.region}</button>` : c === 'shape' ? TYPES.find(t => t[0] === r.shape)[1] : c === 'size' ? (r.shape === 'line' ? fmt(k ? r.length_um : r.length_px) : `${fmt(k ? r.area_um2 : r.pixels)}${k ? '²' : ''}`) : r[c] == null ? '' : fmt(r[c])}</td>`).join('')}</tr>`).join('')}</tbody>`;
-    const r = st.list.find(x => x.id === st.sel), s = studio.stack, line = r?.type === 'line'; q('#rgProfile').hidden = !line;
-    if (line) { const p = lineProfile(plane(), s.width, s.height, r, +q('#rgWidth').value || 1).filter(a => a.value != null), u = k ? Math.hypot((r.x1 - r.x0) * k.x, (r.y1 - r.y0) * k.y) / Math.hypot(r.x1 - r.x0, r.y1 - r.y0) : 1; q('#rgPlot').innerHTML = plot({ title: `Profile along line ${r.id}`, xLabel: `Distance (${k ? 'µm' : 'px'})`, yLabel: 'Intensity', lines: [{ name: 'Profile', colour: 'var(--st-accent)', points: p.map(a => [a.distance * u, a.value]) }], note: `${p.length} samples` }); }
+    const r = st.list.find(x => x.id === st.sel), s = studio.stack, line = r?.type === 'line'; q('#rgProfile').hidden = !line; q('#rgKymo').hidden = !line || s.sizeT < 2;
+    if (line) { const p = lineProfile(plane(), s.width, s.height, r, +q('#rgWidth').value || 1).filter(a => a.value != null), u = k ? Math.hypot((r.x1 - r.x0) * k.x, (r.y1 - r.y0) * k.y) / Math.hypot(r.x1 - r.x0, r.y1 - r.y0) : 1; q('#rgPlot').innerHTML = plot({ title: `Profile along line ${r.id}`, xLabel: `Distance (${k ? 'µm' : 'px'})`, yLabel: 'Intensity', lines: [{ name: 'Profile', colour: 'var(--st-accent)', points: p.map(a => [a.distance * u, a.value]) }], note: `${p.length} samples` }); if (s.sizeT > 1 && s.sizeT <= 2000) drawKymo(); }
     else if (r) {
       const px = pixelsOf(r, s.width, s.height), p = plane(), { min, max } = regionStats(p, px), N = 32, b = Array.from({ length: N }, (_, i) => ({ x0: min + i * (max - min) / N, x1: min + (i + 1) * (max - min) / N, y: 0 })); for (const i of px) b[Math.min(N - 1, Math.floor((p[i] - min) / (max - min || 1) * N))].y++;
       q('#rgPlot').innerHTML = plot({ title: `Intensities in region ${r.id}`, xLabel: 'Intensity', yLabel: 'Pixels', bars: b, note: `${px.length} pixels` });
@@ -109,6 +109,10 @@ export function mount(studio, root, qualityRoot) {
   q('#rgClear').addEventListener('click', () => { st.list = []; st.sel = null; st.next = 1; render(); studio.redraw(); });
   q('#rgCsv').addEventListener('click', () => { const r = rows(); studio.download(`${base()}_regions.csv`, toCsv(r, Object.keys(r[0])), 'text/csv'); });
   q('#rgProfile').addEventListener('click', () => { const s = studio.stack, r = st.list.find(x => x.id === st.sel); if (r?.type === 'line') studio.download(`${base()}_profile_${r.id}.csv`, toCsv(lineProfile(plane(), s.width, s.height, r, +q('#rgWidth').value || 1).map(a => ({ distance_px: a.distance, value: a.value })), ['distance_px', 'value']), 'text/csv'); });
+  // Distance along the line across, time down. Straight streaks are steady movement.
+  const kymo = () => { const s = studio.stack, r = st.list.find(x => x.id === st.sel), { c, z } = where(); return r?.type === 'line' && s.sizeT > 1 ? kymograph(Array.from({ length: s.sizeT }, (_, t) => getPlane(s, { c, z, t })), s.width, s.height, r, +q('#rgWidth').value || 1) : null; };
+  function drawKymo() { const k = kymo(); if (!k) return; let lo = Infinity, hi = -Infinity; for (const v of k.data) { lo = Math.min(lo, v); hi = Math.max(hi, v); } const c = document.createElement('canvas'), g = c.getContext('2d'); c.width = k.width; c.height = k.height; const im = g.createImageData(k.width, k.height); k.data.forEach((v, i) => { const u = 255 * (v - lo) / (hi - lo || 1); im.data.set([u, u, u, 255], i * 4); }); g.putImageData(im, 0, 0); c.className = 'rg-kymo'; c.setAttribute('role', 'img'); c.setAttribute('aria-label', `Kymograph, ${k.width} pixels across and ${k.height} time points down`); const f = document.createElement('figure'); f.className = 'ch'; f.innerHTML = '<figcaption>Kymograph: distance across, time down</figcaption>'; f.append(c); q('#rgPlot').append(f); }
+  q('#rgKymo').addEventListener('click', () => { const k = kymo(); if (k) studio.download(`${base()}_kymograph_${st.sel}.tif`, writeTiff(makeStack({ width: k.width, height: k.height, dtype: 'float32', planes: [k.data], channels: [{ name: 'kymograph' }] })), 'image/tiff'); });
   q('#rgJson').addEventListener('click', () => studio.download(`${base()}_regions.json`, JSON.stringify({ software: SOFTWARE, kind: 'regions', image: { name: studio.stack.source?.name, width: studio.stack.width, height: studio.stack.height }, regions: st.list }, null, 2) + '\n', 'application/json'));
   q('#rgLoad').addEventListener('change', async ev => {
     const f = ev.target.files[0]; ev.target.value = ''; if (!f || !studio.stack) return;
@@ -119,5 +123,5 @@ export function mount(studio, root, qualityRoot) {
     const size = `${s.width}x${s.height}`; if (st.size && st.size !== size && st.list.length) { st.list = []; st.sel = null; st.next = 1; studio.redraw(); } st.size = size;
     if (qc && qc.stack !== s) { qc = null; qr.querySelector('#qcOut').innerHTML = ''; qr.querySelector('#qcCsv').hidden = true; } render();
   });
-  studio.regionTool = { add: r => add(r), get rows() { return st.list.length ? rows() : []; }, quality };
+  studio.regionTool = { add: r => add(r), get rows() { return st.list.length ? rows() : []; }, kymo, quality };
 }

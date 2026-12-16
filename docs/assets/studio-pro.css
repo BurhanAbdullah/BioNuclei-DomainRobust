@@ -471,3 +471,6 @@ body.studio #baRun:not(:disabled){background:var(--st-accent);border-color:var(-
 body.studio .ws-badge.st-tested{background:#e6f4ec;color:#12603a;border:1px solid #9fd3b6}html[data-theme="dark"] body.studio .ws-badge.st-tested{background:#12301f;color:#8fdcb0;border-color:#2c6a48}
 .st-dock input[type=range],#channelList input[type=range]{min-height:24px}
 @media (min-width:1200px) and (max-width:1400px){body.studio .st-tools li>a::before,body.studio .st-tools li.is-current>a::before{display:none!important}}
+.rg-kymo{display:block;width:100%;height:auto;min-height:80px;max-height:340px;image-rendering:pixelated;border:1px solid var(--st-line);border-radius:4px}
+#teBox [data-te] i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:3px}#teBox [data-te][aria-pressed="true"]{background:var(--st-accent);border-color:var(--st-accent);color:#fff}html[data-theme="dark"] #teBox [data-te][aria-pressed="true"]{color:#1b1b21}#teBox,#clBox{margin-top:12px}
+body.studio :is(#alApply,#clRun,#teLearn):not(:disabled){border-color:var(--st-accent)}

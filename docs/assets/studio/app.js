@@ -8,9 +8,9 @@ import { mountLayers } from './layers.js?v=ac3b2478cc';
 import { mountPalette } from './palette.js?v=8fb32f4bdc';
 import { mountShell } from './shell.js?v=3ed3843647';
 import { mountWorkstation } from './workstation.js?v=aa04ce41c3';
-import { buildSession, parseSession, replaySession } from './session.js?v=41dde49075';
-import { runTask } from './offload.js?v=ff854a397b';
-import { crop, cropZT, splitChannel, mergeChannels, reinterpretPages, project, backgroundPreview, BACKGROUND_METHODS, estimateSeconds } from './ops.js?v=773b21e56b';
+import { buildSession, parseSession, replaySession } from './session.js?v=998a920352';
+import { runTask } from './offload.js?v=114607506c';
+import { crop, cropZT, splitChannel, mergeChannels, reinterpretPages, project, backgroundPreview, BACKGROUND_METHODS, estimateSeconds } from './ops.js?v=3ba76d2e3e';
 import { renderComposite, histogram, autoRange, windowFromBC, bcFromWindow } from './display.js?v=62d025bec9';
 import { renderFigure } from './figure.js?v=e120c97f7a';
 import { writeTiff, provenanceJson } from './export.js?v=489f05db26';
@@ -31,7 +31,7 @@ export const studio = {
   zoomListeners: [],
   onZoom(fn) { this.zoomListeners.push(fn); },
   // Apply a recorded operation to the current image, with undo, history and status messages.
-  apply: (label, fn) => applyOp(label, fn),
+  apply: (label, fn, options) => applyOp(label, fn, options),
   // Run a heavy task from tasks.js in a Web Worker with a Cancel button. Resolves to the
   // result, or to null after a cancel or an error (the status line then says which).
   task: (label, op, args) => busy(label, signal => runTask(op, args, { signal }), { cancellable: true }),
@@ -654,14 +654,15 @@ import('./molecule-ui.js?v=03689b6cce').then(m => m.mount(studio, $('moleculeMou
   $('moleculeMount').innerHTML = '<p class="st-note">The single-molecule module could not be loaded. Reload the page to try again.</p>';
   console.error(e);
 });
-import('./regions-ui.js?v=ace8451359').then(m => m.mount(studio, $('regionMount'), $('qualityMount'))).catch(e => {
+import('./regions-ui.js?v=a8eabe9ed1').then(m => m.mount(studio, $('regionMount'), $('qualityMount'))).catch(e => {
   $('regionMount').innerHTML = '<p class="st-note">The region module could not be loaded. Reload the page to try again.</p>';
   console.error(e);
 });
-import('./batch-ui.js?v=651c1f47f4').then(m => m.mount(studio, $('batchMount'))).catch(e => {
+import('./batch-ui.js?v=31902fcb85').then(m => m.mount(studio, $('batchMount'))).catch(e => {
   $('batchMount').innerHTML = '<p class="st-note">The batch module could not be loaded. Reload the page to try again.</p>';
   console.error(e);
 });
+import('./extra-ui.js?v=caaa3954f8').then(m => { m.mountAlign(studio); m.mountColoc(studio, $('colocMount')); m.mountTeach(studio, $('teachMount')); }).catch(console.error);
 import('./track-ui.js?v=5d13b76c46').then(m => m.mount(studio, $('trackMount'))).catch(e => {
   $('trackMount').innerHTML = '<p class="st-note">The tracking module could not be loaded. Reload the page to try again.</p>';
   console.error(e);
@@ -670,7 +671,7 @@ import('./pheno-ui.js?v=7d735515ef').then(m => m.mountPhenotype(studio, $('pheno
   for (const id of ['phenoMount', 'spatialMount']) $(id).innerHTML = '<p class="st-note">This module could not be loaded. Reload the page to try again.</p>';
   console.error(e);
 });
-import('./view3d-ui.js?v=bfd1c87aa3').then(m => m.mount(studio, $('view3dMount'))).catch(e => {
+import('./view3d-ui.js?v=ecef2f3487').then(m => m.mount(studio, $('view3dMount'))).catch(e => {
   $('view3dMount').innerHTML = '<p class="st-note">The 3-D module could not be loaded. Reload the page to try again.</p>';
   console.error(e);
 });

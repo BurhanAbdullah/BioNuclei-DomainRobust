@@ -10,6 +10,9 @@ import { gaussianLaplace, gaussianFilter, detect, matchSpots } from '../../docs/
 import { spatialStats, classify } from '../../docs/assets/studio/phenotype.js';
 import { pixelsOf, regionStats, lineProfile, imageQuality } from '../../docs/assets/studio/regions.js';
 import { fitSpot, covarianceEstimate, jumpPopulations, localiseFrames, linkMolecules, analyseMolecules } from '../../docs/assets/studio/molecule.js';
+import { shiftBetween, shiftPlane, fft } from '../../docs/assets/studio/align.js';
+import { colocalise } from '../../docs/assets/studio/coloc.js';
+import { classifyPixels, features } from '../../docs/assets/studio/classifier.js';
 import { label } from '../../docs/assets/studio/labels.js';
 import { measureObjects, distanceTransform, segmentClassical } from '../../docs/assets/studio/morphology.js';
 import { glcmFeatures } from '../../docs/assets/studio/chromatin.js';
@@ -46,6 +49,11 @@ const ops = {
   covariance: q => covarianceEstimate(q.tracks, q),
   populations: q => jumpPopulations(q.r2),
   molecules: q => { const f = localiseFrames(q.planes.map(get), q.w, q.h, q.find), t = linkMolecules(f, q.link); return { frames: f.map(a => a.map(p => [p.x, p.y, p.precision])), summary: analyseMolecules(f, t, q).summary }; },
+  fft: q => { const a = get(q.re), b = get(q.im); fft(a, b, q.inverse); return [put(a), put(b)]; },
+  shift: q => shiftBetween(get(q.a), get(q.b), q.w, q.h, q.options || {}),
+  move: q => put(shiftPlane(get(q.plane), q.w, q.h, q.dx, q.dy, 0)),
+  coloc: q => colocalise(get(q.a), get(q.b), q),
+  classifier: q => { const r = classifyPixels(get(q.plane), q.w, q.h, get(q.marks), q.classes); return { ...r, probability: r.probability.map(put), ...(q.features ? { columns: features(get(q.plane), q.w, q.h).columns.map(put) } : {}) }; },
   assistant: q => ({ plan: planRequest(q.text, q.ctx), again: planRequest(q.text, q.ctx), agent: agentPlan(q.text, q.ctx) }),
 };
 

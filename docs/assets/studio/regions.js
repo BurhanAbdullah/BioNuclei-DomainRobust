@@ -52,3 +52,6 @@ export function imageQuality(plane, w, h, dtype) {
   if (out.uneven_background_percent > 20) out.warnings.push('The background is uneven. Subtract it in Preprocess before you compare brightness across the image.');
   return out;
 }
+
+// Kymograph: the profile along one line in every time point, one row per time point.
+export function kymograph(planes, w, h, line, width = 1) { const rows = planes.map(p => lineProfile(p, w, h, line, width).map(a => a.value ?? 0)); return { width: rows[0].length, height: rows.length, data: Float32Array.from(rows.flat()) }; }

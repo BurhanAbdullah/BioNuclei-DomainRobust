@@ -4,9 +4,9 @@
 import { getPlane } from './stack.js?v=80ede77285';
 import { measureObjects } from './morphology.js?v=ca087d5b5f';
 import { assign, perNucleus } from './foci.js?v=f6296a4d71';
-import { imageQuality } from './regions.js?v=aac940e803';
+import { imageQuality } from './regions.js?v=56b748c1a7';
 import { describe, welchT, mannWhitney, hedgesG } from './stats.js?v=da3c4c30c6';
-import { runTask } from './offload.js?v=ff854a397b';
+import { runTask } from './offload.js?v=114607506c';
 
 const median = a => { const v = a.filter(Number.isFinite).sort((x, y) => x - y), m = (v.length - 1) / 2; return v.length ? (v[Math.floor(m)] + v[Math.ceil(m)]) / 2 : null; };
 

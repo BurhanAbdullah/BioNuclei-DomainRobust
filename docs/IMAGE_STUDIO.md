@@ -245,6 +245,28 @@ Status: **Tested** against NumPy and SciPy.
 
 **Is this image fit to measure?** is in Inspect. It reports saturated and zero pixels, background, noise (Immerkaer 1996), signal to noise and how uneven the background is, and warns when a value is poor. The limits for the warnings are conventions. It does not check focus, bleed-through or staining.
 
+A line on a time-lapse also gives a **kymograph**: distance across, time down. Steady movement is a straight streak.
+
+## Align
+
+Status: **Tested** against NumPy, SciPy and known shifts. In Preprocess.
+
+Moves whole planes to put channels on one another, or to remove drift from a time-lapse. The shift is found by phase correlation and refined to a fraction of a pixel. On 600 random scenes with noise it was within 0.2 pixels. It does not rotate, stretch or bend. Use elastix for that. Places that move in from outside the image are zero. The step can be undone, and sessions and provenance record every shift.
+
+## Colocalisation
+
+Status: **Tested** against SciPy, scikit-image and NumPy. In Channels, for images with two or more channels.
+
+Pearson correlation, Manders M1 and M2 with thresholds you type or the automatic ones of Costes et al. 2004, and the intensity correlation quotient of Li et al. 2004, in the whole plane or inside the outlined nuclei. One channel is also cut into 8-pixel blocks and shuffled 100 times, to show what chance gives. Overlap at the resolution of the microscope is not binding. Bleed-through and background raise every number.
+
+## Teach by painting
+
+Status: **Experimental**. Validated on synthetic data only. In Segmentation.
+
+For images where a threshold fails. Paint a few strokes on nuclei and on background, also near the edges, and press **Learn and outline**. A random forest of 40 trees learns from the painted pixels, using 19 features: the value, and at three scales the smoothed value, edge, blob, ridge, valley and grain. It runs in this tab and learns from this plane only. The outlines go to the Segmentation table, where they can be corrected and exported. The probability map can be saved.
+
+On 40 drawn images, with the same strokes and features, its accuracy was the same as scikit-learn's random forest to within about one percentage point (`pixel_classifier` in [`validation/studio_random.json`](validation/studio_random.json)). The error it shows is measured on your own strokes and is optimistic. It is not the trained BioNuclei model and does not change it.
+
 ## Batch
 
 Status: **Experimental**, like Segmentation and Foci, which it uses.
@@ -519,7 +541,7 @@ Detection on a 256 × 256 image takes 40 to 70 ms on the test machine (Node 22, 
 
 ### Random tests
 
-`python scripts/validate_studio_random.py` sends more than 20,000 random inputs through the Studio's own code and compares each answer with an independent reference. Record: [`validation/studio_random.json`](validation/studio_random.json). Seeds are fixed, so any case can be repeated. A short version runs with every test run.
+`python scripts/validate_studio_random.py` sends 23,000 random inputs through the Studio's own code and compares each answer with an independent reference. Record: [`validation/studio_random.json`](validation/studio_random.json). Seeds are fixed, so any case can be repeated. A short version runs with every test run.
 
 | Checked | Cases | Reference |
 |---|---|---|
@@ -533,10 +555,12 @@ Detection on a 256 × 256 image takes 40 to 70 ms on the test machine (Node 22, 
 | Nearest distances, neighbours and gates | 2,000 | SciPy, NumPy |
 | Regions, line profiles and image quality | 2,100 | NumPy, SciPy |
 | Single-molecule fit and diffusion estimator | 1,600 | SciPy `least_squares`, NumPy |
+| Alignment and Fourier transform | 600 | Known shifts, NumPy, SciPy |
+| Colocalisation | 1,000 | SciPy, scikit-image, NumPy |
 | One or two populations | 300 | Known mixtures |
 | Assistant requests | 4,000 | No crash, no upload that was not asked for, none in Agentic mode |
 
-This shows that the arithmetic is right. It does not show that a measurement is valid on real cells. The record also holds accuracy on 1,290 drawn images and movies, which describes those images only.
+This shows that the arithmetic is right. It does not show that a measurement is valid on real cells. The record also holds accuracy on 1,330 drawn images and movies, which describes those images only.
 
 ## Filter cross-checks
 

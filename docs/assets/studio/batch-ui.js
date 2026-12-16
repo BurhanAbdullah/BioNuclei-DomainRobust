@@ -1,6 +1,6 @@
 // Batch panel: choose files, use the settings of Segmentation and Foci, get one table for all.
 
-import { analyseFile, compareGroups, groupOf } from './batch.js?v=b5a93295ca';
+import { analyseFile, compareGroups, groupOf } from './batch.js?v=57870ea7ee';
 import { readTiff } from './tiff.js?v=25e6e06082';
 import { SOFTWARE } from './stack.js?v=80ede77285';
 import { toCsv } from './export.js?v=489f05db26';
@@ -14,8 +14,8 @@ export function mount(studio, root) {
   root.innerHTML = `
     <div class="st-row"><label>Files (TIFF) <input id="baFiles" type="file" multiple accept=".tif,.tiff,image/tiff"></label></div>
     <div class="st-row"><label>Nuclear channel <input id="baNuc" type="number" min="1" max="20" value="1"></label><label>Spot channel <input id="baSpot" type="number" min="1" max="20" placeholder="none"></label><label>Z-stacks <select id="baZ"><option value="max">Maximum over Z</option><option value="middle">Middle plane</option></select></label></div>
-    <p class="ws-muted" id="baSettings"></p>
     <div class="st-row"><button class="ws-btn small" type="button" id="baRun">Run batch</button><button class="ws-btn ghost small" type="button" id="baStop" hidden>Stop</button><span class="ws-muted" id="baSay" aria-live="polite"></span></div>
+    <p class="ws-muted" id="baSettings"></p>
     <div id="baOut" hidden><div class="st-table-wrap" tabindex="0" role="region" aria-label="One row per file"><table class="st-table" id="baTable"></table></div><div id="baErrors"></div>
       <div class="st-row"><button class="ws-btn small" type="button" data-ba="files">Files CSV</button><button class="ws-btn ghost small" type="button" data-ba="nuclei">All nuclei CSV</button><button class="ws-btn ghost small" type="button" data-ba="json">Settings and log (JSON)</button></div>
       <h3>Compare two groups</h3><p class="ws-muted">Type a word that is in the file names of each group. Each file counts as one sample.</p>

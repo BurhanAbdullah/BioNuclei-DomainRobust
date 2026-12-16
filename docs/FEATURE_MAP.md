@@ -16,6 +16,10 @@ Wide screens (1200 px and more). Below that width nothing moved. Every element I
 | Single molecules | `moleculeCard` | New | 11 Molecules | `browser/test_studio_tools.py`, `test_studio_random.py` |
 | Regions, profiles | `regionCard` | New | 05 Regions | `browser/test_studio_tools.py`, `test_studio_random.py` |
 | Image quality | `qualityMount` | New | 02 Inspect | `browser/test_studio_tools.py`, `test_studio_random.py` |
+| Align channels, remove drift | `opAlign` | New | 04 Preprocess | `browser/test_studio_tools.py`, `test_studio_random.py` |
+| Colocalisation | `clBox` | New | 03 Channels | `browser/test_studio_tools.py`, `test_studio_random.py` |
+| Teach by painting | `teBox` | New | 06 Segmentation | `browser/test_studio_tools.py` |
+| Kymograph | `rgKymo` | New | 05 Regions | `browser/test_studio_tools.py` |
 | Many files | `batchCard` | New | 15 Batch | `browser/test_studio_tools.py` |
 | Gates and classes | `phenoCard` | New | 12 Phenotype | `browser/test_studio_shell.py`, `test_phenotype_js.py` |
 | Distances and neighbours | `spatialCard` | New | 13 Spatial | `browser/test_studio_shell.py`, `test_phenotype_js.py` |

@@ -147,3 +147,132 @@ def test_assistant_tracks_single_molecules_after_approval(server, browser):  # n
     said = p.inner_text("#asSummary")
     assert "Diffusion coefficient" in said and "simulated movie" in said and "Experimental" in said
     p.close()
+
+
+def scene(seed=0, n=14, size=256):
+    """Synthetic round nuclei. Returns the clean image and the truth."""
+    rng, yy, xx = np.random.default_rng(seed), *np.mgrid[:size, :size]
+    truth, centres = np.zeros((size, size), bool), []
+    while len(centres) < n:
+        y, x = rng.uniform(20, size - 20, 2)
+        if all(np.hypot(y - a, x - b) > 34 for a, b in centres):
+            centres.append((y, x))
+            truth |= (yy - y) ** 2 + (xx - x) ** 2 <= 11**2
+    return truth, centres
+
+
+def test_align_channels_and_drift_undo_and_session(page, tmp_path):  # noqa: F811
+    from scipy import ndimage as ndi
+
+    rng = np.random.default_rng(0)
+    truth, _ = scene()
+    base = ndi.gaussian_filter(truth * 1500.0, 1.5) + 200
+    two = np.stack([base, np.roll(base, (4, -7), (0, 1)) * 0.6 + 100])
+    two = (two + rng.normal(0, 15, two.shape)).clip(0).astype(np.uint16)
+    tifffile.imwrite(tmp_path / "two.tif", two, imagej=True, metadata={"axes": "CYX"})
+    page.set_input_files("#studioFile", str(tmp_path / "two.tif"))
+    page.wait_for_selector("#presetBar:not([hidden])")
+    tool(page, "procCard")
+    page.click("#alApply")
+    page.wait_for_function("document.getElementById('alSay').textContent.includes('Channel 2')", timeout=30000)
+    shifts = page.evaluate("window.BioNucleiStudio.stack.history.at(-1).parameters.shifts_px")
+    assert shifts[0] == {"dx": 0, "dy": 0} and shifts[1]["dx"] == pytest.approx(7, abs=0.25) and shifts[1]["dy"] == pytest.approx(-4, abs=0.25)
+    with page.expect_download() as d:
+        page.click("#barSave")
+    page.click("#barUndo")
+    page.wait_for_function("window.BioNucleiStudio.stack.history.length === 0")
+    assert page.evaluate("window.BioNucleiStudio.stack.dtype") == "uint16"
+    page.set_input_files("#sessionFile", d.value.path()) if page.locator("#sessionFile").count() else None
+    # A drifting movie.
+    movie = np.stack([np.roll(base, (t, 2 * t), (0, 1)) for t in range(6)])
+    tifffile.imwrite(tmp_path / "drift.tif", (movie + rng.normal(0, 15, movie.shape)).clip(0).astype(np.uint16), imagej=True, metadata={"axes": "TYX"})
+    page.set_input_files("#studioFile", str(tmp_path / "drift.tif"))
+    page.wait_for_function("window.BioNucleiStudio.stack.sizeT === 6")
+    assert page.input_value("#alWhat") == "time"
+    page.click("#alApply")
+    page.wait_for_function("document.getElementById('alSay').textContent.includes('over 6 time points')", timeout=30000)
+    got = page.evaluate("window.BioNucleiStudio.stack.history.at(-1).parameters.shifts_px.map(s => [s.dx, s.dy])")
+    assert np.allclose(got, [[-2 * t, -t] for t in range(6)], atol=0.3)
+
+
+def test_colocalisation_matches_numpy_and_needs_two_channels(page, tmp_path):  # noqa: F811
+    open_sample(page)
+    tool(page, "channelsCard")
+    assert not page.is_visible("#clBox")
+    from scipy import ndimage as ndi
+
+    rng = np.random.default_rng(3)
+    common = ndi.gaussian_filter(rng.random((128, 128)), 2)
+    common = (common - common.min()) / np.ptp(common)
+    a, b = ((2000 * common + rng.normal(0, 60, common.shape) + 300).clip(0).astype(np.uint16) for _ in "ab")
+    tifffile.imwrite(tmp_path / "ab.tif", np.stack([a, b]), imagej=True, metadata={"axes": "CYX"})
+    page.set_input_files("#studioFile", str(tmp_path / "ab.tif"))
+    page.wait_for_function("window.BioNucleiStudio.stack.sizeC === 2")
+    page.click("#clBox summary")
+    page.click("#clRun")
+    row = rows(page, "#clCsv")[0]
+    assert float(row["pearson"]) == pytest.approx(np.corrcoef(a.ravel(), b.ravel())[0, 1], abs=1e-6)
+    assert row["thresholds"] == "Costes" and float(row["m1"]) > 0.8 and int(row["shuffled_at_or_above"]) == 0 and abs(float(row["shuffled_mean"])) < 0.2
+    assert "is not binding" in page.inner_text("#clOut")
+
+
+def test_teach_by_painting_outlines_what_a_threshold_cannot(page, tmp_path):  # noqa: F811
+    """Nuclei with the same mean brightness as the background but a coarser texture."""
+    from scipy import ndimage as ndi
+
+    rng = np.random.default_rng(5)
+    truth, centres = scene(5)
+    img = 800 + rng.normal(0, 40, truth.shape) + np.where(truth, ndi.gaussian_filter(rng.normal(0, 1, truth.shape), 1.6) * 900, 0)
+    tifffile.imwrite(tmp_path / "texture.tif", img.clip(0).astype(np.uint16))
+    page.set_input_files("#studioFile", str(tmp_path / "texture.tif"))
+    page.wait_for_selector("#presetBar:not([hidden])")
+    tool(page, "morphCard")
+    page.click("#teBox summary")
+    page.click("#teLearn")
+    assert "Paint some nuclei" in page.inner_text("#studioMsg")
+
+    def stroke(y, x, dx):
+        b = page.locator("#studioCanvas").bounding_box()
+        k = b["width"] / 256
+        page.mouse.move(b["x"] + (x - dx) * k, b["y"] + y * k)
+        page.mouse.down()
+        page.mouse.move(b["x"] + (x + dx) * k, b["y"] + y * k, steps=4)
+        page.mouse.up()
+
+    page.click("[data-te='1']")
+    for y, x in centres[:6]:
+        stroke(y, x, 6)
+    page.click("[data-te='2']")
+    away = ndi.distance_transform_edt(~truth)  # just outside the nuclei, as the panel asks
+    for y, x in centres[:8]:
+        for dy in (-17, 17):
+            if 4 < y + dy < 251 and away[int(y + dy), max(0, int(x) - 6) : int(x) + 7].min() > 3:
+                stroke(y + dy, x, 6)
+    y, x = np.unravel_index(away.argmax(), away.shape)
+    stroke(y, x, 6)
+    page.click("#teLearn")
+    page.wait_for_function("/\\d+ outlined/.test(document.getElementById('teSay').textContent)", timeout=60000)
+    labels = np.array(page.evaluate("Array.from(window.BioNucleiStudio.objects.labels)")).reshape(truth.shape) > 0
+    dice = 2 * (labels & truth).sum() / (labels.sum() + truth.sum())
+    assert dice > 0.85, dice
+    p = page.evaluate("window.BioNucleiStudio.nucleiTool.result.parameters")
+    assert p["method"] == "pixel classifier" and p["painted_nucleus_pixels"] > 100
+    with page.expect_download() as d:
+        page.click("#teProb")
+    prob = tifffile.imread(d.value.path())
+    assert prob.shape == truth.shape and prob.min() >= 0 and prob.max() <= 1.0001
+
+
+def test_kymograph_of_a_moving_spot_is_a_straight_streak(page, tmp_path):  # noqa: F811
+    yy, xx = np.mgrid[:60, :120]
+    movie = np.stack([100 + 2000 * np.exp(-((xx - 10 - 5 * t) ** 2 + (yy - 30) ** 2) / 8) for t in range(20)]).astype(np.uint16)
+    tifffile.imwrite(tmp_path / "move.tif", movie, imagej=True, metadata={"axes": "TYX"})
+    page.set_input_files("#studioFile", str(tmp_path / "move.tif"))
+    page.wait_for_selector("#presetBar:not([hidden])")
+    page.evaluate("window.BioNucleiStudio.regionTool.add({ type: 'line', x0: 0, y0: 30, x1: 119, y1: 30 })")
+    tool(page, "regionCard")
+    with page.expect_download() as d:
+        page.click("#rgKymo")
+    k = tifffile.imread(d.value.path())
+    assert k.shape == (20, 120) and [int(v) for v in k.argmax(1)] == [10 + 5 * t for t in range(20)]
+    assert page.locator(".rg-kymo").count() == 1

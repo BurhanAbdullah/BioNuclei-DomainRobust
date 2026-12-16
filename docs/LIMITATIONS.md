@@ -13,6 +13,9 @@ This file lists what BioNuclei cannot do, or cannot yet claim. It is updated wit
 - Spatial statistics in Studio work on the centres of nuclei on one plane, without edge correction and without p-values. Crowded fields read as evenly spaced because nuclei cannot overlap.
 - Studio presets are starting points. They have not been validated on real images.
 - Single-molecule tracking in Studio is tested on simulated movies only. It is 2-D, assumes free diffusion, and links can swap where molecules are crowded. It does not localise overlapping molecules, so it is not a tool for dense PALM or STORM images.
+- Studio's alignment is a whole-image shift. It cannot rotate, scale or bend an image.
+- Teach by painting learns from one plane and is tested on synthetic images only. Its displayed error is optimistic, because neighbouring painted pixels are alike.
+- Colocalisation numbers describe overlap of signal, not binding. Studio does not correct for bleed-through.
 - Studio's group comparison counts files as samples. It cannot know whether files share a dish, a slide or an animal.
 - Agreement with SciPy and scikit-image on random inputs shows that Studio's arithmetic is right. It says nothing about biological validity.
 - No learned 3-D model exists. The Studio's 3-D segmentation is a classical threshold method.

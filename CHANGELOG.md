@@ -10,6 +10,9 @@ Notable changes to the website, Image Studio and the Lab. Science results are re
 - **Single molecules** (Experimental): localise, link, diffusion coefficient, one or two populations, MSD. With a simulated movie whose answers are known. The assistant can run it.
 - **Regions** (Tested): rectangle, ellipse, free shape and line, with statistics and profiles.
 - **Image quality** (Tested): saturation, zero pixels, noise, signal to noise and uneven background.
+- **Teach by painting** (Experimental): paint examples and a random forest outlines the rest, the idea of ilastik. Same accuracy as scikit-learn on the same strokes.
+- **Align** (Tested): put channels on one another or remove drift, by whole-image shift.
+- **Colocalisation** (Tested): Pearson, Manders, Costes, Li, and a shuffled control. **Kymograph** along any line in a time-lapse.
 - **Batch** (Experimental): many files with one set of settings, and a comparison of two groups with files as samples.
 
 

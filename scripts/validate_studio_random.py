@@ -32,8 +32,10 @@ from scipy import ndimage as ndi
 from scipy import stats as sps
 from scipy.optimize import least_squares
 from scipy.spatial import cKDTree
+from sklearn.ensemble import RandomForestClassifier
 from scipy.special import erf
 from skimage.feature import graycomatrix, graycoprops
+from skimage import measure as skcoloc
 from skimage.measure import perimeter, regionprops
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -354,6 +356,46 @@ def populations(s, rng):
         near("slow share", r["two"]["slow_share"], m / n, rtol=0, atol=0.1)
 
 
+def alignment(s, rng):
+    n = 2 ** int(rng.integers(1, 9))
+    z = rng.normal(0, 1, (2, n))
+    got = s("fft", re=b64(z[0]), im=b64(z[1]), inverse=False)
+    want = np.fft.fft(z[0] + 1j * z[1])
+    near("Fourier transform", [arr(got[0]), arr(got[1])], [want.real, want.imag], atol=1e-9)
+    h, w = size(rng, 60, 130)
+    big = ndi.gaussian_filter(rng.random((h + 60, w + 60)), 2)
+    big = (big - big.min()) / np.ptp(big) * 1000
+    dx, dy = rng.uniform(-9, 9, 2) if rng.random() < 0.7 else rng.integers(-9, 10, 2).astype(float)
+    # The same scene seen twice through cubic splines, with the second view moved and fresh noise on both.
+    yy, xx = np.mgrid[:h, :w] + 30.0
+    a = ndi.map_coordinates(big, [yy, xx], order=3) + rng.normal(0, 15, (h, w))
+    b = ndi.map_coordinates(big, [yy - dy, xx - dx], order=3) + rng.normal(0, 15, (h, w))
+    r = s("shift", a=b64(a), b=b64(b), w=w, h=h, options={"maxShift": 20})
+    near("shift, to a fifth of a pixel", [r["dx"], r["dy"]], [-dx, -dy], atol=0.2)
+    moved = arr(s("move", plane=b64(a), w=w, h=h, dx=dx, dy=dy), (h, w))
+    near("moved plane", moved, ndi.shift(a, (dy, dx), order=1, cval=0), atol=2e-2)
+
+
+def overlap(s, rng):
+    n = int(rng.integers(200, 4000))
+    base = rng.gamma(1.5, 300, n)
+    a, b = base + rng.normal(0, 100, n) + 500, rng.uniform(-0.5, 1) * base + rng.gamma(2, 200, n) + 800
+    mask = (rng.random(n) < 0.7).astype(np.uint8)
+    ta, tb = float(np.quantile(a, 0.6)), float(np.quantile(b, 0.6))
+    r = s("coloc", a=b64(a), b=b64(b), mask=None, thresholdA=ta, thresholdB=tb)
+    near("pearson", r["pearson"], sps.pearsonr(a, b).statistic, atol=1e-9)
+    near("overlap", r["overlap"], (a * b).sum() / np.sqrt((a**2).sum() * (b**2).sum()), atol=1e-9)
+    near("icq", r["icq"], ((a - a.mean()) * (b - b.mean()) > 0).mean() - 0.5, atol=1e-12)
+    near("manders", [r["m1"], r["m2"]], [a[(a > ta) & (b > tb)].sum() / a[a > ta].sum(), b[(a > ta) & (b > tb)].sum() / b[b > tb].sum()], atol=1e-9)
+    near("scikit-image manders", r["m1"], skcoloc.manders_coloc_coeff(np.where(a > ta, a, 0), b > tb), atol=1e-9)
+    c = s("coloc", a=b64(a), b=b64(b), mask=None)
+    if c["threshold_a"] is not None:  # Costes: at the threshold the correlation below has just reached zero
+        lo = (a <= c["threshold_a"]) | (b <= c["threshold_b"])
+        if c["threshold_a"] > a.min() + 1e-6 * np.ptp(a) and lo.sum() > 50:
+            near("Costes: no correlation below the thresholds", np.corrcoef(a[lo], b[lo])[0, 1], 0, atol=0.05)
+    del mask
+
+
 # ---------- accuracy on synthetic images, recorded and not judged ----------
 def field(rng, touching):
     h = w = 256
@@ -404,6 +446,34 @@ def foci(s, rng):
     return {"f1": r["f1"], "recall": r["recall"], "precision": r["precision"]}
 
 
+def classifier(s, rng):
+    """Textured or dim objects on uneven ground. The same painted pixels and features go to scikit-learn."""
+    h = w = 160
+    yy, xx = np.mgrid[:h, :w]
+    f = ndi.gaussian_filter(rng.random((h, w)), 9)
+    truth = f > np.quantile(f, 0.62)
+    kind = int(rng.integers(3))
+    img = 400 + rng.uniform(0, 1.5) * yy + rng.normal(0, 30, (h, w))
+    if kind == 0:  # brighter
+        img += 70 * truth
+    elif kind == 1:  # same brightness, coarser grain
+        img += np.where(truth, ndi.gaussian_filter(rng.normal(0, 1, (h, w)), 2) * 350, 0)
+    else:  # darker, with bright grains
+        img += np.where(truth, -50 + 260 * (rng.random((h, w)) < 0.08), 0)
+    marks, near_edge = np.zeros((h, w), np.uint8), ndi.binary_dilation(truth) & ~ndi.binary_erosion(truth)
+    for c, where in ((1, truth & ~near_edge), (2, ~truth & ~near_edge)):
+        for k in rng.choice(np.flatnonzero(where), 12, replace=False):
+            y, x = divmod(int(k), w)
+            spot = (np.hypot(yy - y, xx - x) < 4) & where
+            marks[spot] = c
+    r = s("classifier", plane=b64(img), marks=b64(marks), classes=2, w=w, h=h, features=True)
+    p, rest = arr(r["probability"][0], (h, w)), marks == 0
+    X = np.column_stack([arr(c) for c in r["columns"]])
+    ref = RandomForestClassifier(40, max_depth=14, min_samples_leaf=2, class_weight="balanced", random_state=0, n_jobs=1).fit(X[marks.ravel() > 0], marks[marks > 0])
+    mine, theirs = (p > 0.5)[rest] == truth[rest], (ref.predict(X) == 1).reshape(h, w)[rest] == truth[rest]
+    return {"accuracy": mine.mean(), "scikit_learn_accuracy": theirs.mean(), "difference": mine.mean() - theirs.mean()}
+
+
 def molecules(s, rng, D, exposure=0.0):
     """A movie drawn here, not by the Studio: pixels integrate the spot, photons are Poisson, and the spot moves while the shutter is open."""
     w = h = 128
@@ -439,9 +509,10 @@ EXACT = {  # name: (function, cases, reference)
     "damaged": (damaged, 3000, "opens with the right size, or refuses with a reason"), "table": (table, 1000, "Python csv"), "sentences": (sentences, 4000, "assistant rules: no crash, no unasked upload"),
     "spatial": (spatial, 1000, "SciPy"), "gates": (gates, 1000, "NumPy"),
     "region": (region, 1500, "NumPy and SciPy"), "quality": (quality, 600, "NumPy and SciPy"), "spot_fit": (spot_fit, 600, "SciPy least_squares"), "covariance": (covariance, 1000, "NumPy"),
+    "alignment": (alignment, 600, "NumPy, SciPy, and known shifts"), "overlap": (overlap, 1000, "SciPy, scikit-image and NumPy"),
     "populations": (populations, 300, "known mixtures: never split one, find two"),
 }
-MEASURED = {"nuclei_apart": (lambda s, r: segmentation(s, r, False), 400), "nuclei_touching": (lambda s, r: segmentation(s, r, True), 400), "foci": (foci, 400), "molecules_slow": (lambda s, r: molecules(s, r, 0.05), 30), "molecules_fast": (lambda s, r: molecules(s, r, 1.0), 30), "molecules_blurred": (lambda s, r: molecules(s, r, 0.5, 1.0), 30)}
+MEASURED = {"pixel_classifier": (classifier, 40), "nuclei_apart": (lambda s, r: segmentation(s, r, False), 400), "nuclei_touching": (lambda s, r: segmentation(s, r, True), 400), "foci": (foci, 400), "molecules_slow": (lambda s, r: molecules(s, r, 0.05), 30), "molecules_fast": (lambda s, r: molecules(s, r, 1.0), 30), "molecules_blurred": (lambda s, r: molecules(s, r, 0.5, 1.0), 30)}
 
 
 def main(argv=None) -> int:
