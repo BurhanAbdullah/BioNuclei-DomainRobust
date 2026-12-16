@@ -15,10 +15,6 @@ Added:
 - **Presets** for Segmentation and Foci, and your own, kept in this browser. Starting points, not validated settings.
 - Ctrl and the mouse wheel zoom at the pointer, and zooming keeps the middle in place.
 
-Fixed:
-
-- In the dark theme, a table row under the pointer was white text on near white, on every page.
-
 ### Studio: assistant without installing, tracking, layers, layout (16 December 2026)
 
 Added (all Experimental):
@@ -32,7 +28,7 @@ Added (all Experimental):
 Fixed:
 
 - **Zooming in squeezed the image sideways**, because a page rule limited the canvas width. Distances and shapes on screen were wrong while zoomed in. Measurements were never affected: they use the pixels, not the view.
-- The Export button in the top bar had no readable text in the dark theme.
+- The Export button in the top bar had no readable text in the dark theme. A table row under the pointer had the same problem, on every page.
 - **Spots from one image stayed drawn over the next image you opened**, and were matched to its nuclei if you segmented it. Both could mislead. They no longer happen, and a browser test covers them.
 - When per-nucleus counts use nuclei outlined on another file, the Foci panel now says which file.
 - Contrast of the version switch in the dark theme.
