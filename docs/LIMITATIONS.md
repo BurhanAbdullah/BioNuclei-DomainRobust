@@ -37,6 +37,8 @@ This file lists what BioNuclei cannot do, or cannot yet claim. It is updated wit
 
 ## Local runtime
 
+- The assistant picks steps with built-in word rules, or with a local language model that you install. It can inspect, segment, score, and read results. It cannot count foci, measure chromatin or organelles, work in 3-D or track. Unusual wording may not be understood.
+- Circularity in the runtime's and command line's `measurements.csv` uses the pixel-edge outline, where a round nucleus scores about 0.6. The Studio and the Lab's reviews use a smoothed outline, where it scores about 0.9. Do not mix the two.
 - The runtime is Experimental and tested on Linux. macOS and Windows are expected to work through Python but have not been run in CI yet.
 - Encryption at rest protects copies of the workspace, not the running account: any program running as the same user can read the key file.
 - A browser may block a public website from reaching 127.0.0.1, or ask first. Safari is untested.

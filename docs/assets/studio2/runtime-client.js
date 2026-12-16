@@ -27,6 +27,7 @@ export class RuntimeClient {
       r = await this.fetch(this.base + path, { method, headers: h, body, cache: 'no-store', credentials: 'omit', mode: 'cors', signal });
     } catch (e) {
       if (e && e.name === 'AbortError') throw e;
+      if (await localAccess() === 'denied') throw new RuntimeError('Your browser is blocking this page from reaching your computer. Click the icon to the left of the address, allow access to apps on this device (local network access), then check again.', 0);
       throw new RuntimeError('The local runtime is not reachable. Start it with: bionuclei-runtime', 0);
     }
     if (r.status === 401) { this.forget(); throw new RuntimeError('Pair this browser with the runtime again.', 401); }
@@ -88,6 +89,15 @@ export class RuntimeClient {
       await sleep(pollMs);
     }
   }
+}
+
+// Chrome and Edge ask before a website may reach this computer. Returns granted, denied,
+// prompt, or null when the browser has no such setting.
+export async function localAccess() {
+  for (const name of ['loopback-network', 'local-network-access']) {
+    try { return (await navigator.permissions.query({ name })).state; } catch (_) { /* not known to this browser */ }
+  }
+  return null;
 }
 
 function safeSession() {

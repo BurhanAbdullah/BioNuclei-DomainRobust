@@ -375,9 +375,11 @@ def create_app(cfg: RuntimeConfig) -> FastAPI:
             return _err(404, "No such job.")
         if job.state != "succeeded":
             return _err(409, f"That step has not succeeded (state: {job.state}). {job.error or ''}".strip())
-        files = {n: store.read_output(job.id, n) for n in job.outputs if n == "measurements.csv"}
+        # Reading an earlier run: its own files and provenance hold the numbers, not the read step's.
+        source = jobs.get(job.arguments.get("job_id", "")) or job
+        files = {n: store.read_output(source.id, n) for n in source.outputs if n == "measurements.csv"}
         audit("assistant_explain", job=job.id, tool=job.tool)
-        return summarise(job.tool, job.result, files, job.provenance)
+        return summarise(job.tool, job.result, files, source.provenance)
 
     @app.delete("/v1/jobs/{job_id}")
     async def delete_job(job_id: str):

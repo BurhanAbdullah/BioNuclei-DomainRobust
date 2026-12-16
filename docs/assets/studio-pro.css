@@ -18,7 +18,7 @@ body.studio :focus-visible{outline:2px solid var(--st-accent);outline-offset:2px
 /* ---------- application bar ---------- */
 body.studio .ws-bar{height:var(--st-bar-h);padding:0 14px;gap:12px;background:var(--st-panel);border-bottom:1px solid var(--st-line)}
 body.studio .ws-brand img{width:24px;height:24px}
-body.studio .ws-brand{margin-right:10px}
+body.studio .ws-brand{margin-right:10px;flex:none}
 body.studio .ws-brand span{font-size:15px}
 body.studio .ws-nav{gap:2px}
 body.studio .ws-nav a{padding:6px 10px;font-size:13px;border-radius:6px}
@@ -117,7 +117,8 @@ body.studio #viewerCard .st-sliders output{color:var(--st-view-muted);font-varia
 body.studio #viewerCard .st-sliders input[type=range]{width:160px;accent-color:#d9dce3}
 .st-cursor{font-variant-numeric:tabular-nums;font-family:var(--sans);margin-left:auto}
 body.studio #viewerCard .st-viewer-note{margin:0;padding:0 10px 8px;color:var(--st-view-muted);font-size:11.5px}
-.st-scalebar{position:absolute;left:20px;bottom:58px;display:flex;flex-direction:column;align-items:flex-start;gap:3px;padding:6px 8px 4px;border-radius:4px;background:#000000a6;color:#fff;font-size:11.5px;font-weight:600;pointer-events:none;font-variant-numeric:tabular-nums}
+/* In flow with no net height, so it stays on the image whatever rows sit below it. */
+.st-scalebar{position:relative;z-index:2;align-self:flex-start;box-sizing:border-box;height:34px;margin:-46px 0 12px 20px;display:flex;flex-direction:column;align-items:flex-start;gap:3px;padding:6px 8px 4px;border-radius:4px;background:#000000a6;color:#fff;font-size:11.5px;font-weight:600;pointer-events:none;font-variant-numeric:tabular-nums}
 .st-scalebar i{display:block;height:4px;background:#fff;border-radius:1px}
 .st-scalebar[hidden]{display:none}
 .st-grip{position:absolute;top:0;bottom:0;right:-11px;width:10px;cursor:col-resize;z-index:3;display:none}
@@ -164,7 +165,7 @@ body.st-fullscreen #viewerCard .st-canvas-wrap{height:auto}
   body.studio .st-tools li>a>span,body.studio .st-tools .st-planned>span,body.studio .st-tools .st-planned em,body.studio .st-group,body.studio .st-rail-note,body.studio .st-rail-toggle{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
   body.studio .st-tools li>a,body.studio .st-tools .st-planned{justify-content:center;padding:0}
   body.studio #viewerCard .st-canvas-wrap{max-height:70vh}
-  body.studio .ws-nav a:not([aria-current]){display:none}
+  body.studio .ws-nav{display:none} /* the version switch beside it already names this page */
   .st-chip span{display:none}
   #chipModel[data-state="unchecked"]{display:none}
 }
@@ -246,8 +247,8 @@ body.studio.has-image .st-versions{display:none}
 .rt-cmd,.rt-prov{margin:6px 0;padding:8px 10px;border-radius:5px;background:var(--st-bg);font-size:12px;line-height:1.5;white-space:pre-wrap;word-break:break-all;max-height:260px;overflow:auto}
 .rt-modes{border:1px solid var(--st-line);border-radius:6px;margin:10px 0;padding:6px 10px 8px;display:grid;gap:4px}
 .rt-modes legend{font-size:12px;font-weight:600;color:var(--st-muted);padding:0 4px}
-.rt-modes label{display:flex;gap:8px;align-items:baseline;font-size:13px}
-.rt-modes small{color:var(--st-muted)}
+.rt-modes label{display:flex;gap:8px;align-items:baseline;font-size:13px;white-space:nowrap}
+.rt-modes small{color:var(--st-muted);white-space:normal}
 .rt-modes .is-planned{color:var(--st-muted)}
 .rt-tools{list-style:none;margin:4px 0 8px;padding:0;display:grid;gap:6px}
 .rt-tools li{padding:6px 8px;border:1px solid var(--st-line);border-radius:5px;font-size:12.5px}
@@ -283,3 +284,12 @@ body.studio:not(.has-image) #runtimeCard{max-width:760px;margin-left:auto;margin
 .st-verswitch a:not([aria-current]):hover{background:var(--st-bg);color:var(--st-ink)}
 @media (max-width:640px){.st-verswitch a small{display:none}}
 @media (max-width:420px){body.studio .ws-brand span{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}}
+.rt-need{margin:8px 0;padding:8px 10px;border-left:3px solid var(--st-accent);background:var(--st-bg);border-radius:4px;font-size:13px}
+.rt-examples{display:flex;flex-wrap:wrap;gap:5px;margin:0 0 8px}
+.rt-example{padding:3px 9px;border:1px solid var(--st-line-2);border-radius:5px;background:none;color:var(--st-muted);font:inherit;font-size:12px;cursor:pointer;text-align:left}
+.rt-example:hover{border-color:var(--st-accent);color:var(--st-ink)}
+.rt-truth{margin:0 0 6px;font-size:13px}
+.rt-truth summary{cursor:pointer}
+.rt-truth label{display:grid;gap:3px;margin:4px 0}
+.rt-truth small{color:var(--st-muted)}
+.rt-truth input{font-size:12px;max-width:100%}

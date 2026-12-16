@@ -4,7 +4,7 @@
 import { readTiff } from './tiff.js?v=ac117b5aeb';
 import { getPlane, planeStats, describe, StudioError, typeRange, SOFTWARE } from './stack.js?v=6bec6dc6d3';
 import { mountTour } from './tour.js?v=87a59a6e31';
-import { mountWorkstation } from './workstation.js?v=fced9d7d8e';
+import { mountWorkstation } from './workstation.js?v=4af4be1834';
 import { buildSession, parseSession, replaySession } from './session.js?v=aa62b36daf';
 import { runTask } from './offload.js?v=d4ccd32c14';
 import { crop, cropZT, splitChannel, mergeChannels, reinterpretPages, project, backgroundPreview, BACKGROUND_METHODS, estimateSeconds } from './ops.js?v=3511a9de80';
@@ -218,8 +218,11 @@ function fitScale() {
   const s = viewStack(), wrap = $('canvasWrap');
   // On wide screens the viewer has a fixed height, so fit to it. Elsewhere the page scrolls.
   const boxed = window.matchMedia('(min-width:1200px)').matches && wrap.clientHeight > 200;
-  const availW = Math.max(100, wrap.clientWidth - (boxed ? 24 : 0));
-  const availH = boxed ? wrap.clientHeight - 24 : Math.max(200, window.innerHeight * 0.7);
+  const css = getComputedStyle(wrap), px = v => parseFloat(v) || 0, cap = px(css.maxHeight);
+  const padX = px(css.paddingLeft) + px(css.paddingRight), padY = px(css.paddingTop) + px(css.paddingBottom);
+  const availW = Math.max(100, wrap.clientWidth - padX);
+  // Below that width the viewer grows to a maximum height. Fit stays inside it, so nothing scrolls.
+  const availH = boxed ? wrap.clientHeight - padY : Math.max(200, Math.min(window.innerHeight * 0.7, (cap || Infinity) - padY));
   return Math.min(availW / s.width, availH / s.height);
 }
 function currentScale() { return state.zoom ?? fitScale(); }
@@ -601,10 +604,10 @@ wire();
 setStep('open');
 document.documentElement.dataset.studio = SOFTWARE;
 // Morphology mounts first so that its objects can feed the foci panel.
-import('./morph-ui.js?v=2a8228d216').then(m => m.mount(studio, $('morphMount'))).catch(e => {
+import('./morph-ui.js?v=7258a57c08').then(m => m.mount(studio, $('morphMount'))).catch(e => {
   $('morphMount').innerHTML = '<p class="st-note">The morphology module could not be loaded. Reload the page to try again.</p>';
   console.error(e);
-}).finally(() => import('./foci-ui.js?v=e883ff940a').then(m => m.mount(studio, $('fociMount'))).catch(e => {
+}).finally(() => import('./foci-ui.js?v=89747bbc65').then(m => m.mount(studio, $('fociMount'))).catch(e => {
   $('fociMount').innerHTML = '<p class="st-note">The foci module could not be loaded. Reload the page to try again.</p>';
   console.error(e);
 }));

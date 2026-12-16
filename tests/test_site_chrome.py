@@ -59,7 +59,7 @@ def test_homepage_passes_the_deploy_time_website_check() -> None:
 
 def test_how_it_works_recordings_are_real_files_with_posters_and_captions() -> None:
     """Recordings exist, stay small, never autoplay, and each has a poster and a caption."""
-    pages = {"index.html": 2, "bionuclei.html": 2, "bionuclei-lab.html": 1}
+    pages = {"index.html": 2, "bionuclei.html": 2, "bionuclei-lab.html": 1, "studio2-guide.html": 1}
     for page, expected in pages.items():
         html = (DOCS / page).read_text(encoding="utf-8")
         videos = re.findall(r"<video[^>]*>.*?</video>", html, re.S)
@@ -91,3 +91,11 @@ def test_every_library_image_has_a_recorded_source_and_licence() -> None:
     for page in DOCS.glob("*.html"):
         for src in re.findall(r'src="assets/library/([^"]+)"', page.read_text(encoding="utf-8")):
             assert src in records, f"{page.name} shows {src}, which has no provenance record"
+
+
+def test_sitemap_lists_only_pages_that_exist() -> None:
+    base = "https://burhanabdullah.github.io/BioNuclei-OpenLab/"
+    urls = re.findall(r"<loc>([^<]+)</loc>", (DOCS / "sitemap.xml").read_text(encoding="utf-8"))
+    missing = [u for u in urls if not (DOCS / (u.removeprefix(base) or "index.html")).is_file()]
+    assert not missing, missing
+    assert {base + p for p in ("bionuclei-studio.html", "bionuclei-studio2.html", "studio2-guide.html", "bionuclei-lab.html")} <= set(urls)

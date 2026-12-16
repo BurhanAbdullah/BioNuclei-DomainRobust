@@ -90,7 +90,7 @@ export function mount(studio, root) {
           <span class="ws-muted">Every add, remove and reassignment is listed in the results file.</span>
         </div>
         <div class="st-op" id="spotInspector" hidden>
-          <h3 id="inspTitle">Spot</h3>
+          <h3 id="spotTitle">Spot</h3>
           <dl class="st-meta" id="inspList"></dl>
           <div class="st-row">
             <label>Nucleus <input id="inspNucleus" type="number" min="0" step="1" title="0 means outside any nucleus"></label>
@@ -319,7 +319,7 @@ export function mount(studio, root) {
     const sp = st.selected, box = q('#spotInspector');
     box.hidden = !sp;
     if (!sp) return;
-    q('#inspTitle').textContent = `Spot ${sp.id}`;
+    q('#spotTitle').textContent = `Spot ${sp.id}`;
     q('#inspList').innerHTML = INSPECT_FIELDS.filter(([k]) => sp[k] != null).map(([k, l]) => `<dt>${l}</dt><dd>${escapeHtml(fmt(sp[k]))}</dd>`).join('');
     q('#inspNucleus').value = sp.nucleus_id ?? 0;
     q('#inspAssign').disabled = !st.nuclei;

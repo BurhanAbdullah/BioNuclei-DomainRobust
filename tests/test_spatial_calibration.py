@@ -220,3 +220,17 @@ def test_extracted_plane_stays_uncalibrated_without_calibration(tmp_path):
     tifffile.imwrite(source, np.random.default_rng(1).integers(0, 4000, (64, 64), dtype=np.uint16))
     recognize_tiff(source, plane)
     assert read_spatial_calibration(plane) is None
+
+
+@pytest.mark.parametrize("dpi", [72, 96, 150, 300, 600])
+def test_default_print_resolutions_are_not_a_pixel_size(tmp_path, dpi):
+    # The public BBBC039 sample says 72 dpi, which would be 352.8 µm per pixel.
+    path = tmp_path / "print.tif"
+    tifffile.imwrite(path, np.zeros((8, 8), dtype=np.uint16), resolution=(dpi, dpi), resolutionunit="INCH", metadata=None)
+    assert read_spatial_calibration(path) is None
+
+
+def test_a_real_per_inch_resolution_is_still_read(tmp_path):
+    path = tmp_path / "scope.tif"
+    tifffile.imwrite(path, np.zeros((8, 8), dtype=np.uint16), resolution=(25400 / 0.2, 25400 / 0.2), resolutionunit="INCH", metadata=None)
+    assert read_spatial_calibration(path).x_um == pytest.approx(0.2, rel=1e-3)

@@ -9,7 +9,7 @@ Image Studio is the browser workspace at `bionuclei-studio.html`. It opens micro
 
 On screens 1200 pixels wide or more the Studio works like a desktop application, in three parts.
 
-- **Tool rail** on the left, grouped as Project, Image, Analysis, View and Output. It highlights the tool in view and opens a collapsed tool when clicked. It collapses to icons with the arrow at its top or the `[` key, and remembers that choice. Tracking and the assistant are marked Planned and do nothing yet.
+- **Tool rail** on the left, grouped as Project, Image, Analysis, View and Output. It highlights the tool in view and opens a collapsed tool when clicked. It collapses to icons with the arrow at its top or the `[` key, and remembers that choice. Tracking is marked Planned and does nothing yet. The assistant is in Studio 2.0, because it runs on your computer.
 - **Viewer** in the centre, on a dark background, always in view. The toolbar has crop selection, zoom, Fit, 1:1 (one image pixel per screen pixel), overlays on or off, and full screen. Below the image are the Z and time sliders and the pixel readout. A scale bar appears when the file records a pixel size in µm, and it follows the zoom. Files without a pixel size get no scale bar.
 - **Tool panels** on the right, which scroll beside the viewer. Each panel collapses to its title and remembers that. Moving keyboard focus into a collapsed panel opens it. Drag the edge of the viewer, or focus it and press the arrow keys, to change the panel width.
 

@@ -108,7 +108,8 @@ function mountProfessionalShell(studio, doc, { setCurrent, byTarget }) {
     const sync = () => {
       // The panel's placeholder text is not a check: only read it once the trained model was chosen.
       const panel = doc.getElementById('morphServer');
-      if (!panel || panel.hidden) return;
+      // A check already under way still reports its answer, even if another method is chosen meanwhile.
+      if (!panel || (panel.hidden && chip.dataset.state !== 'checking')) return;
       const t = el.textContent || '';
       let state = 'unchecked', text = 'Trained model: not checked';
       if (/checking/i.test(t)) { state = 'checking'; text = 'Trained model: checking'; }
