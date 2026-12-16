@@ -55,7 +55,7 @@ def arr(v, shape=None) -> np.ndarray:
 
 class Studio:
     def __init__(self):
-        self.p = subprocess.Popen(["node", "--import", "./tests/js/register.mjs", "tests/js/random_worker.mjs"], cwd=ROOT, stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True)
+        self.p = subprocess.Popen(["node", "--import", "./tests/js/register.mjs", "tests/js/random_worker.mjs"], cwd=ROOT, stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True, encoding="utf-8")
         self.ops = json.loads(self.p.stdout.readline())["ops"]
         self.ms = 0.0
 
