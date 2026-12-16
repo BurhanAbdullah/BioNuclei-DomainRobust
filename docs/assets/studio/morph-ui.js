@@ -3,13 +3,13 @@
 // their shape, correct them by hand and export the results.
 
 import { paintLine, fillAt } from './paint.js?v=8e370e8593';
-import { MODELS, checkServer, runServerModel } from './models.js?v=bc269f7737';
+import { MODELS, checkServer, runServerModel } from './models.js?v=4d6abb67e8';
 import { segmentClassical, segment3d, measureObjects, measureObjects3d, deleteObject, mergeObjects, splitObject, relabel, SHAPE_DEFINITIONS } from './morphology.js?v=ca087d5b5f';
 import { label } from './labels.js?v=069e3be880';
-import { readTiff } from './tiff.js?v=e6e2950350';
+import { readTiff } from './tiff.js?v=25e6e06082';
 import { getPlane, makeStack, SOFTWARE, StudioError, plural } from './stack.js?v=80ede77285';
-import { toCsv, writeTiff } from './export.js?v=d660ddb481';
-import { parseFilter, sortRows, toCsv as rowsToCsv } from './results-table.js?v=0e506f9d61';
+import { toCsv, writeTiff } from './export.js?v=489f05db26';
+import { parseFilter, sortRows, toCsv as rowsToCsv } from './results-table.js?v=776b9b9720';
 
 const html = String.raw;
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);

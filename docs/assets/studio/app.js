@@ -1,18 +1,18 @@
 // Image Studio page controller. Wires the interface to the tested engine
 // modules. All processing happens in this browser tab.
 
-import { readTiff } from './tiff.js?v=e6e2950350';
+import { readTiff } from './tiff.js?v=25e6e06082';
 import { getPlane, planeStats, describe, StudioError, typeRange, SOFTWARE, plural } from './stack.js?v=80ede77285';
 import { mountTour } from './tour.js?v=87a59a6e31';
 import { mountLayers } from './layers.js?v=ab569551fd';
-import { mountPalette } from './palette.js?v=e35e31f893';
+import { mountPalette } from './palette.js?v=5082753c7f';
 import { mountWorkstation } from './workstation.js?v=4af4be1834';
 import { buildSession, parseSession, replaySession } from './session.js?v=f33b2979f6';
 import { runTask } from './offload.js?v=a07536522e';
 import { crop, cropZT, splitChannel, mergeChannels, reinterpretPages, project, backgroundPreview, BACKGROUND_METHODS, estimateSeconds } from './ops.js?v=773b21e56b';
 import { renderComposite, histogram, autoRange, windowFromBC, bcFromWindow } from './display.js?v=62d025bec9';
 import { renderFigure } from './figure.js?v=e120c97f7a';
-import { writeTiff, provenanceJson } from './export.js?v=d660ddb481';
+import { writeTiff, provenanceJson } from './export.js?v=489f05db26';
 
 const $ = id => document.getElementById(id);
 const state = { original: null, current: null, versions: [], redo: [], compare: false, compareDisplay: null, display: [], z: 0, t: 0, zoom: null, cropping: false, sel: null, bgPreview: false, previewCache: null, listeners: [] };
@@ -624,22 +624,22 @@ wire();
 setStep('open');
 document.documentElement.dataset.studio = SOFTWARE;
 // Morphology mounts first so that its objects can feed the foci panel.
-import('./morph-ui.js?v=d4548b17fe').then(m => m.mount(studio, $('morphMount'))).catch(e => {
+import('./morph-ui.js?v=90e1c2c4b5').then(m => m.mount(studio, $('morphMount'))).catch(e => {
   $('morphMount').innerHTML = '<p class="st-note">The morphology module could not be loaded. Reload the page to try again.</p>';
   console.error(e);
-}).finally(() => import('./foci-ui.js?v=dcf7753ebd').then(m => m.mount(studio, $('fociMount'))).catch(e => {
+}).finally(() => import('./foci-ui.js?v=51ac095759').then(m => m.mount(studio, $('fociMount'))).catch(e => {
   $('fociMount').innerHTML = '<p class="st-note">The foci module could not be loaded. Reload the page to try again.</p>';
   console.error(e);
 }));
-import('./chromatin-ui.js?v=237716b94c').then(m => m.mount(studio, $('chromatinMount'))).catch(e => {
+import('./chromatin-ui.js?v=731f8220d8').then(m => m.mount(studio, $('chromatinMount'))).catch(e => {
   $('chromatinMount').innerHTML = '<p class="st-note">The chromatin module could not be loaded. Reload the page to try again.</p>';
   console.error(e);
 });
-import('./organelle-ui.js?v=9cca4cf160').then(m => m.mount(studio, $('organelleMount'))).catch(e => {
+import('./organelle-ui.js?v=516b736357').then(m => m.mount(studio, $('organelleMount'))).catch(e => {
   $('organelleMount').innerHTML = '<p class="st-note">The organelle module could not be loaded. Reload the page to try again.</p>';
   console.error(e);
 });
-import('./track-ui.js?v=d9812092a3').then(m => m.mount(studio, $('trackMount'))).catch(e => {
+import('./track-ui.js?v=5d13b76c46').then(m => m.mount(studio, $('trackMount'))).catch(e => {
   $('trackMount').innerHTML = '<p class="st-note">The tracking module could not be loaded. Reload the page to try again.</p>';
   console.error(e);
 });

@@ -4,6 +4,21 @@ Notable changes to the website, Image Studio and the Lab. Science results are re
 
 ## Unreleased
 
+### TIFF reading, found by 15,400 random tests (16 December 2026)
+
+Fixed in Image Studio and the Lab previews:
+
+- **Some LZW-compressed TIFFs opened with wrong pixel values and no message.** Files written by Python's `tifffile` with LZW were affected when a strip held more than about 4 kB of data. Files written by libtiff were read correctly. If you measured such a file in Studio before this date, open it again and repeat the measurement. The analysis server and the `bionuclei` command use another reader and were not affected.
+- TIFFs with a compression the Studio cannot read (ZSTD, LZMA, JPEG 2000, WebP, LERC) opened as a blank or wrong image. They are now refused with a reason. The older number for Deflate is now read.
+- A damaged TIFF could freeze the tab or use up its memory. Sizes, page lists and tags are now checked first.
+- A carriage return inside a cell broke the row in CSV files.
+
+Added: `scripts/validate_studio_random.py` compares the Studio with SciPy, scikit-image, NumPy, tifffile and Python's csv on random inputs. Record: `docs/validation/studio_random.json`.
+
+### Install app, in every browser (16 December 2026)
+
+- The **Install app** button was shown only when Chrome or Edge offered it, so people on Safari, iPhone and Firefox never saw it, and Studio and the Lab had none. It now shows on every page until BioNuclei runs as an installed app. Where the browser has no install window, it lists the clicks that do it.
+
 ### Studio: assistant without installing, tracking, layers, layout (16 December 2026)
 
 Added (all Experimental):

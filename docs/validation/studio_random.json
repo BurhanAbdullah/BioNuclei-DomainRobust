@@ -1,0 +1,145 @@
+{
+  "what": "Image Studio's own JavaScript on random inputs, against independent references",
+  "seed": 20261216,
+  "cases": 15400,
+  "agree": 15400,
+  "exact": {
+    "shape": {
+      "cases": 400,
+      "agree": 400,
+      "reference": "scikit-image and NumPy",
+      "seconds": 3.1,
+      "failures": []
+    },
+    "components": {
+      "cases": 1000,
+      "agree": 1000,
+      "reference": "SciPy",
+      "seconds": 0.4,
+      "failures": []
+    },
+    "filters": {
+      "cases": 1000,
+      "agree": 1000,
+      "reference": "SciPy",
+      "seconds": 0.9,
+      "failures": []
+    },
+    "distance": {
+      "cases": 1000,
+      "agree": 1000,
+      "reference": "SciPy",
+      "seconds": 0.8,
+      "failures": []
+    },
+    "opening": {
+      "cases": 500,
+      "agree": 500,
+      "reference": "SciPy",
+      "seconds": 0.4,
+      "failures": []
+    },
+    "texture": {
+      "cases": 500,
+      "agree": 500,
+      "reference": "scikit-image",
+      "seconds": 0.5,
+      "failures": []
+    },
+    "groups": {
+      "cases": 1500,
+      "agree": 1500,
+      "reference": "SciPy",
+      "seconds": 2.1,
+      "failures": []
+    },
+    "tiff": {
+      "cases": 1500,
+      "agree": 1500,
+      "reference": "tifffile, read and written back",
+      "seconds": 2.9,
+      "failures": []
+    },
+    "damaged": {
+      "cases": 3000,
+      "agree": 3000,
+      "reference": "opens with the right size, or refuses with a reason",
+      "seconds": 3.8,
+      "failures": []
+    },
+    "table": {
+      "cases": 1000,
+      "agree": 1000,
+      "reference": "Python csv",
+      "seconds": 0.6,
+      "failures": []
+    },
+    "sentences": {
+      "cases": 4000,
+      "agree": 4000,
+      "reference": "assistant rules: no crash, no unasked upload",
+      "seconds": 0.8,
+      "failures": []
+    }
+  },
+  "measured_on_synthetic_images": {
+    "nuclei_apart": {
+      "images": 400,
+      "f1_iou50": {
+        "p5": 0.875,
+        "median": 1.0,
+        "p95": 1.0
+      },
+      "count_error": {
+        "p5": 0.0,
+        "median": 0.0,
+        "p95": 0.1429
+      }
+    },
+    "nuclei_touching": {
+      "images": 400,
+      "f1_iou50": {
+        "p5": 0.8962,
+        "median": 1.0,
+        "p95": 1.0
+      },
+      "count_error": {
+        "p5": 0.0,
+        "median": 0.0,
+        "p95": 0.1111
+      }
+    },
+    "foci": {
+      "images": 400,
+      "f1": {
+        "p5": 0.9564,
+        "median": 1.0,
+        "p95": 1.0
+      },
+      "recall": {
+        "p5": 0.9167,
+        "median": 1.0,
+        "p95": 1.0
+      },
+      "precision": {
+        "p5": 1.0,
+        "median": 1.0,
+        "p95": 1.0
+      }
+    }
+  },
+  "limits": [
+    "Inputs are random or drawn, not real microscopy.",
+    "Agreement with SciPy or scikit-image shows the arithmetic is right, not that a measurement is biologically valid.",
+    "Accuracy figures describe these synthetic images only."
+  ],
+  "versions": {
+    "python": "3.13.18",
+    "numpy": "2.5.3",
+    "scipy": "1.18.1",
+    "scikit-image": "0.26.0",
+    "tifffile": "2026.9.20",
+    "node": "v22.23.5"
+  },
+  "seconds": 77
+}

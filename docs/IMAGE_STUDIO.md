@@ -450,6 +450,23 @@ Detection on a 256 × 256 image takes 40 to 70 ms on the test machine (Node 22, 
 
 3-D LoG takes 0.9 s on 256 × 256 × 20 and 3.9 s on 512 × 512 × 30, with about 120 MiB extra memory. These operations run on the page's main thread, so the page pauses while they work. The browser test also runs the full workflow on a synthetic two-channel image and checks that per-nucleus counts equal the known answer.
 
+### Random tests
+
+`python scripts/validate_studio_random.py` sends 15,400 random inputs through the Studio's own code and compares each answer with an independent reference. Record: [`validation/studio_random.json`](validation/studio_random.json). Seeds are fixed, so any case can be repeated. A short version runs with every test run.
+
+| Checked | Cases | Reference |
+|---|---|---|
+| Shape and intensity per object | 400 images | scikit-image, NumPy |
+| Connected components, filters, distance map, grey opening | 3,500 | SciPy |
+| Texture | 500 | scikit-image |
+| Welch, Mann-Whitney, Hedges' g | 1,500 | SciPy |
+| TIFF read and written back, 4 compressions, 3 pixel types, both byte orders | 1,500 | tifffile |
+| Damaged TIFFs | 3,000 | Opens at the declared size, or is refused with a reason |
+| CSV cells | 1,000 | Python csv |
+| Assistant requests | 4,000 | No crash, no upload that was not asked for, none in Agentic mode |
+
+This shows that the arithmetic is right. It does not show that a measurement is valid on real cells. The record also holds accuracy on 1,200 drawn images, which describes those images only.
+
 ## Filter cross-checks
 
 The image filters are checked against scipy and scikit-image in `tests/test_studio_reference.py`: Gaussian filter and Laplacian of Gaussian at σ 0.8, 1.5 and 3, connected components, Otsu threshold, ball erosion, rolling-ball opening, square opening and every projection.

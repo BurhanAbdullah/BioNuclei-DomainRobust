@@ -1,0 +1,48 @@
+// Answers one JSON request per line with one JSON line, so scripts/validate_studio_random.py can run
+// thousands of random cases through the Studio's own code without starting Node each time.
+import { createInterface } from 'node:readline';
+import { loadUTIF } from './load_utif.mjs';
+import { readTiff } from '../../docs/assets/studio/tiff.js';
+import { writeTiff, toCsv } from '../../docs/assets/studio/export.js';
+import { StudioError } from '../../docs/assets/studio/stack.js';
+import { squareOpening } from '../../docs/assets/studio/ops.js';
+import { gaussianLaplace, gaussianFilter, detect, matchSpots } from '../../docs/assets/studio/foci.js';
+import { label } from '../../docs/assets/studio/labels.js';
+import { measureObjects, distanceTransform, segmentClassical } from '../../docs/assets/studio/morphology.js';
+import { glcmFeatures } from '../../docs/assets/studio/chromatin.js';
+import { welchT, mannWhitney, hedgesG } from '../../docs/assets/studio/stats.js';
+import { planRequest, agentPlan } from '../../docs/assets/studio2/assistant-rules.js';
+
+console.log = () => {}; // the decoder prints warnings, and standard output carries the answers
+const UTIF = loadUTIF();
+const TYPES = { f8: Float64Array, f4: Float32Array, i4: Int32Array, u1: Uint8Array, u2: Uint16Array };
+const get = ([t, b]) => { const r = Buffer.from(b, 'base64'); return new TYPES[t](r.buffer.slice(r.byteOffset, r.byteOffset + r.byteLength)); };
+const put = a => { const t = Object.keys(TYPES).find(k => a instanceof TYPES[k]); return [t, Buffer.from(a.buffer, a.byteOffset, a.byteLength).toString('base64')]; };
+const bytes = b => { const r = Buffer.from(b, 'base64'); return r.buffer.slice(r.byteOffset, r.byteOffset + r.byteLength); };
+const shape = s => ({ ok: true, width: s.width, height: s.height, sizeC: s.sizeC, sizeZ: s.sizeZ, sizeT: s.sizeT, dtype: s.dtype, sizes: s.planes.map(p => p.length) });
+
+const ops = {
+  measure: q => measureObjects(get(q.labels), q.count, q.w, q.h, { planes: [get(q.plane)], channelNames: ['c'] }),
+  label: q => { const r = label(get(q.mask), q.w, q.h); return { count: r.count, labels: put(r.labels) }; },
+  gaussian: q => put((q.laplace ? gaussianLaplace : gaussianFilter)(get(q.plane), q.w, q.h, q.sigma)),
+  distance: q => put(distanceTransform(get(q.mask), q.w, q.h)),
+  opening: q => put(squareOpening(get(q.plane), q.w, q.h, q.size)),
+  glcm: q => glcmFeatures(get(q.q), get(q.mask), q.w, q.h, q.levels),
+  stats: q => ({ welch: welchT(q.a, q.b), mwu: mannWhitney(q.a, q.b), g: hedgesG(q.a, q.b) }),
+  csv: q => toCsv(q.rows, q.columns),
+  tiff: async q => { const s = await readTiff(bytes(q.file), { UTIF, name: 'r.tif' }); return { ...shape(s), planes: s.planes.map(p => put(p)), again: q.write ? Buffer.from(writeTiff(s)).toString('base64') : null }; },
+  damaged: async q => { try { return shape(await readTiff(bytes(q.file), { UTIF, name: 'd.tif' })); } catch (e) { return { ok: false, typed: e instanceof StudioError, message: String(e.message), stack: String(e.stack).slice(0, 300) }; } },
+  segment: q => { const r = segmentClassical(get(q.plane), q.w, q.h, q.options || {}); return { count: r.count, labels: put(Int32Array.from(r.labels)) }; },
+  foci: q => { const r = detect(get(q.plane), q.w, q.h, q.options); return matchSpots(r.spots, q.truth, q.dist); },
+  assistant: q => ({ plan: planRequest(q.text, q.ctx), again: planRequest(q.text, q.ctx), agent: agentPlan(q.text, q.ctx) }),
+};
+for (const [name, url] of [['phenotype', '../../docs/assets/studio/phenotype.js']]) {
+  try { const m = await import(url); ops.spatial = q => m.spatialStats(q.points, q); ops.classify = q => m.classify(q.rows, q.gates); } catch { ops[name] = null; } // not in every version
+}
+process.stdout.write(JSON.stringify({ ops: Object.keys(ops).filter(k => ops[k]) }) + '\n');
+for await (const line of createInterface({ input: process.stdin })) {
+  const q = JSON.parse(line), t = performance.now(); let out;
+  try { out = { result: await ops[q.op](q) }; } catch (e) { out = { error: String(e.stack).slice(0, 600) }; }
+  out.ms = performance.now() - t;
+  process.stdout.write(JSON.stringify(out, (k, v) => (Number.isNaN(v) ? null : v)) + '\n');
+}

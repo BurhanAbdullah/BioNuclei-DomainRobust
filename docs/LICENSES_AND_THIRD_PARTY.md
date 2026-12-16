@@ -6,7 +6,7 @@ BioNuclei's own code is MIT (`LICENSE`). This file lists what BioNuclei ships or
 
 | Component | Version | Licence | File | Used by |
 |---|---|---|---|---|
-| UTIF.js (Photopea) | 3.1.0 | MIT | `docs/assets/vendor/UTIF-3.1.0.js`, licence `UTIF-LICENSE.txt` | Image Studio, Lab previews |
+| UTIF.js (Photopea) | 3.1.0, with changes marked "BioNuclei change" in the file | MIT | `docs/assets/vendor/UTIF-3.1.0.js`, licence `UTIF-LICENSE.txt` | Image Studio, Lab previews |
 | pako (inflate) | 1.0.11 | MIT | `docs/assets/vendor/pako_inflate-1.0.11.min.js`, licence `pako-LICENSE.txt` | Compressed TIFF decoding |
 | supabase-js | 2.120.0 | MIT | `docs/assets/vendor/supabase-js-2.120.0.js`, licence `supabase-js-LICENSE.txt`. Taken from the npm package, whose SHA-512 matched the registry | Account sign-in on the analysis page |
 | Red Hat Text | variable, latin, from @fontsource-variable/red-hat-text 5.3.1 | SIL Open Font License 1.1 | `docs/assets/fonts/LICENSE-red-hat-text.txt` | Site text |
