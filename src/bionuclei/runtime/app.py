@@ -19,6 +19,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import logging
 import os
 import platform
 import secrets
@@ -95,8 +96,24 @@ class PairRequest(BaseModel):
     code: str
 
 
+log = logging.getLogger("bionuclei.runtime")
+
+
 def _err(status: int, message: str) -> JSONResponse:
     return JSONResponse({"error": message}, status_code=status)
+
+
+def _bad_request(exc: Exception) -> JSONResponse:
+    """Say which field was wrong without echoing exception text, inputs or tracebacks."""
+    problems = []
+    if isinstance(exc, ValidationError):
+        for e in exc.errors(include_input=False, include_url=False, include_context=False):
+            field = ".".join(str(p) for p in e.get("loc", ())) or "body"
+            problems.append({"field": field, "problem": str(e.get("type", "invalid"))})
+    else:
+        problems.append({"field": "body", "problem": "not_json"})
+    return JSONResponse({"error": "Bad request: " + ", ".join(f"{p['field']} ({p['problem']})" for p in problems),
+                         "problems": problems}, status_code=400)
 
 
 def create_app(cfg: RuntimeConfig) -> FastAPI:
@@ -228,8 +245,8 @@ def create_app(cfg: RuntimeConfig) -> FastAPI:
     async def delete_image(image_id: str):
         try:
             found = store.delete_image(image_id)
-        except ValueError as exc:
-            return _err(400, str(exc))
+        except ValueError:
+            return _err(400, "Not a valid image id.")
         audit("image_deleted", image_id=image_id, found=found)
         return {"deleted": found}
 
@@ -258,11 +275,18 @@ def create_app(cfg: RuntimeConfig) -> FastAPI:
             job.result = _scrub_paths(job.result, call_dir)
             job.state = "succeeded"
         except CallCancelled as exc:
-            job.state, job.error = "cancelled", str(exc)
-        except (ToolCallError, FileNotFoundError, ValueError) as exc:
-            job.state, job.error = "failed", str(exc)
-        except Exception as exc:  # report, never crash the runtime
-            job.state, job.error = "failed", f"{type(exc).__name__}: {exc}"
+            job.state, job.error = "cancelled", _scrub_paths(str(exc), call_dir)
+        except ToolCallError as exc:  # messages written for the user, by the runtime or the BioMCP tool
+            job.state, job.error = "failed", _scrub_paths(str(exc), call_dir)[:500]
+        except FileNotFoundError:
+            log.warning("job %s: missing file", job.id, exc_info=True)
+            job.state, job.error = "failed", "A file this step needs is missing. Send the image again."
+        except ValueError:
+            log.warning("job %s: input rejected", job.id, exc_info=True)
+            job.state, job.error = "failed", "The step's input was not accepted. Details are in the runtime's log."
+        except Exception:  # report, never crash the runtime; the traceback stays in the local log
+            log.exception("job %s failed", job.id)
+            job.state, job.error = "failed", "The step failed unexpectedly. Details are in the runtime's log."
         finally:
             job.outputs = store.seal_outputs(job.id, out_dir)
             shutil.rmtree(call_dir, ignore_errors=True)  # the decrypted inputs go too
@@ -276,14 +300,14 @@ def create_app(cfg: RuntimeConfig) -> FastAPI:
         try:
             body = JobRequest.model_validate(await request.json())
         except (ValidationError, ValueError) as exc:
-            return _err(400, f"Bad request: {exc}")
+            return _bad_request(exc)
         spec = TOOLS.get(body.tool)
         if spec is None:
             return _err(404, f"No tool named {body.tool!r} is available from the browser.")
         try:
             args = spec.args.model_validate(body.arguments)
         except ValidationError as exc:
-            return _err(422, "; ".join(f"{'.'.join(map(str, e['loc']))}: {e['msg']}" for e in exc.errors()))
+            return _err(422, "; ".join(f"{'.'.join(map(str, e['loc']))}: {e['msg']}" for e in exc.errors(include_input=False, include_url=False)))
         if spec.permission == "compute" and not body.approved:
             return _err(403, f"{spec.title} needs your approval before it runs.")
         if sum(j.state in ("queued", "running") for j in jobs.values()) >= MAX_QUEUED:
@@ -335,7 +359,7 @@ def create_app(cfg: RuntimeConfig) -> FastAPI:
         try:
             body = PlanRequest.model_validate(await request.json())
         except (ValidationError, ValueError) as exc:
-            return _err(400, f"Bad request: {exc}")
+            return _bad_request(exc)
         plan = await anyio.to_thread.run_sync(make_plan, body, cfg.assistant_model)
         audit("assistant_plan", planner=plan["planner"], intent=plan["intent"], steps=[s["tool"] for s in plan["steps"]])
         return plan
@@ -345,7 +369,7 @@ def create_app(cfg: RuntimeConfig) -> FastAPI:
         try:
             body = ExplainRequest.model_validate(await request.json())
         except (ValidationError, ValueError) as exc:
-            return _err(400, f"Bad request: {exc}")
+            return _bad_request(exc)
         job = _job(body.job_id)
         if not job:
             return _err(404, "No such job.")
