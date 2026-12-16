@@ -366,8 +366,8 @@ body.studio #studioMain select{appearance:none;background-image:url("data:image/
 body.studio #studioMain :is(select,input,textarea):focus-visible{outline:2px solid var(--st-accent);outline-offset:1px}
 body.studio #studioMain ::placeholder{color:var(--st-muted);opacity:1}
 /* The one action a panel is for. */
-body.studio :is(#asPlanBtn,#morphRun,#fociRun,#chRun,#orgRun,#trkRun,#v3Build):not(:disabled){background:var(--st-accent);border-color:var(--st-accent);color:#fff}
-html[data-theme="dark"] body.studio :is(#asPlanBtn,#morphRun,#fociRun,#chRun,#orgRun,#trkRun,#v3Build,.st-primary):not(:disabled){color:#1b1b21}
+body.studio :is(#asPlanBtn,#rtAskBtn,#morphRun,#fociRun,#chRun,#orgRun,#trkRun,#v3Build):not(:disabled){background:var(--st-accent);border-color:var(--st-accent);color:#fff}
+html[data-theme="dark"] body.studio :is(#asPlanBtn,#rtAskBtn,#morphRun,#fociRun,#chRun,#orgRun,#trkRun,#v3Build,.st-primary):not(:disabled){color:#1b1b21}
 body.studio .ws-btn.small:not(.st-primary):not(.ghost){border-color:var(--st-line-2)}
 /* Headings, status lines and boxes line up. */
 body.studio .st-status-line{display:flex;align-items:center;gap:8px;margin:4px 0 8px}
@@ -389,3 +389,5 @@ body.studio #studioMain .ws-card label:has(>input[type=checkbox]){display:inline
 body.studio #studioMain .st-row>label:has(>input[type=checkbox])[hidden]{display:none!important}
 body.studio #studioMain input[type=checkbox]{flex:none}
 #asProgress:empty,.st-row:has(>#asProgress:empty):not(:has(.ws-btn:not([hidden]))){display:none}
+/* A hint that changes while you work keeps its line, so the button below never moves from under a click. */
+body.studio #studioMain .st-row>:is(span,small,p).ws-muted{margin:0}.st-row>.ws-muted:empty::before{content:"\200b"}

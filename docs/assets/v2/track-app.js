@@ -1,5 +1,5 @@
 // Temporal workspace: offline nuclear tracking of a time-lapse, in this browser tab.
-import { readTiff } from '../studio/tiff.js?v=a1b268f408';
+import { readTiff } from '../studio/tiff.js?v=e6e2950350';
 import { getPlane, makeStack, SOFTWARE } from '../studio/stack.js?v=80ede77285';
 import { autoRange } from '../studio/display.js?v=62d025bec9';
 import { writeTiff, toCsv } from '../studio/export.js?v=d660ddb481';

@@ -153,3 +153,21 @@ def test_spots_of_one_image_are_never_drawn_or_counted_on_another(page, tmp_path
     page.click("#morphRun")
     page.wait_for_selector("#morphResults:not([hidden])", timeout=60000)
     assert page.inner_text("#fociSummary") == spots, "spots of the first image are not matched to nuclei of the second"
+
+
+@pytest.mark.parametrize("width", [390, 1440])
+def test_changing_a_setting_never_moves_a_button_from_under_a_click(server, browser, width):  # noqa: F811
+    page = browser.new_page(service_workers="block", viewport={"width": width, "height": 900})
+    page.goto(f"{server}/bionuclei-studio2.html", wait_until="networkidle")
+    sample(page)
+    page.wait_for_selector("#trkDemo")
+    moved = page.evaluate("""async () => {
+      const out = [], vis = e => e.offsetParent;
+      for (const card of document.querySelectorAll('#studioMain .ws-card:not(#viewerCard)')) for (const f of [...card.querySelectorAll('input[type=number], input[type=text]')].filter(vis)) {
+        const buttons = [...card.querySelectorAll('button')].filter(vis), top = () => buttons.map(b => b.getBoundingClientRect().top - card.getBoundingClientRect().top);
+        const old = f.value, before = top(), set = v => { f.value = v; for (const t of ['input', 'change']) f.dispatchEvent(new Event(t, { bubbles: true })); };
+        for (const v of ['5', '45', '']) { set(v); await new Promise(r => setTimeout(r, 15)); const now = top(), i = buttons.findIndex((b, k) => Math.abs(now[k] - before[k]) > 1); if (i >= 0) { out.push([card.id, f.id, v, buttons[i].id]); break; } }
+        set(old);
+      }
+      return out; }""")
+    assert moved == []

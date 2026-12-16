@@ -1,6 +1,6 @@
 // The home page viewer. It runs the same code as Image Studio on the public sample image,
 // in this tab. The count is whatever the code finds. Nothing is precomputed.
-import { readTiff } from '../studio/tiff.js?v=a1b268f408';
+import { readTiff } from '../studio/tiff.js?v=e6e2950350';
 import { getPlane } from '../studio/stack.js?v=80ede77285';
 import { runTask } from '../studio/offload.js?v=a07536522e';
 import { frameObjects } from '../studio/nuclei-track.js?v=af73c3ab70';

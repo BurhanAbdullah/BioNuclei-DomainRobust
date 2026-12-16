@@ -77,7 +77,7 @@ def test_hostile_names_and_metadata_never_run(server, browser, tmp_path):  # noq
 
     # 3. Segmentation, foci, inspector and exports.
     page.wait_for_selector("#morphRun"); page.click("#morphRun")
-    page.wait_for_function("/object\\(s\\) from/.test(document.getElementById('studioMsg').textContent)")
+    page.wait_for_function("/objects? from/.test(document.getElementById('studioMsg').textContent)")
     page.click("#fociRun"); page.wait_for_selector("#fociResults:not([hidden])")
     assert_clean(page, "segment and detect")
 
@@ -86,7 +86,7 @@ def test_hostile_names_and_metadata_never_run(server, browser, tmp_path):  # noq
     buf = io.BytesIO(); tifffile.imwrite(buf, lab)
     page.select_option("#morphModel", "file")
     page.set_input_files("#morphFile", file_payload(f"{PAYLOADS[1]}.tif", buf.getvalue()))
-    page.wait_for_function("/object\\(s\\) from/.test(document.getElementById('studioMsg').textContent)")
+    page.wait_for_function("/objects? from/.test(document.getElementById('studioMsg').textContent)")
     page.select_option("#nucSource", "file")
     page.set_input_files("#nucFile", file_payload(f"{PAYLOADS[2]}.tif", buf.getvalue()))
     page.wait_for_timeout(500)
@@ -98,7 +98,7 @@ def test_hostile_names_and_metadata_never_run(server, browser, tmp_path):  # noq
 
     # 5. Chromatin with hostile marker, condition and replicate text.
     page.select_option("#morphModel", "classical"); page.click("#morphRun")
-    page.wait_for_function("/object\\(s\\) from classical/.test(document.getElementById('studioMsg').textContent)")
+    page.wait_for_function("/objects? from classical/.test(document.getElementById('studioMsg').textContent)")
     page.wait_for_selector("#chBody:not([hidden])")
     page.fill("#chMarker", PAYLOADS[0]); page.click("#chRun")
     page.wait_for_function("/^Analysed/.test(document.getElementById('studioMsg').textContent)")

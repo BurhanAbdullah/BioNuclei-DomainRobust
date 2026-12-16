@@ -10,7 +10,7 @@ import { analyseMitochondria, mitoDynamics, analyseCristae, cristaeDynamics, MIT
 import { analyseER, analyseGolgi, ER_DEFINITIONS, GOLGI_DEFINITIONS } from './ergolgi.js?v=4bad9847cc';
 import { analyseCytoskeleton, CYTO_PRESETS, CYTO_DEFINITIONS } from './cytoskeleton.js?v=2c4db7b4ae';
 import { getPlane, SOFTWARE, plural } from './stack.js?v=80ede77285';
-import { readTiff } from './tiff.js?v=a1b268f408';
+import { readTiff } from './tiff.js?v=e6e2950350';
 import { toCsv } from './export.js?v=d660ddb481';
 
 const html = String.raw;
@@ -462,7 +462,7 @@ export function mount(studio, root) {
     let rows, exports;
     if (st.tab === 'proximity') { rows = b.proximity; exports = { proximity: rows }; }
     else if (st.tab === 'problems') { rows = b.errors; exports = { problems: rows }; }
-    else { rows = b.tables[st.tab].per_file; exports = { per_file: rows, details: b.tables[st.tab].details }; items.push(['Rows', `${plural(rows.length, 'file')}, ${b.tables[st.tab].details.length} detail row(s)`]); }
+    else { rows = b.tables[st.tab].per_file; exports = { per_file: rows, details: b.tables[st.tab].details }; items.push(['Rows', `${plural(rows.length, 'file')}, ${b.tables[st.tab].details.length.toLocaleString('en')} detail rows`]); }
     q('#orgSummary').innerHTML = items.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(String(v))}</dd>`).join('');
     table(rows);
     q('#orgExports').innerHTML = Object.keys(exports).filter(k => exports[k]?.length).map(k => `<button class="ws-btn ghost small" type="button" data-csv="${k}">${esc(k.replace(/_/g, ' '))} CSV</button>`).join('') + '<button class="ws-btn ghost small" type="button" id="orgJson">Settings, all modules (JSON)</button>';

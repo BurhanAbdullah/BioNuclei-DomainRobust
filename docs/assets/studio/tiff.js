@@ -160,7 +160,7 @@ export async function readTiff(buffer, { UTIF, name = 'image.tif' } = {}) {
   // Keep full-resolution image pages; skip thumbnails and reduced-resolution pages (NewSubfileType bit 0).
   const pages = ifds.filter(p => tag(p, 256) && (first(p, 254, 0) & 1) === 0);
   if (!pages.length) throw new StudioError('The TIFF contains no image pages.');
-  if (pages.length < ifds.length) notes.push(`${ifds.length - pages.length} thumbnail or reduced-resolution page(s) were skipped.`);
+  if (pages.length < ifds.length) notes.push(`Skipped ${ifds.length - pages.length} thumbnail or reduced-resolution pages.`);
   // UTIF fills missing bytes instead of failing, so check that every strip or tile lies inside the file.
   for (const p of pages) {
     const offsets = tag(p, 273) || tag(p, 324) || [];
