@@ -6,23 +6,23 @@ WEBVTT
 00:00:04.200 --> 00:00:06.800
 2. Choose a tool at the top. One opens at a time. Presets fill in settings.
 
-00:00:06.800 --> 00:00:10.200
-3. Outline the nuclei. This method is classical, not machine learning.
+00:00:06.800 --> 00:00:14.720
+3. Outline the nuclei. This small network runs here and uploads nothing.
 
-00:00:10.200 --> 00:00:15.280
+00:00:14.720 --> 00:00:19.800
 4. Click a nucleus. The Object tab shows it with its measurements.
 
-00:00:15.280 --> 00:00:23.080
-5. Phenotype: drag two gates to sort the nuclei into classes.
+00:00:19.800 --> 00:00:32.480
+5. Phenotype: drag two gates. Diagrams and Raw data show every nucleus.
 
-00:00:23.080 --> 00:00:31.120
+00:00:32.480 --> 00:00:40.520
 6. Spatial: distances, neighbours and clustering.
 
-00:00:31.120 --> 00:00:39.440
+00:00:40.520 --> 00:00:48.840
 7. Regions: draw a line or shape and read the pixels under it.
 
-00:00:39.440 --> 00:00:47.200
+00:00:48.840 --> 00:00:56.600
 8. Z-stacks: turn the volume in 3-D. This is a synthetic test stack.
 
-00:00:47.200 --> 00:00:51.880
+00:00:56.600 --> 00:01:01.280
 9. Export images, tables, figures and the list of every step.
