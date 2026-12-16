@@ -2,7 +2,7 @@
 // beside the image, the minimap and the image-only view. It moves nothing and renames nothing.
 // Every control keeps its id, and choosing "All tools" shows the long list as before.
 
-import { nice } from './pheno-ui.js?v=e72c41da86';
+import { nice } from './phenotype.js?v=d23bb34623';
 
 const TOOLS_KEY = 'bionuclei.studio.tools.v1', PRESET_KEY = 'bionuclei.studio.presets.v1';
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -107,7 +107,7 @@ export function mountShell(studio, doc = document) {
     const size = Math.max(30, (row.major_axis_length_px || 30) * 1.6), w = size * 212 / 150, x = row.centroid_x - w / 2, y = row.centroid_y - size / 2, c = $('obCrop').getContext('2d');
     c.imageSmoothingEnabled = false; c.fillStyle = '#000'; c.fillRect(0, 0, 212, 150); c.drawImage($('studioCanvas'), x, y, w, size, 0, 0, 212, 150); c.drawImage($('overlayCanvas'), x, y, w, size, 0, 0, 212, 150);
   }
-  object.addEventListener('click', ev => { const d = +ev.target.closest('[data-go]')?.dataset.go; if (!d) return; const rows = studio.nucleiTool.result.rows, i = rows.findIndex(x => x.object_id === studio.labelLayer.state.selected); studio.nucleiTool.select(rows[Math.max(0, i + d)].object_id); });
+  object.addEventListener('click', ev => { const d = +ev.target.closest('[data-go]')?.dataset.go; if (!d) return; const rows = studio.nucleiTool.result.rows, i = rows.findIndex(x => x.object_id === studio.labelLayer.state.selected); studio.nucleiTool.select(rows[i < 0 ? 0 : Math.max(0, Math.min(rows.length - 1, i + d))].object_id); });
 
   function drawProject() {
     if (project.hidden) return; const s = studio.stack; if (!s) { project.innerHTML = '<section><p class="ly-note">Open an image to start.</p></section>'; return; }

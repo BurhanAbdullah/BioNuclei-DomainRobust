@@ -4,6 +4,21 @@ Notable changes to the website, Image Studio and the Lab. Science results are re
 
 ## Unreleased
 
+### Studio: workstation layout, phenotype gates, spatial statistics (16 December 2026)
+
+Added:
+
+- **One tool at a time** on wide screens, from a numbered toolbar. "Show all tools" brings back the long list. Small screens are unchanged.
+- **Phenotype** (Experimental): two gates on any two measurements, live counts, classes painted on the image, CSV and JSON.
+- **Spatial** (Experimental): nearest distance, neighbours, Clark-Evans ratio and whether classes mix. Checked against SciPy.
+- **Object** and **Project** tabs beside the image, a small map while zoomed in, and an image-only view (I).
+- **Presets** for Segmentation and Foci, and your own, kept in this browser. Starting points, not validated settings.
+- Ctrl and the mouse wheel zoom at the pointer, and zooming keeps the middle in place.
+
+Fixed:
+
+- In the dark theme, a table row under the pointer was white text on near white, on every page.
+
 ### Studio: assistant without installing, tracking, layers, layout (16 December 2026)
 
 Added (all Experimental):

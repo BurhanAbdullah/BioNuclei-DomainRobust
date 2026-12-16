@@ -5,13 +5,15 @@ Image Studio is the browser workspace at `bionuclei-studio.html`. It opens micro
 
 ## Layout
 
-![Image Studio at 1440 pixels wide, with the sample image segmented](assets/screenshots/studio/segmented_1440.jpg)
+![Image Studio at 1440 pixels wide: the toolbar, presets, one nucleus in the Object tab, and the Phenotype panel](assets/screenshots/studio/workstation_1440.webp)
 
-On screens 1200 pixels wide or more the Studio works like a desktop application, in three parts.
+On screens 1200 pixels wide or more the Studio works like a desktop application.
 
-- **Tool rail** on the left, grouped as Project, Image, Analysis, View and Output. It highlights the tool in view and opens a collapsed tool when clicked. It collapses to icons with the arrow at its top or the `[` key, and remembers that choice. The assistant is in Studio 2.0.
-- **Viewer** in the centre, on a dark background, always in view. The toolbar has crop selection, zoom, Fit, 1:1 (one image pixel per screen pixel), overlays on or off, and full screen. Below the image are the Z and time sliders and the pixel readout. A scale bar appears when the file records a pixel size in µm, and it follows the zoom. Files without a pixel size get no scale bar.
-- **Tool panels** on the right, which scroll beside the viewer. Each panel collapses to its title and remembers that. Moving keyboard focus into a collapsed panel opens it. Drag the edge of the viewer, or focus it and press the arrow keys, to change the panel width.
+- **Toolbar** under the top bar, numbered in the order people usually work, from 01 Open to 13 Export. Choosing a tool shows its panel on the right. **Show all tools** puts every panel in one long list instead, and the Studio remembers the choice. The arrow at the end, or the `[` key, hides the names and keeps the icons.
+- **Presets** under the toolbar fill in the settings of Segmentation or Foci. They are starting points, not validated settings, and they run nothing. **+ Save current** keeps your own settings in this browser.
+- **Layers, Object, Project** beside the image. Object shows one nucleus, enlarged, with its measurements. Project lists what has been done to the image and opens the tool for each step.
+- **Viewer** in the centre, on a dark background, always in view. The toolbar has crop selection, zoom, Fit, 1:1 (one image pixel per screen pixel), overlays on or off, image only, and full screen. Zooming keeps the middle in place. Ctrl and the mouse wheel zoom at the pointer. A small map appears when part of the image is out of view. Click it to move there. Below the image are the Z and time sliders and the pixel readout. A scale bar appears when the file records a pixel size in µm, and it follows the zoom. Files without a pixel size get no scale bar.
+- **Tool panels** on the right. Each panel collapses to its title and remembers that. Moving keyboard focus into a collapsed panel opens it. Drag the edge of the viewer, or focus it and press the arrow keys, to change the panel width.
 
 The top bar shows the open image with its size, channels, Z planes, time points and pixel type, plus Undo, Redo, Save session and Export. "Local processing" says that the Studio runs in this tab. The trained-model status reads "not checked" until you choose the trained model in Segmentation, and then reports what that check found. The Studio never shows a model as available without asking the server.
 
@@ -26,11 +28,12 @@ Keyboard shortcuts, outside text fields (press `?` in the Studio for this list):
 | `,` and `.` | Previous and next Z plane, with Shift for time points |
 | C, O, B | Crop selection, overlays, compare with the previous version |
 | Shift+F | Full screen viewer |
-| `[` | Collapse or expand the tool rail |
+| I | Image only. Escape brings the panels back |
+| `[` | Show or hide the names in the toolbar |
 
-Below 1200 pixels the page is one column with the viewer first. Between 981 and 1199 pixels the rail shows icons only. On phones the tools become a strip that scrolls sideways.
+Below 1200 pixels the page is one column with the viewer first and every tool below it. Between 981 and 1199 pixels the tools are a column of icons. On phones the tools become a strip that scrolls sideways.
 
-Layout preferences (rail, collapsed panels, panel width) are kept in this browser's local storage. Nothing about the image is stored there.
+Layout preferences (toolbar, one tool or all tools, collapsed panels, panel width) and your own presets are kept in this browser's local storage. Nothing about the image is stored there.
 
 ## Layers and painting
 
@@ -215,6 +218,36 @@ Synthetic nuclei with known structure: five domains are counted with the right a
 Speed (Node 22, one thread): 0.2 s for 100 nuclei at 512 × 512, 1.3 s for 1600 nuclei at 2048 × 2048 with the z-score rule, 4.5 s with the local rule.
 
 Limitations: 2-D, on one plane. Results depend on segmentation and on the domain rule and k. Accuracy on real chromatin images is not measured here.
+
+## Phenotype
+
+Status: **Experimental**. Validated on synthetic data only.
+
+Sorts the outlined nuclei into four classes with two thresholds, called gates. Choose any two measurements as the axes. Every nucleus is a point. Drag a dashed line, move it with the arrow keys, or type a value. The counts and percentages follow. New gates start at the median, which is a place to begin, not a suggestion.
+
+- A value equal to a gate counts as high. Nuclei without a value are left out and counted separately.
+- Click a point to select its nucleus on the image, in the table and in the Object tab.
+- **Colour the nuclei by class** paints the classes under the outlines.
+- The class names are yours. A gate does not show that a nucleus is positive, dividing or sick. Set gates from controls and keep them the same for every image.
+- **Classes CSV** is the measurement table with a class column. **Gates (JSON)** records the axes, the gates, the rule and the counts.
+
+## Spatial
+
+Status: **Experimental**. Validated on synthetic data only.
+
+Describes how the nuclei are spread out on this plane, from the distances between their centres.
+
+| Output | Meaning |
+|---|---|
+| Density | Nuclei divided by the area of the whole image |
+| Nearest distance | Distance to the closest other nucleus |
+| Neighbours | Number of nuclei within the distance you set |
+| Clark-Evans ratio | Mean nearest distance divided by what random points would give. Below 1 is clustered, above 1 is evenly spaced |
+| Do the classes mix | Neighbour pairs of each kind of class, against the mean of 500 shuffles of the classes |
+
+Limits: no edge correction, so the ratio reads slightly high with few nuclei. Nuclei cannot overlap, so a crowded field reads above 1 without any pattern. Missed or merged nuclei change every number. One image is not a replicate, so no p-value is given.
+
+Checks: distances, neighbour counts and pairs equal SciPy's `cKDTree` for 2, 50 and 800 points, and on the sample image. An even grid scores 2, random points score 0.9 to 1.1, clustered points score below 0.6. Expected pairs agree with the exact formula within 3 percent. See `tests/test_phenotype_js.py` and `tests/browser/test_studio_shell.py`.
 
 ## 3-D view, animation and recording
 

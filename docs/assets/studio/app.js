@@ -6,7 +6,7 @@ import { getPlane, planeStats, describe, StudioError, typeRange, SOFTWARE, plura
 import { mountTour } from './tour.js?v=682f8f082e';
 import { mountLayers } from './layers.js?v=ab569551fd';
 import { mountPalette } from './palette.js?v=dd5a01d96d';
-import { mountShell } from './shell.js?v=ad3290f5c5';
+import { mountShell } from './shell.js?v=d002c92aa7';
 import { mountWorkstation } from './workstation.js?v=aa04ce41c3';
 import { buildSession, parseSession, replaySession } from './session.js?v=f33b2979f6';
 import { runTask } from './offload.js?v=a07536522e';
@@ -244,6 +244,14 @@ new ResizeObserver(entries => {
   const width = Math.round(entries[0].contentRect.width);
   if (width && width !== lastWrapWidth) { lastWrapWidth = width; if (state.current && state.zoom == null) applyZoom(); }
 }).observe($('canvasWrap'));
+// Zoom by a factor and keep one place still: the pointer, or the middle of the viewer.
+function zoomBy(factor, at = null) {
+  const wrap = $('canvasWrap'), canvas = $('studioCanvas'), w = wrap.getBoundingClientRect(), x = at ? at.x - w.left : wrap.clientWidth / 2, y = at ? at.y - w.top : wrap.clientHeight / 2;
+  const a = canvas.getBoundingClientRect(), fx = (x + w.left - a.left) / a.width, fy = (y + w.top - a.top) / a.height;
+  state.zoom = Math.max(0.05, Math.min(32, currentScale() * factor)); applyZoom();
+  const b = canvas.getBoundingClientRect();
+  wrap.scrollLeft += b.left + fx * b.width - w.left - x; wrap.scrollTop += b.top + fy * b.height - w.top - y;
+}
 function applyZoom() {
   if (!state.current) return;
   const scale = currentScale(), canvas = $('studioCanvas'), v = viewStack();
@@ -486,8 +494,9 @@ function wire() {
   window.addEventListener('resize', () => { if (state.current) { applyZoom(); drawOverlay(); } });
   $('fitView').addEventListener('click', () => { state.zoom = null; applyZoom(); });
   $('zoomActual')?.addEventListener('click', () => { state.zoom = 1; applyZoom(); });
-  $('zoomIn').addEventListener('click', () => { state.zoom = Math.min(32, currentScale() * 1.5); applyZoom(); });
-  $('zoomOut').addEventListener('click', () => { state.zoom = Math.max(0.05, currentScale() / 1.5); applyZoom(); });
+  $('zoomIn').addEventListener('click', () => zoomBy(1.5));
+  $('zoomOut').addEventListener('click', () => zoomBy(1 / 1.5));
+  $('canvasWrap').addEventListener('wheel', e => { if (!(e.ctrlKey || e.metaKey) || !state.current) return; e.preventDefault(); zoomBy(Math.exp(-Math.max(-60, Math.min(60, e.deltaY)) / 150), { x: e.clientX, y: e.clientY }); }, { passive: false });
 
   const canvas = $('studioCanvas');
   canvas.addEventListener('mousemove', e => {
@@ -645,7 +654,7 @@ import('./track-ui.js?v=d9812092a3').then(m => m.mount(studio, $('trackMount')))
   $('trackMount').innerHTML = '<p class="st-note">The tracking module could not be loaded. Reload the page to try again.</p>';
   console.error(e);
 });
-import('./pheno-ui.js?v=e72c41da86').then(m => m.mountPhenotype(studio, $('phenoMount'), $('spatialMount'))).catch(e => {
+import('./pheno-ui.js?v=b6ecf2907b').then(m => m.mountPhenotype(studio, $('phenoMount'), $('spatialMount'))).catch(e => {
   for (const id of ['phenoMount', 'spatialMount']) $(id).innerHTML = '<p class="st-note">This module could not be loaded. Reload the page to try again.</p>';
   console.error(e);
 });

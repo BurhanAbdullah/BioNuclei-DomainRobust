@@ -2,6 +2,8 @@
 // Status: Experimental. Checked against SciPy on synthetic points (tests/test_phenotype_js.py).
 
 export const CLASS_COLOURS = [[230, 159, 0], [86, 180, 233], [0, 158, 115], [204, 121, 167]]; // Okabe-Ito
+// A column name as people read it: area_px becomes Area (px).
+export const nice = k => k.replace(/_/g, ' ').replace(/\bpx\b/, '(px)').replace(/\bum2\b/, '(µm²)').replace(/\bum\b/, '(µm)').replace(/^./, c => c.toUpperCase());
 export const median = a => { const v = a.filter(Number.isFinite).sort((x, y) => x - y), m = (v.length - 1) / 2; return v.length ? (v[Math.floor(m)] + v[Math.ceil(m)]) / 2 : null; };
 
 const SKIP = /^(object_id|centroid_|bbox|touches_border|neighbour_ids|orientation)/;

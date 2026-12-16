@@ -1,24 +1,23 @@
 // Phenotype and Spatial panels. They read the nuclei table, never change it, and write no
 // biological names: a class is only what the person calls it.
 
-import { CLASS_COLOURS, numericColumns, classify, histogram, spatialStats, median } from './phenotype.js?v=e8c1a8f90a';
+import { CLASS_COLOURS, nice, numericColumns, classify, histogram, spatialStats, median } from './phenotype.js?v=d23bb34623';
 import { SOFTWARE } from './stack.js?v=80ede77285';
 import { toCsv } from './export.js?v=d660ddb481';
 
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const rgb = c => `rgb(${c.join()})`;
 const fmt = v => v == null || !Number.isFinite(v) ? 'n/a' : Math.abs(v) >= 1000 ? Math.round(v).toLocaleString('en') : String(+v.toPrecision(3));
-export const nice = k => k.replace(/_/g, ' ').replace(/\bpx\b/, '(px)').replace(/\bum2\b/, '(µm²)').replace(/\bum\b/, '(µm)').replace(/^./, c => c.toUpperCase());
 const W = 340, H = 250, M = { l: 44, r: 18, t: 12, b: 34 };
 
 export function mountPhenotype(studio, root, spatialRoot) {
-  const st = { x: 'area_px', y: null, gateX: null, gateY: null, names: ['Both high', 'Only up high', 'Both low', 'Only across high'], paint: false, noEdge: false, rows: [], res: null, lines: false, spatial: null };
+  const st = { x: 'area_px', y: null, gateX: null, gateY: null, names: ['Both high', 'High Y only', 'Both low', 'High X only'], paint: false, noEdge: false, rows: [], res: null, lines: false, spatial: null };
   root.innerHTML = `
     <p class="st-note" id="phNone">Outline the nuclei in Segmentation first. Every nucleus then appears here as a point.</p>
     <div id="phBody" hidden>
-      <div class="st-row"><label>Across <select id="phX"></select></label><label>Up <select id="phY"></select></label></div>
+      <div class="st-row"><label>X axis <select id="phX"></select></label><label>Y axis <select id="phY"></select></label></div>
       <div class="ph-plot" id="phPlot"></div>
-      <div class="st-row"><label>Gate across <input id="phGX" type="number" step="any"></label><label>Gate up <input id="phGY" type="number" step="any"></label></div>
+      <div class="st-row"><label>Gate X <input id="phGX" type="number" step="any"></label><label>Gate Y <input id="phGY" type="number" step="any"></label></div>
       <p class="ws-muted" id="phHint">Drag a dashed line, or type a value. Click a point to find its nucleus.</p>
       <div class="st-row"><label><input type="checkbox" id="phPaint"> Colour the nuclei by class</label><label><input type="checkbox" id="phEdge"> Leave out nuclei cut by the image edge</label></div>
       <table class="st-table ph-classes" id="phClasses"></table>
@@ -33,7 +32,9 @@ export function mountPhenotype(studio, root, spatialRoot) {
       <div id="spOut" hidden></div>
     </div>`;
   const q = s => root.querySelector(s), p = s => spatialRoot.querySelector(s);
-  const result = () => studio.nucleiTool?.result || null;
+  // Nuclei outlined on another image or plane are never gated or measured on this one.
+  const stale = () => !!studio.labelLayer?.state.stale;
+  const result = () => stale() ? null : studio.nucleiTool?.result || null;
 
   function rows() { const r = result()?.rows || []; return st.noEdge ? r.filter(x => !x.touches_border) : r; }
   function fillSelects(cols) {
@@ -50,6 +51,9 @@ export function mountPhenotype(studio, root, spatialRoot) {
     const r = result(); st.rows = rows(); const cols = numericColumns(st.rows), ok = cols.length > 1;
     q('#phNone').hidden = ok; q('#phBody').hidden = !ok; const some = r?.rows.length > 1; p('#spNone').hidden = some; p('#spBody').hidden = !some;
     if (r?.rows !== seen) { seen = r?.rows; p('#spOut').hidden = true; st.spatial = null; }
+    const old = 'The outlined nuclei belong to another image or plane. Outline the nuclei here first.';
+    q('#phNone').textContent = stale() ? old : 'Outline the nuclei in Segmentation first. Every nucleus then appears here as a point.';
+    p('#spNone').textContent = stale() ? old : 'Outline the nuclei in Segmentation first. This tool measures how they are spread out.';
     if (!ok) { st.res = null; return; }
     const before = [st.x, st.y]; fillSelects(cols);
     if (st.gateX == null || before[0] !== st.x) st.gateX = start(st.x);
@@ -68,8 +72,8 @@ export function mountPhenotype(studio, root, spatialRoot) {
     const focus = document.activeElement?.dataset?.gate;
     q('#phPlot').innerHTML = `<svg viewBox="0 0 ${W} ${H}" role="group" aria-label="${esc(nice(st.x))} against ${esc(nice(st.y))}, ${used} nuclei">
       <rect class="ph-frame" x="${M.l}" y="${M.t}" width="${W - M.l - M.r}" height="${H - M.t - M.b}"/>
-      <g class="ph-gate" data-gate="x" tabindex="0" role="slider" aria-orientation="horizontal" aria-label="Gate across" aria-valuemin="${x0}" aria-valuemax="${x1}" aria-valuenow="${st.gateX}" aria-valuetext="${fmt(st.gateX)}"><line class="hit" x1="${cx(st.gateX)}" x2="${cx(st.gateX)}" y1="${M.t}" y2="${H - M.b}"/><path d="M${cx(st.gateX)} ${M.t}l-5 -8h10z"/><line x1="${cx(st.gateX)}" x2="${cx(st.gateX)}" y1="${M.t}" y2="${H - M.b}"/></g>
-      <g class="ph-gate" data-gate="y" tabindex="0" role="slider" aria-orientation="vertical" aria-label="Gate up" aria-valuemin="${y0}" aria-valuemax="${y1}" aria-valuenow="${st.gateY}" aria-valuetext="${fmt(st.gateY)}"><line class="hit" x1="${M.l}" x2="${W - M.r}" y1="${cy(st.gateY)}" y2="${cy(st.gateY)}"/><path d="M${W - M.r} ${cy(st.gateY)}l8 -5v10z"/><line x1="${M.l}" x2="${W - M.r}" y1="${cy(st.gateY)}" y2="${cy(st.gateY)}"/></g>
+      <g class="ph-gate" data-gate="x" tabindex="0" role="slider" aria-orientation="horizontal" aria-label="Gate X" aria-valuemin="${x0}" aria-valuemax="${x1}" aria-valuenow="${st.gateX}" aria-valuetext="${fmt(st.gateX)}"><line class="hit" x1="${cx(st.gateX)}" x2="${cx(st.gateX)}" y1="${M.t}" y2="${H - M.b}"/><path d="M${cx(st.gateX)} ${M.t}l-5 -8h10z"/><line x1="${cx(st.gateX)}" x2="${cx(st.gateX)}" y1="${M.t}" y2="${H - M.b}"/></g>
+      <g class="ph-gate" data-gate="y" tabindex="0" role="slider" aria-orientation="vertical" aria-label="Gate Y" aria-valuemin="${y0}" aria-valuemax="${y1}" aria-valuenow="${st.gateY}" aria-valuetext="${fmt(st.gateY)}"><line class="hit" x1="${M.l}" x2="${W - M.r}" y1="${cy(st.gateY)}" y2="${cy(st.gateY)}"/><path d="M${W - M.r} ${cy(st.gateY)}l8 -5v10z"/><line x1="${M.l}" x2="${W - M.r}" y1="${cy(st.gateY)}" y2="${cy(st.gateY)}"/></g>
       ${st.rows.map((r, i) => classes[i] < 0 ? '' : `<circle data-id="${r.object_id}" cx="${X(r[st.x]).toFixed(1)}" cy="${Y(r[st.y]).toFixed(1)}" r="${r.object_id === sel ? 5 : 2.6}" fill="${rgb(CLASS_COLOURS[classes[i]])}"${r.object_id === sel ? ' class="is-sel"' : ''}/>`).join('')}
       ${corner.map(([x, y, a], i) => `<text class="ph-pc" x="${x}" y="${y}" text-anchor="${a}">${percent[i].toFixed(1)}%</text>`).join('')}
       ${[xa, (xa + xb) / 2, xb].map(v => tick(v, 'x')).join('')}${[ya, (ya + yb) / 2, yb].map(v => tick(v, 'y')).join('')}
@@ -130,7 +134,7 @@ export function mountPhenotype(studio, root, spatialRoot) {
     p('#spOut').innerHTML = `<dl class="st-meta"><dt>Nuclei</dt><dd>${out.n}</dd><dt>Density (per ${u === 'µm' ? 'mm²' : 'million px'})</dt><dd>${fmt(out.density * 1e6)}</dd><dt>Median nearest distance (${u})</dt><dd>${fmt(out.median_nearest)}</dd><dt>Median neighbours within ${fmt(radius)} ${u}</dt><dd>${fmt(out.median_neighbours)}</dd><dt>Without a neighbour</dt><dd>${out.isolated}</dd><dt>Clark-Evans ratio</dt><dd>${fmt(ce)} <small>${word}</small></dd></dl>
       <div class="st-row"><label><input type="checkbox" id="spLines"${st.lines ? ' checked' : ''}> Draw the neighbour links</label></div>
       ${out.mixing ? `<h3>Do the classes mix?</h3><table class="st-table"><thead><tr><th scope="col">Neighbours</th><th scope="col">Pairs</th><th scope="col">By chance</th><th scope="col">Ratio</th></tr></thead><tbody>${out.mixing.map(m => `<tr><td>${esc(st.names[m.a])} · ${esc(st.names[m.b])}</td><td>${m.observed}</td><td>${fmt(m.expected)}</td><td>${fmt(m.ratio)}</td></tr>`).join('')}</tbody></table><p class="ws-muted">By chance is the mean of 500 shuffles of the classes. Above 1 means found together more often. One image is not a replicate, so this is a description, not a test.</p>` : ''}
-      <p class="ws-muted">The Clark-Evans ratio has no edge correction, so it reads slightly high when there are few nuclei. Missed or merged nuclei change every number here.</p>
+      <p class="ws-muted">The Clark-Evans ratio has no edge correction, so it reads slightly high when there are few nuclei. Nuclei cannot overlap, so a crowded field reads above 1 without any pattern. Missed or merged nuclei change every number here.</p>
       <div class="st-row"><button class="ws-btn ghost small" type="button" id="spCsv">Per nucleus CSV</button><button class="ws-btn ghost small" type="button" id="spJson">Summary (JSON)</button></div>`;
     p('#spOut').hidden = false; studio.redraw();
     studio.message(`Measured the spacing of ${out.n} nuclei.`);

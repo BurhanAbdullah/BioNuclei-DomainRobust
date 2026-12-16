@@ -7,7 +7,7 @@ body.studio{
   --st-view:#1d1f24;--st-view-2:#26292f;--st-view-line:#363a42;--st-view-ink:#d9dce3;--st-view-muted:#9aa0ab;
   --st-accent:var(--wine,#7b1638);--st-accent-pale:var(--wine-pale,#f6ebef);
   background:var(--st-bg);font-size:14px;padding-bottom:var(--st-status-h)}
-html[data-theme="dark"] body.studio{--st-bg:#121216;--st-panel:#1b1b21;--st-line:#2f2e35;--st-line-2:#45434c;--st-ink:#ecebee;--st-muted:#aaa6b0;
+html[data-theme="dark"] body.studio{--st-bg:#121216;--st-panel:#1a1a1d;--st-line:#34343a;--st-line-2:#4a4a52;--st-ink:#ececf0;--st-muted:#a8a8b3;
   --st-view:#0f1013;--st-view-2:#18191d;--st-view-line:#2b2e34;background:var(--st-bg)!important}
 
 .st-sprite{position:absolute;width:0;height:0;overflow:hidden}
