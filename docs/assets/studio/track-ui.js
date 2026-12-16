@@ -5,7 +5,7 @@ import { frameObjects, trackNuclei, summariseTracks, ctcTable, trackedLabels, TR
 import { syntheticMovie } from './synthetic-movie.js?v=2d4ec1b600';
 import { lineChart, lineageSvg, colourOf } from './charts.js?v=fe6f932f94';
 import { getPlane, makeStack, SOFTWARE } from './stack.js?v=80ede77285';
-import { writeTiff, toCsv } from './export.js?v=d660ddb481';
+import { writeTiff, toCsv } from './export.js?v=489f05db26';
 
 const UM = { 'µm': 1, 'μm': 1, um: 1, micron: 1, microns: 1, nm: 1e-3, mm: 1e3 };
 

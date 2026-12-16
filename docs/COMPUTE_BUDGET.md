@@ -32,8 +32,16 @@ python -m pip install -e .
 bionuclei predict --input sample.tif --checkpoint bionuclei_bbbc039.pt --output out/
 ```
 
+## Studio spatial statistics
+
+Node on 2 CPU cores, 1 thread, 2048 x 2048 field, 60 px neighbour distance, 500 shuffles of four classes: 500 nuclei 0.02 s, 5,000 nuclei 0.23 s, 20,000 nuclei 5.2 s (525,963 pairs). The page waits while it runs.
+
+## E11, the small network in the page
+
+Training: 402 images, 30 epochs, 2 CPU cores, 2 threads, 12.6 minutes (about 22 s an epoch), peak memory 2.2 GB. Running it in Node on 1 thread: median 1.0 s for a test image (256 x 256 to 520 x 696).
+
 ## Not yet measured
 
 - Seconds per 2-D image at 1024² and 2048² on the reference laptop.
 - Any 3-D model step (M4). The Studio's classical 3-D organelle steps are measured above.
-- Training minutes per epoch (no training run in this programme so far).
+- Training minutes per epoch of the larger released model.
