@@ -5,7 +5,7 @@ import { colocalise, shuffled } from './coloc.js?v=a4120d0e2a';
 import { label, cleanMask } from './labels.js?v=069e3be880';
 import { splitTouching, dropSmall } from './morphology.js?v=ca087d5b5f';
 import { getPlane, makeStack, SOFTWARE } from './stack.js?v=80ede77285';
-import { runTask } from './offload.js?v=114607506c';
+import { runTask } from './offload.js?v=3aaee347c4';
 import { writeTiff, toCsv } from './export.js?v=489f05db26';
 
 const fmt = v => v == null || !Number.isFinite(v) ? 'n/a' : String(+v.toPrecision(3));
@@ -15,13 +15,14 @@ const base = s => (s.source?.name || 'image').replace(/\.[^.]+$/, '');
 // ---------- align ----------
 export function mountAlign(studio, doc = document) {
   const $ = id => doc.getElementById(id); let touched = false, waiting = false; $('alWhat').addEventListener('change', () => { touched = true; });
-  $('alApply').addEventListener('click', async () => {
-    const o = { what: $('alWhat').value, reference: +$('alRef').value, maxShift: Math.max(1, +$('alMax').value || 50) }, before = studio.stack; if (!before || waiting) return;
+  const run = async () => {
+    const o = { what: $('alWhat').value, reference: +$('alRef').value, maxShift: Math.max(1, +$('alMax').value || 50) }, before = studio.stack; if (!before || waiting) return null;
     waiting = true; try { await studio.apply('Aligning…', signal => runTask('align', [before, o], { signal }), { cancellable: true }); } finally { waiting = false; }
-    const h = studio.stack?.history?.at(-1); if (studio.stack === before || h?.operation !== 'align') return;
+    const h = studio.stack?.history?.at(-1); if (studio.stack === before || h?.operation !== 'align') return null;
     const far = h.parameters.shifts_px.map(s => Math.hypot(s.dx, s.dy)), most = Math.max(...far); $('alSay').textContent = o.what === 'time' ? `Largest shift ${most.toFixed(1)} px over ${far.length} time points.` : h.parameters.shifts_px.map((s, i) => `Channel ${i + 1}: ${s.dx}, ${s.dy} px`).join('. ') + '.';
-    if (most > 0.9 * o.maxShift) studio.message('A shift is close to the largest one allowed. Check the result, or allow a larger shift.', 'warn');
-  });
+    if (most > 0.9 * o.maxShift) studio.message('A shift is close to the largest one allowed. Check the result, or allow a larger shift.', 'warn'); return { what: o.what, largest: most, shifts: h.parameters.shifts_px };
+  };
+  $('alApply').addEventListener('click', run); studio.alignTool = { run };
   studio.onChange(s => { if (!s) return; options($('alRef'), s); if (!touched) $('alWhat').value = s.sizeC < 2 && s.sizeT > 1 ? 'time' : 'channels'; $('alApply').disabled = s.sizeC < 2 && s.sizeT < 2; });
 }
 
@@ -33,15 +34,16 @@ export function mountColoc(studio, root) {
     <div class="st-row"><label title="Empty uses the method of Costes">Threshold A <input id="clTa" type="number" step="any" placeholder="automatic"></label><label>Threshold B <input id="clTb" type="number" step="any" placeholder="automatic"></label></div>
     <div class="st-row"><button class="ws-btn small" type="button" id="clRun">Measure overlap</button><button class="ws-btn ghost small" type="button" id="clCsv" hidden>Colocalisation CSV</button></div><div id="clOut"></div></details>`;
   const q = s => root.querySelector(s); let res = null;
-  q('#clRun').addEventListener('click', () => {
-    const s = studio.stack, A = +q('#clA').value, B = +q('#clB').value; if (!s) return; if (A === B) { studio.message('Choose two different channels.', 'error'); return; }
+  const run = () => {
+    const s = studio.stack, A = +q('#clA').value, B = +q('#clB').value; if (!s) return null; if (A === B) { studio.message('Choose two different channels.', 'error'); return null; }
     const at = c => getPlane(s, { c, z: studio.z, t: studio.t }), inside = q('#clWhere').value === 'nuclei', lab = studio.objects?.labels, fits = lab?.length === s.width * s.height && !studio.labelLayer?.state.stale;
-    if (inside && !fits) { studio.message('Outline the nuclei on this plane first, or choose the whole plane.', 'error'); return; }
-    const num = id => { const v = q(id).value.trim(); return v === '' ? null : +v; }, mask = inside ? Uint8Array.from(lab, v => (v ? 1 : 0)) : null, a = at(A), b = at(B), r = colocalise(a, b, { mask, thresholdA: num('#clTa'), thresholdB: num('#clTb') }), z = shuffled(a, b, s.width, s.height, { mask }); if (!r) { studio.message('There are too few pixels to compare.', 'error'); return; }
+    if (inside && !fits) { studio.message('Outline the nuclei on this plane first, or choose the whole plane.', 'error'); return null; }
+    const num = id => { const v = q(id).value.trim(); return v === '' ? null : +v; }, mask = inside ? Uint8Array.from(lab, v => (v ? 1 : 0)) : null, a = at(A), b = at(B), r = colocalise(a, b, { mask, thresholdA: num('#clTa'), thresholdB: num('#clTb') }), z = shuffled(a, b, s.width, s.height, { mask }); if (!r) { studio.message('There are too few pixels to compare.', 'error'); return null; }
     const name = c => s.channels[c].name || `Channel ${c + 1}`; res = { stack: s, row: { image: s.source?.name, channel_a: name(A), channel_b: name(B), z: studio.z + 1, time: studio.t + 1, where: inside ? 'nuclei' : 'whole plane', ...r, shuffled_mean: z?.mean ?? null, shuffled_sd: z?.sd ?? null, shuffled_rounds: z?.rounds ?? null, shuffled_at_or_above: z?.above ?? null } };
     q('#clOut').innerHTML = `<dl class="st-meta">${[['Pearson correlation', fmt(r.pearson)], ['Same after shuffling blocks', z ? `${fmt(z.mean)}, highest of ${z.rounds} ${z.above ? 'reached it' : 'stayed below'}` : 'n/a'], ['Manders M1, share of A with B', fmt(r.m1)], ['Manders M2, share of B with A', fmt(r.m2)], [`Thresholds (${r.thresholds})`, `${fmt(r.threshold_a)}, ${fmt(r.threshold_b)}`], ['Li intensity correlation quotient', fmt(r.icq)], ['Pixels', r.pixels.toLocaleString('en')]].map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join('')}</dl><p class="ws-muted">Overlap at the resolution of your microscope is not binding. Bleed-through between channels and an unsubtracted background both raise these numbers. Align the channels first, and measure controls with one label.${s.sizeZ > 1 ? ' This is one Z plane.' : ''}</p>`;
-    q('#clCsv').hidden = false;
-  });
+    q('#clCsv').hidden = false; return res.row;
+  };
+  q('#clRun').addEventListener('click', run); studio.colocTool = { run: async () => { q('#clBox').open = true; return run(); } };
   q('#clCsv').addEventListener('click', () => { if (res.stack !== studio.stack) { studio.message('These numbers belong to another image. Measure again.', 'error'); return; } studio.download(`${base(res.stack)}_colocalisation.csv`, toCsv([res.row], Object.keys(res.row)), 'text/csv'); });
   studio.onChange(s => { if (!s) return; root.hidden = s.sizeC < 2; options(q('#clA'), s); const first = q('#clB').value === ''; options(q('#clB'), s); if ((first || q('#clA').value === q('#clB').value) && s.sizeC > 1) q('#clB').value = q('#clA').value === '1' ? '0' : '1'; if (res && res.stack !== s) { res = null; q('#clOut').innerHTML = ''; q('#clCsv').hidden = true; } });
 }

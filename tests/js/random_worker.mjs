@@ -13,6 +13,7 @@ import { fitSpot, covarianceEstimate, jumpPopulations, localiseFrames, linkMolec
 import { shiftBetween, shiftPlane, fft } from '../../docs/assets/studio/align.js';
 import { colocalise } from '../../docs/assets/studio/coloc.js';
 import { classifyPixels, features } from '../../docs/assets/studio/classifier.js';
+import { expandLabels, addRing } from '../../docs/assets/studio/cells.js';
 import { label } from '../../docs/assets/studio/labels.js';
 import { measureObjects, distanceTransform, segmentClassical } from '../../docs/assets/studio/morphology.js';
 import { glcmFeatures } from '../../docs/assets/studio/chromatin.js';
@@ -54,6 +55,7 @@ const ops = {
   move: q => put(shiftPlane(get(q.plane), q.w, q.h, q.dx, q.dy, 0)),
   coloc: q => colocalise(get(q.a), get(q.b), q),
   classifier: q => { const r = classifyPixels(get(q.plane), q.w, q.h, get(q.marks), q.classes); return { ...r, probability: r.probability.map(put), ...(q.features ? { columns: features(get(q.plane), q.w, q.h).columns.map(put) } : {}) }; },
+  ring: q => { const L = get(q.labels), rows = Array.from({ length: q.count }, (_, i) => ({ object_id: i + 1, mean_c: 1 })), ring = addRing(rows, L, q.w, q.h, [get(q.plane)], ['c'], q); return { grown: put(expandLabels(L, q.w, q.h, q.width + q.gap)), ring: put(ring), rows }; },
   assistant: q => ({ plan: planRequest(q.text, q.ctx), again: planRequest(q.text, q.ctx), agent: agentPlan(q.text, q.ctx) }),
 };
 

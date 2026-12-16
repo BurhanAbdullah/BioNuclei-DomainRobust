@@ -16,6 +16,11 @@ export const MODELS = [
     note: 'Gaussian smoothing, Otsu threshold, holes filled, small objects removed, touching objects split on the distance transform. Not machine learning.',
   },
   {
+    id: 'small-net', name: 'Small network: learned, in this page', kind: 'small trained neural network',
+    runs: 'In this browser, offline', available: true,
+    note: 'Trained on 402 open fluorescence images with expert outlines (BBBC038). Nothing is uploaded. It is smaller than the BioNuclei model on the server. For fluorescent nuclei only.',
+  },
+  {
     id: 'bionuclei-unet', name: 'BioNuclei trained nuclei model', kind: 'trained deep learning model',
     runs: 'BioNuclei server, CPU', available: 'check', upload: true,
     note: 'The domain-robust U-Net used by the Lab. Trained for fluorescent nuclear stains such as DAPI and Hoechst. Not for cytoplasm, membranes or bright-field.',

@@ -39,7 +39,7 @@ export async function mountAssistant(mount) {
       <textarea id="asText" rows="2" maxlength="500" placeholder="Count the nuclei and measure them"></textarea>
       <div class="rt-examples" role="group" aria-label="Example requests">${EXAMPLES.map(t => `<button type="button" class="rt-example">${esc(t)}</button>`).join('')}</div>
       <p class="st-note" id="asAgentNote" hidden>Pressing Start approves every step for this one request. The agent picks the tools, checks the nuclei result, and may correct one setting and try once more. It logs each decision, never uploads, and stops when you press Stop.</p>
-      <div class="st-row"><label id="asModelRow">Nuclei method <select id="asModel"><option value="classical">Classical, in this page</option><option value="bionuclei-unet">Trained model, on our server</option></select></label>
+      <div class="st-row"><label id="asModelRow">Nuclei method <select id="asModel"><option value="classical">Classical, in this page</option><option value="small-net">Small network, in this page</option><option value="bionuclei-unet">Trained model, on our server</option></select></label>
         <button class="ws-btn small" type="submit" id="asPlanBtn">Plan</button></div>
     </form>
     <div id="asPlan" hidden></div>
@@ -68,7 +68,7 @@ export async function mountAssistant(mount) {
     const m = mode(); if (st.running) return;
     drop(); $('#asSummary').hidden = true; say('');
     $('#asManual').hidden = m !== 'manual'; $('#asForm').hidden = m === 'manual';
-    $('#asAgentNote').hidden = m !== 'agentic'; $('#asModelRow').hidden = m === 'agentic';
+    $('#asAgentNote').hidden = m !== 'agentic'; $('#asModelRow').hidden = false;
     $('#asPlanBtn').textContent = m === 'agentic' ? 'Start' : 'Plan'; $('#asCancel').textContent = m === 'agentic' ? 'Stop' : 'Cancel';
     $('#asText').placeholder = m === 'agentic' ? 'Analyse this image' : 'Count the nuclei and measure them';
     try { localStorage.setItem(KEY, m); } catch { /* private mode */ }
@@ -102,7 +102,7 @@ export async function mountAssistant(mount) {
     if (!studio.stack || st.running) { if (!studio.stack) say('Open an image first.'); return; }
     await tool(studio, 'nucleiTool');
     const agentic = mode() === 'agentic';
-    const plan = (agentic ? agentPlan : planRequest)(text, { ...context(), model: agentic ? null : $('#asModel').value });
+    const plan = (agentic ? agentPlan : planRequest)(text, { ...context(), model: $('#asModel').value });
     st.plan = { ...plan, text, mode: mode(), at: here() }; $('#asSummary').hidden = true;
     const compute = plan.steps.some(s => s.compute), upload = plan.steps.some(s => s.args.model === 'bionuclei-unet');
     drawPlan(plan);
@@ -119,7 +119,7 @@ export async function mountAssistant(mount) {
   $('#asRun').addEventListener('click', run);
 
   function drawPlan(plan, log = []) {
-    $('#asPlan').innerHTML = `${plan.steps.length ? `<ol class="rt-plan">${plan.steps.map(s => `<li data-state="waiting"><b>${esc(s.title)}</b> <span class="rt-perm" data-perm="${s.args.model ? 'compute' : 'local'}">${s.args.model ? 'uploads this plane' : 'this page'}</span> <small>${esc(s.tool)}. ${esc(s.reason)}</small></li>`).join('')}</ol>` : ''}
+    $('#asPlan').innerHTML = `${plan.steps.length ? `<ol class="rt-plan">${plan.steps.map(s => `<li data-state="waiting"><b>${esc(s.title)}</b> <span class="rt-perm" data-perm="${s.args.model === 'bionuclei-unet' ? 'compute' : 'local'}">${s.args.model === 'bionuclei-unet' ? 'uploads this plane' : 'this page'}</span> <small>${esc(s.tool)}. ${esc(s.reason)}</small></li>`).join('')}</ol>` : ''}
       ${plan.notes.length ? `<ul class="rt-notes">${plan.notes.map(x => `<li>${esc(x)}</li>`).join('')}</ul>` : ''}
       ${log.length ? `<h4>Decisions</h4><ul class="rt-notes" id="asLog">${log.map(x => `<li>${esc(x)}</li>`).join('')}</ul>` : ''}`;
   }
@@ -129,6 +129,9 @@ export async function mountAssistant(mount) {
     foci: async a => (await tool(studio, 'fociTool')).run(a),
     chromatin: async a => (await tool(studio, 'chromatinTool')).run(a),
     track: async a => (await tool(studio, 'trackTool')).run(a),
+    spatial: async () => (await tool(studio, 'spatialTool')).run(),
+    align: async a => { const e = document.getElementById('alWhat'); if (a.what) { e.value = a.what; e.dispatchEvent(new Event('change')); } return (await tool(studio, 'alignTool')).run(); },
+    coloc: async () => (await tool(studio, 'colocTool')).run(),
     molecules: async a => (await tool(studio, 'moleculeTool')).run(a),
     filter: async a => { const r = studio.nucleiTool.filter(a.filter); if (r.error) throw new Error(r.error); return { ...r, text: a.filter }; },
     save: async a => { studio.nucleiTool.save(a.shown); return a.shown ? 'the rows shown, as CSV' : 'every row, as CSV'; },
@@ -148,6 +151,7 @@ export async function mountAssistant(mount) {
         const got = await RUN[s.id](s.args);
         if (st.stop) throw new Error('Cancelled. Finished steps stay on the page.');
         if (!got) throw new Error(document.getElementById('studioMsg').textContent.trim() || `${s.title} did not finish.`);
+        if (s.id === 'align') plan.at = { ...plan.at, stack: studio.stack }; // this step makes a new version on purpose
         if (!same(plan.at)) throw new Error('The image or plane changed during the run, so no summary was written.');
         if (s.id === 'results') Object.assign(results, got); else results[s.id] = got;
         mark(i, 'done');

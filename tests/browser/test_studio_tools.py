@@ -276,3 +276,89 @@ def test_kymograph_of_a_moving_spot_is_a_straight_streak(page, tmp_path):  # noq
     k = tifffile.imread(d.value.path())
     assert k.shape == (20, 120) and [int(v) for v in k.argmax(1)] == [10 + 5 * t for t in range(20)]
     assert page.locator(".rg-kymo").count() == 1
+
+
+def test_small_network_outlines_in_the_page_and_the_ring_is_measured(page, server):  # noqa: F811
+    open_sample(page)
+    tool(page, "morphCard")
+    page.select_option("#morphModel", "small-net")
+    assert "Nothing is uploaded" in page.inner_text("#morphNote")
+    page.click("#morphRun")
+    page.wait_for_function("window.BioNucleiStudio.nucleiTool.result?.parameters.experiment === 'E11'", timeout=90000)
+    count = page.evaluate("window.BioNucleiStudio.nucleiTool.result.count")
+    assert 120 <= count <= 160, count  # experts outlined 142 in this image
+    page.click("#ringBox summary")
+    page.check("#ringOn")
+    row = page.evaluate("window.BioNucleiStudio.nucleiTool.result.rows[10]")
+    assert row["ring_area_px"] > 20 and row["nucleus_over_ring_Channel_1"] > 1.5
+    assert all(page.evaluate("window.BioNucleiStudio.nucleiTool.result.rows.map(r => 'ring_area_px' in r)"))
+
+
+def test_a_pipeline_is_saved_loaded_and_run_on_two_channels(page, tmp_path):  # noqa: F811
+    rng = np.random.default_rng(2)
+    truth, _ = scene(2, n=10)
+    from scipy import ndimage as ndi
+
+    nuc = ndi.gaussian_filter(truth * 1500.0, 1.2) + 200
+    ring = ndi.binary_dilation(truth, iterations=8) & ~truth
+    cyt = np.roll(ndi.gaussian_filter(np.where(ring, 900.0, np.where(truth, 300.0, 100.0)), 1), (3, 5), (0, 1))
+    files = []
+    for k in range(2):
+        files.append(tmp_path / f"pair_{k}.tif")
+        tifffile.imwrite(files[-1], (np.stack([nuc, cyt]) + rng.normal(0, 12, (2, 256, 256))).clip(0).astype(np.uint16), imagej=True, metadata={"axes": "CYX"})
+    open_sample(page)
+    tool(page, "batchCard")
+    page.check("#baAlign")
+    page.check("#baRing")
+    page.select_option("#baMethod", "small-net")
+    pipe = json.loads(saved(page, "#baSave"))
+    assert pipe["kind"] == "pipeline" and pipe["pipeline"]["ring"] == {"width": 5, "gap": 1} and "name" not in json.dumps(pipe)
+    page.reload()
+    open_sample(page)
+    tool(page, "batchCard")
+    pipe["pipeline"]["ring"]["width"] = 6
+    page.set_input_files("#baLoad", {"name": "p.json", "mimeType": "application/json", "buffer": json.dumps(pipe).encode()})
+    page.wait_for_function("document.getElementById('studioMsg').textContent.startsWith('Pipeline loaded')")
+    assert page.is_checked("#baAlign") and page.is_checked("#baRing") and page.input_value("#baMethod") == "small-net" and "6 px wide" in page.inner_text("#baRingSay")
+    page.set_input_files("#baLoad", {"name": "p.json", "mimeType": "application/json", "buffer": b'{"kind":"other"}'})
+    page.wait_for_function("document.getElementById('studioMsg').textContent.includes('not a pipeline')")
+    page.set_input_files("#baFiles", [str(f) for f in files])
+    page.click("#baRun")
+    page.wait_for_selector("#baOut:not([hidden])", timeout=90000)
+    out = rows(page, "[data-ba='files']")
+    assert [int(r["nuclei"]) for r in out] == [10, 10]
+    key = next(k for k in out[0] if k.startswith("median_nucleus_over_ring") and k.endswith("2"))
+    assert all(float(r[key]) < 0.6 for r in out), "the second channel is in the cytoplasm, so nucleus over ring is below 1"
+
+
+def test_agentic_mode_does_more_jobs_and_aligns_on_request(server, browser, tmp_path):  # noqa: F811
+    truth, _ = scene(4, n=12)
+    from scipy import ndimage as ndi
+
+    base = ndi.gaussian_filter(truth * 1500.0, 1.2) + 200
+    tifffile.imwrite(tmp_path / "pair.tif", (np.stack([base, np.roll(base, 6, 1)]) + np.random.default_rng(0).normal(0, 12, (2, 256, 256))).clip(0).astype(np.uint16), imagej=True, metadata={"axes": "CYX"})
+    p = browser.new_page(viewport={"width": 1440, "height": 900}, service_workers="block")
+    errors = []
+    p.on("pageerror", lambda e: errors.append(str(e)))
+    p.goto(f"{server}/bionuclei-studio2.html")
+    p.wait_for_selector("#asText")
+    p.set_input_files("#studioFile", str(tmp_path / "pair.tif"))
+    p.wait_for_selector("#presetBar:not([hidden])")
+
+    def ask(text, mode="agentic"):
+        p.check(f"input[name=asMode][value={mode}]")
+        p.evaluate("document.querySelector('#asSummary').hidden = true")
+        p.fill("#asText", text)
+        p.click("#asPlanBtn")
+        if mode == "assisted":
+            p.click("#asRun")
+        p.wait_for_selector("#asSummary:visible", timeout=90000)
+        return p.inner_text("#asSummary")
+
+    said = ask("Align the channels and measure the colocalisation", "assisted")
+    assert "Largest shift 6" in said and "Pearson 0.9" in said
+    p.select_option("#asModel", "small-net")
+    said = ask("Analyse this image")
+    assert "12 nuclei outlined, by the small network" in said and "Clark-Evans" in said and "Pearson" in said
+    assert not errors, errors
+    p.close()

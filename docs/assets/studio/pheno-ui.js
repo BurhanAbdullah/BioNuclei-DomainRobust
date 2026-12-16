@@ -124,9 +124,10 @@ export function mountPhenotype(studio, root, spatialRoot) {
 
   // ---------- spatial ----------
   const px = () => { const c = studio.stack?.calibration; return c?.x > 0 && /^(um|µm|μm|micron|microns)$/i.test(c.unit || 'µm') ? c.x : null; };
-  p('#spRun').addEventListener('click', () => {
+  const measureSpacing = () => {
     const s = studio.stack, r = rows(), k = px() || 1, u = px() ? 'µm' : 'px', radius = +p('#spR').value;
-    if (!(radius > 0)) { studio.message('Type a neighbour distance above zero.', 'error'); return; }
+    if (!(radius > 0)) { studio.message('Type a neighbour distance above zero.', 'error'); return null; }
+    if (r.length < 2) { studio.message('Outline the nuclei first.', 'error'); return null; }
     const useClasses = p('#spClasses').checked && st.res && st.rows.length === r.length;
     const out = spatialStats(r.map(a => ({ x: a.centroid_x * k, y: a.centroid_y * k })), { area: s.width * s.height * k * k, radius, classes: useClasses ? st.res.classes : null });
     st.spatial = { ...out, rows: r, unit: u, k, classNames: [...st.names] };
@@ -137,8 +138,10 @@ export function mountPhenotype(studio, root, spatialRoot) {
       <p class="ws-muted">The Clark-Evans ratio has no edge correction, so it reads slightly high when there are few nuclei. Nuclei cannot overlap, so a crowded field reads above 1 without any pattern. Missed or merged nuclei change every number here.</p>
       <div class="st-row"><button class="ws-btn ghost small" type="button" id="spCsv">Per nucleus CSV</button><button class="ws-btn ghost small" type="button" id="spJson">Summary (JSON)</button></div>`;
     p('#spOut').hidden = false; studio.redraw();
-    studio.message(`Measured the spacing of ${out.n} nuclei.`);
-  });
+    studio.message(`Measured the spacing of ${out.n} nuclei.`); return { ...out, unit: u };
+  };
+  p('#spRun').addEventListener('click', measureSpacing);
+  studio.spatialTool = { run: async () => { refresh(); return measureSpacing(); } };
   spatialRoot.addEventListener('change', e => { if (e.target.id === 'spLines') { st.lines = e.target.checked; studio.redraw(); } });
   spatialRoot.addEventListener('click', e => {
     const a = st.spatial; if (!/^sp(Csv|Json)$/.test(e.target.id)) return;

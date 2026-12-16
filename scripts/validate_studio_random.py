@@ -36,6 +36,7 @@ from sklearn.ensemble import RandomForestClassifier
 from scipy.special import erf
 from skimage.feature import graycomatrix, graycoprops
 from skimage import measure as skcoloc
+from skimage.segmentation import expand_labels
 from skimage.measure import perimeter, regionprops
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -234,14 +235,14 @@ def table(s, rng):
 
 
 WORDS = ("count segment outline measure nuclei nucleus cells spots foci chromatin track over time in channel 1 2 3 9 larger than 800 px um2 smaller not and or with the "
-         "trained model locally upload never save table results summary saturated quality image delete everything analyse this again min area 40 edge diameter 3.5 sensitivity "
+         "trained model small network page offline align drift colocalisation cluster spacing neighbours locally upload never save table results summary saturated quality image delete everything analyse this again min area 40 edge diameter 3.5 sensitivity "
          "cancer diagnose mitochondria 3-D crop <script>alert(1)</script> '; DROP TABLE -- ‮ 核 \x00 ??? 1e999 -5").split(" ")
 
 
 def sentences(s, rng):
     text = " ".join(rng.choice(WORDS, rng.integers(0, 14)))
     channels = [["DAPI"], ["DAPI", "53BP1"], ["Channel 1", "Channel 2", "Channel 3"], [""]][rng.integers(4)]
-    ctx = {"channels": channels, "sizeT": int(rng.integers(1, 4)), "pixelSize": [None, 0.3][rng.integers(2)], "model": None, "nuclei": [None, {"count": 12}][rng.integers(2)], "results": bool(rng.integers(2))}
+    ctx = {"channels": channels, "sizeT": int(rng.integers(1, 4)), "pixelSize": [None, 0.3][rng.integers(2)], "model": [None, "classical", "small-net"][rng.integers(3)], "nuclei": [None, {"count": 12}][rng.integers(2)], "results": bool(rng.integers(2))}
     r = s("assistant", text=text, ctx=ctx)
     same("same words, same plan", r["plan"], r["again"])
     if not r["plan"]["steps"] and not r["plan"]["notes"]:
@@ -250,9 +251,9 @@ def sentences(s, rng):
         c = st["args"].get("channel")
         if c is not None and not 0 <= c < len(channels):
             raise AssertionError(f"channel {c} of {len(channels)} for {text!r}")
-    same(f"agentic mode never uploads: {text!r}", any(st["args"].get("model") for st in r["agent"]["steps"]), False)
+    same(f"agentic mode never uploads: {text!r}", any(st["args"].get("model") == "bionuclei-unet" for st in r["agent"]["steps"]), False)
     if "trained" not in text and "model" not in text:
-        same(f"no upload unless asked: {text!r}", any(st["args"].get("model") for st in r["plan"]["steps"]), False)
+        same(f"no upload unless asked: {text!r}", any(st["args"].get("model") == "bionuclei-unet" for st in r["plan"]["steps"]), False)
 
 
 def spatial(s, rng):
@@ -354,6 +355,28 @@ def populations(s, rng):
         near("slow mean", r["two"]["slow_mean"], slow, rtol=0.35)
         near("fast mean", r["two"]["fast_mean"], fast, rtol=0.2)
         near("slow share", r["two"]["slow_share"], m / n, rtol=0, atol=0.1)
+
+
+def ring(s, rng):
+    h, w = size(rng, 20, 80)
+    lab, n = ndi.label(ndi.gaussian_filter(rng.random((h, w)), 3) > 0.53)
+    if not n:
+        return
+    plane, width, gap = rng.integers(0, 5000, (h, w)).astype(np.float64), int(rng.integers(1, 9)), int(rng.integers(0, 4))
+    r = s("ring", labels=b64(lab.astype(np.int32)), plane=b64(plane), w=w, h=h, count=n, width=width, gap=gap)
+    grown, want = arr(r["grown"], (h, w)), expand_labels(lab, width + gap)
+    same("grown area", bool(((grown > 0) == (want > 0)).all()), True)
+    # Where two nuclei are equally near, either answer is right. Everywhere else the labels must agree.
+    d = np.stack([ndi.distance_transform_edt(lab != k + 1) for k in range(n)])
+    tie = (np.isclose(d, d.min(0)).sum(0) > 1) if n > 1 else np.zeros((h, w), bool)
+    same("grown labels", bool((grown == want)[~tie].all()), True)
+    got = arr(r["ring"], (h, w))
+    same("ring", bool(((got > 0) == ((want > 0) & (expand_labels(lab, gap) == 0 if gap else lab == 0))).all()), True)
+    for k, row in enumerate(r["rows"]):
+        v = plane[got == k + 1]
+        same("ring area", row["ring_area_px"], len(v))
+        if len(v):
+            near("ring mean", row["ring_mean_c"], v.mean(), rtol=1e-9)
 
 
 def alignment(s, rng):
@@ -509,7 +532,7 @@ EXACT = {  # name: (function, cases, reference)
     "damaged": (damaged, 3000, "opens with the right size, or refuses with a reason"), "table": (table, 1000, "Python csv"), "sentences": (sentences, 4000, "assistant rules: no crash, no unasked upload"),
     "spatial": (spatial, 1000, "SciPy"), "gates": (gates, 1000, "NumPy"),
     "region": (region, 1500, "NumPy and SciPy"), "quality": (quality, 600, "NumPy and SciPy"), "spot_fit": (spot_fit, 600, "SciPy least_squares"), "covariance": (covariance, 1000, "NumPy"),
-    "alignment": (alignment, 600, "NumPy, SciPy, and known shifts"), "overlap": (overlap, 1000, "SciPy, scikit-image and NumPy"),
+    "ring": (ring, 600, "scikit-image expand_labels"), "alignment": (alignment, 600, "NumPy, SciPy, and known shifts"), "overlap": (overlap, 1000, "SciPy, scikit-image and NumPy"),
     "populations": (populations, 300, "known mixtures: never split one, find two"),
 }
 MEASURED = {"pixel_classifier": (classifier, 40), "nuclei_apart": (lambda s, r: segmentation(s, r, False), 400), "nuclei_touching": (lambda s, r: segmentation(s, r, True), 400), "foci": (foci, 400), "molecules_slow": (lambda s, r: molecules(s, r, 0.05), 30), "molecules_fast": (lambda s, r: molecules(s, r, 1.0), 30), "molecules_blurred": (lambda s, r: molecules(s, r, 0.5, 1.0), 30)}
