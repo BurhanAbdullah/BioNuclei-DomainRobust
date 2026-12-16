@@ -117,3 +117,20 @@ def test_unpair_ends_the_session(runtime):
     pair(runtime)
     assert runtime.post("/v1/unpair").status_code == 200
     assert runtime.get("/v1/tools").status_code == 401
+
+
+def test_errors_do_not_echo_exception_text_inputs_or_paths(tmp_path):
+    """CodeQL py/stack-trace-exposure: answers name the field, never the exception text or a local path."""
+    from bionuclei.runtime.app import _bad_request
+    from pydantic import BaseModel, ValidationError
+
+    class M(BaseModel):
+        image_id: str
+
+    try:
+        M.model_validate({"image_id": {"secret": "/home/me/private.tif"}})
+    except ValidationError as exc:
+        body = _bad_request(exc).body.decode()
+    assert "image_id" in body and "/home/me" not in body and "Traceback" not in body
+    body = _bad_request(ValueError("/home/me/x.tif is broken")).body.decode()
+    assert "/home/me" not in body and "not_json" in body

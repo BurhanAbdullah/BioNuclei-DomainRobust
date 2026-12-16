@@ -8,6 +8,8 @@ rather than running on unseen. The server may read and write only the folders in
 """
 from __future__ import annotations
 
+import logging
+
 import json
 import os
 import sys
@@ -71,7 +73,8 @@ class BioMCPClient:
                         task_status.started()
                     await self._restart.wait()
             except Exception as exc:  # the server failed to start or crashed
-                self.last_error = f"{type(exc).__name__}: {exc}"
+                logging.getLogger("bionuclei.runtime").warning("BioMCP server failed", exc_info=True)
+                self.last_error = f"it failed to start or stopped ({type(exc).__name__}); see the runtime's log"
                 if not started:
                     started = True
                     task_status.started()
