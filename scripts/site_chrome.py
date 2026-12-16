@@ -23,7 +23,8 @@ MENUS = [
     ("Platform", [
         ("bionuclei.html", "Overview", "What BioNuclei does and how"),
         ("bionuclei-studio.html", "Image Studio", "Studio 1.x: analyse images in your browser"),
-        ("bionuclei-studio2.html", "Studio 2.0", "Experimental: BioMCP tools on your computer"),
+        ("bionuclei-studio2.html", "Studio 2.0", "Experimental: ask in words, approve the plan"),
+        ("studio2-guide.html", "Assistant guide", "Set up and use the Studio 2.0 assistant"),
         ("bionuclei-lab.html", "Lab", "Trained nuclei model on the server"),
         ("bionuclei-analysis.html", "Analyses", "Every measurement"),
         ("bionuclei-formats.html", "Formats", "TIFF, OME-TIFF, ND2 and more"),
@@ -77,7 +78,7 @@ FOOTER = (
     '<div><a class="foot-brand" href="index.html"><img src="assets/logo-mark.svg" alt="" width="28" height="28"><span>BioNuclei</span></a>'
     '<p>Open software for fluorescence microscopy. Built by Burhan Abdullah.</p></div>'
     '<div><h3>Use</h3><a href="bionuclei-studio.html">Image Studio</a><a href="bionuclei-studio2.html">Studio 2.0</a><a href="bionuclei-lab.html">Lab</a>'
-    '<a href="bionuclei-analysis.html">Analyses</a><a href="bionuclei-formats.html">Formats</a><a href="bionuclei-use.html">How to use</a></div>'
+    '<a href="bionuclei-analysis.html">Analyses</a><a href="bionuclei-formats.html">Formats</a><a href="bionuclei-use.html">How to use</a><a href="studio2-guide.html">Assistant guide</a></div>'
     '<div><h3>Research</h3><a href="results.html">Results</a><a href="research.html">Research record</a>'
     '<a href="datasets.html">Datasets</a><a href="bionuclei-science.html">Model and data</a><a href="architecture.html">Architecture</a></div>'
     '<div><h3>Project</h3><a href="gallery.html">Gallery</a><a href="team.html">People</a>'

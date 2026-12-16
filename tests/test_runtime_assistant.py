@@ -109,3 +109,40 @@ def test_assistant_routes_in_the_bridge(tmp_path):
         assert rt.post("/v1/assistant/explain", json={"job_id": "0" * 32}).status_code == 404
         audit = (tmp_path / "ws" / "audit.jsonl").read_text()
         assert "assistant_plan" in audit and "segment and count" not in audit, "the request text is not logged"
+
+
+@pytest.mark.parametrize("text", [
+    "How many nuclei are in this image?", "find all nuclei", "Segmentation please", "Give me the measurements of every nucleus",
+    "Summarise the size of the nuclei", "count cells and explain the results", "outline each nucleus",
+])
+def test_everyday_wording_asks_for_a_segmentation(text):
+    assert tools(make_plan(PlanRequest(request=text, image_id=IMG), None)) == ["inspect_image", "predict_image"]
+
+
+def test_results_are_read_when_a_run_exists_and_new_work_still_runs():
+    assert tools(rule_plan_public("summarise the results", JOB)) == ["load_result_summary"]
+    assert tools(rule_plan_public("count the cells and explain the results", JOB)) == ["inspect_image", "predict_image"]
+    assert tools(rule_plan_public("is the image saturated?")) == ["inspect_image"]
+
+
+def rule_plan_public(text, job=None):
+    return make_plan(PlanRequest(request=text, image_id=IMG, job_id=job), None)
+
+
+def test_work_the_assistant_cannot_do_is_pointed_to_not_pretended():
+    for text, word in (("measure mitochondria", "Organelles"), ("track objects", "not available"), ("segment in 3D", "2-D plane")):
+        plan = rule_plan_public(text)
+        assert plan["steps"] == [] and any(word in n for n in plan["notes"]), (text, plan)
+    plan = rule_plan_public("detect foci in each nucleus")
+    assert tools(plan) == ["inspect_image", "predict_image"] and any("Foci tool" in n for n in plan["notes"])
+
+
+def test_provenance_and_inspection_summaries_say_something():
+    s = summarise("read_provenance", {"decoder": "seeded", "timestamp_utc": "2026-12-16T00:00:00+00:00",
+                                      "spatial_calibration": {"available": False}}, {}, {"model_sha256": "f" * 64, "device": "cpu"})
+    text = json.dumps(s, ensure_ascii=False)
+    assert "seeded" in text and "ffffffffffff" in text and "in pixels" in text
+    full = summarise("inspect_image", {"shape": [4, 4], "dtype": "uint16", "min": 0, "max": 4095, "mean": 9.0}, {}, {})
+    assert any("12-bit" in f["text"] for f in full["flags"])
+    fine = summarise("inspect_image", {"shape": [4, 4], "dtype": "uint16", "min": 0, "max": 3000, "mean": 9.0}, {}, {})
+    assert not fine["flags"]

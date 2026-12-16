@@ -670,7 +670,7 @@ def test_view3d_animation_and_recording(server, browser, tmp_path):
     page.wait_for_selector("#v3Body:not([hidden])")
     page.click("#v3Build")
     page.wait_for_function("/3-D view ready/.test(document.getElementById('studioMsg').textContent)")
-    assert "96 x 80 x 9 voxels, 2 channel(s)" in page.inner_text("#v3Info") and "full resolution" in page.inner_text("#v3Info")
+    assert "96 × 80 × 9 voxels, 2 channels" in page.inner_text("#v3Info") and "full resolution" in page.inner_text("#v3Info")
 
     def lit():
         return page.evaluate("""() => { window.BioNucleiStudio.view3d.redraw(); const c = document.getElementById('v3View'), d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data;

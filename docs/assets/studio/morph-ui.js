@@ -2,19 +2,20 @@
 // the trained BioNuclei model (opt-in upload) or a loaded label image, measure
 // their shape, correct them by hand and export the results.
 
-import { MODELS, checkServer, runServerModel } from './models.js?v=e7f89e7fa6';
-import { segmentClassical, segment3d, measureObjects, measureObjects3d, deleteObject, mergeObjects, splitObject, relabel, SHAPE_DEFINITIONS } from './morphology.js?v=fd35a9071b';
+import { paintLine, fillAt } from './paint.js?v=8e370e8593';
+import { MODELS, checkServer, runServerModel } from './models.js?v=bc269f7737';
+import { segmentClassical, segment3d, measureObjects, measureObjects3d, deleteObject, mergeObjects, splitObject, relabel, SHAPE_DEFINITIONS } from './morphology.js?v=ca087d5b5f';
 import { label } from './labels.js?v=069e3be880';
-import { readTiff } from './tiff.js?v=ac117b5aeb';
-import { getPlane, makeStack, SOFTWARE, StudioError } from './stack.js?v=6bec6dc6d3';
-import { toCsv, writeTiff } from './export.js?v=94da9264b0';
+import { readTiff } from './tiff.js?v=e6e2950350';
+import { getPlane, makeStack, SOFTWARE, StudioError, plural } from './stack.js?v=80ede77285';
+import { toCsv, writeTiff } from './export.js?v=d660ddb481';
 import { parseFilter, sortRows, toCsv as rowsToCsv } from './results-table.js?v=0e506f9d61';
 
 const html = String.raw;
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 
 export function mount(studio, root) {
-  const st = { sortKey: null, sortDir: 'asc', filter: '', hidden: new Set(['perimeter_px', 'equivalent_diameter_px', 'major_axis_length_px', 'minor_axis_length_px', 'orientation_deg', 'centroid_x', 'centroid_y']), shownRows: [], labels: null, count: 0, rows: [], is3d: false, params: null, source: null, edits: [], selected: null, merging: false, stale: false, at: null, server: null, showOutlines: true, showIds: false };
+  const st = { sortKey: null, sortDir: 'asc', filter: '', hidden: new Set(['perimeter_px', 'equivalent_diameter_px', 'major_axis_length_px', 'minor_axis_length_px', 'orientation_deg', 'centroid_x', 'centroid_y']), shownRows: [], labels: null, count: 0, rows: [], is3d: false, params: null, source: null, edits: [], selected: null, merging: false, stale: false, at: null, server: null, showOutlines: true, showIds: false, filled: false, opacity: 1, tool: null, brush: 10, active: 1, undo: [], hover: null };
   const q = sel => root.querySelector(sel);
   const opts = [...MODELS, { id: 'file', name: 'Load a label image (TIFF)', available: true, kind: 'your own segmentation', runs: 'In this browser', note: 'A label image (each object a different number) or a binary mask of the same width and height, for example segmentation_mask.tif from the Lab or a mask from Cellpose, StarDist or ImageJ.' }];
 
@@ -26,7 +27,7 @@ export function mount(studio, root) {
         <div class="st-op">
           <h3>Segmentation</h3>
           <div class="st-row">
-            <label>Method <select id="morphModel">${opts.map(m => `<option value="${m.id}" ${m.available === false ? 'disabled' : ''}>${esc(m.name)}${m.available === false ? ' (not installed)' : ''}</option>`).join('')}</select></label>
+            <label>Method <select id="morphModel">${opts.map(m => `<option value="${m.id}" ${m.available === false ? 'disabled' : ''}>${esc(m.name)}${m.available === false ? ' (not available)' : ''}</option>`).join('')}</select></label>
             <label>Channel <select id="morphChannel"></select></label>
           </div>
           <p class="ws-muted" id="morphNote"></p>
@@ -114,11 +115,17 @@ export function mount(studio, root) {
     if (m === 'bionuclei-unet') {
       q('#morphRun').disabled = true;
       q('#morphServerStatus').textContent = 'Checking whether the trained model is loaded on the server. No image is sent for this check.';
-      st.server = await checkServer();
+      // The free server sleeps when idle. Say so while it wakes, so the wait does not look like a fault.
+      const t0 = Date.now(), wait = setInterval(() => {
+        const sec = Math.round((Date.now() - t0) / 1000);
+        if (sec >= 3) q('#morphServerStatus').textContent = `Checking the server. It sleeps when idle and is waking up: ${sec} s, usually under a minute. No image is sent for this check.`;
+      }, 1000);
+      try { st.server = await checkServer(); } finally { clearInterval(wait); }
       q('#morphServerStatus').textContent = st.server.available
-        ? `The trained model is loaded on the server. Uploads up to ${Math.round(st.server.maxUploadBytes / 2 ** 20)} MiB. Input retention: ${st.server.inputRetention}. Results kept at most ${st.server.retentionHours} h.`
-        : st.server.reason;
-      q('#morphRun').disabled = !st.server.available;
+        ? `The trained model is loaded on the server. A run usually takes about a minute. Uploads up to ${Math.round(st.server.maxUploadBytes / 2 ** 20)} MiB. Input retention: ${st.server.inputRetention}. Results kept at most ${st.server.retentionHours} h.`
+        : `${st.server.reason} Choose another method and then this one to check again, or use the classical method now.`;
+      // Another method may have been chosen while the server was waking: leave its button alone.
+      if (model() === m) q('#morphRun').disabled = !st.server.available;
     } else q('#morphRun').disabled = false;
   }
 
@@ -130,7 +137,7 @@ export function mount(studio, root) {
       st.rows = measureObjects3d(st.labels, st.count, s.width, s.height, s.calibration);
     } else {
       st.rows = measureObjects(st.labels, st.count, s.width, s.height, { planes: s.channels.map((_, c) => planeOf(c)), channelNames: s.channels.map(ch => ch.name), calibration: s.calibration });
-      studio.setObjects({ labels: st.labels, count: st.count, width: s.width, height: s.height, source: st.source });
+      studio.setObjects({ labels: st.labels, count: st.count, width: s.width, height: s.height, source: st.source, image: s.source?.name || null });
     }
     render(); studio.redraw();
   }
@@ -138,10 +145,10 @@ export function mount(studio, root) {
   function finish(result, source, is3d = false) {
     const s = studio.stack;
     st.labels = result.labels; st.count = result.count; st.params = result.parameters; st.source = source; st.is3d = is3d;
-    st.edits = []; st.selected = null; st.merging = false; st.stale = false;
+    st.edits = []; st.selected = null; st.merging = false; st.stale = false; st.undo = []; st.active = st.count + 1;
     st.at = { stack: s, z: studio.z, t: studio.t, channel: +q('#morphChannel').value, when: new Date().toISOString() };
     measure();
-    studio.message(`${st.count} object(s) from ${source}.`);
+    studio.message(`${plural(st.count, 'object')} from ${source}.`);
   }
 
   async function run() {
@@ -187,7 +194,7 @@ export function mount(studio, root) {
     const s = studio.stack;
     try {
       const m = await readTiff(await file.arrayBuffer(), { UTIF: window.UTIF, name: file.name });
-      if (m.width !== s.width || m.height !== s.height) throw new StudioError(`The label image is ${m.width} x ${m.height} but the image is ${s.width} x ${s.height}.`, 'Use the mask made from this image, before any crop.');
+      if (m.width !== s.width || m.height !== s.height) throw new StudioError(`The label image is ${m.width} × ${m.height} but the image is ${s.width} × ${s.height}.`, 'Use the mask made from this image, before any crop.');
       const p = getPlane(m, { c: 0, z: 0, t: 0 }), vals = new Set();
       for (let i = 0; i < p.length && vals.size < 3; i++) vals.add(p[i]);
       let out;
@@ -246,10 +253,98 @@ export function mount(studio, root) {
 
   function edit(action, fn, detail) {
     const out = fn(); if (!out) { studio.message(action === 'split' ? 'Nothing to split. The object has one centre at this setting.' : 'No change.', 'error'); return; }
+    remember();
     st.labels = out.labels; st.count = out.count; st.selected = null; st.merging = false;
     st.edits.push({ action, ...detail, at: new Date().toISOString() });
     measure();
   }
+
+  // ---------- painting (Layers panel) ----------
+  // Every edit by hand can be undone, up to 20 steps. The image history has its own undo.
+  function remember() { st.undo.push({ labels: st.labels, count: st.count, edits: st.edits.length, active: st.active }); if (st.undo.length > 20) st.undo.shift(); }
+  function undoEdit() {
+    const u = st.undo.pop(); if (!u) return false;
+    st.labels = u.labels; st.count = u.count; st.edits.length = u.edits; st.active = u.active; st.selected = null; measure();
+    return true;
+  }
+  const paintable = () => st.labels && !st.is3d && !st.stale;
+  function newLayer() {
+    const s = studio.stack; if (!s) return;
+    finish({ labels: new Int32Array(s.width * s.height), count: 0, parameters: { method: 'painted by hand', channel: +q('#morphChannel').value } }, 'labels painted by hand');
+    st.active = 1; setTool('paint');
+    studio.message('New labels layer. Paint round a nucleus, then fill it.');
+  }
+  function setTool(tool) {
+    if (tool && !paintable()) {
+      studio.message(st.is3d ? 'Painting works on 2-D labels.' : st.stale ? 'These labels belong to another image or plane. Go back to it, or make a new labels layer.' : 'Segment first, or make a new labels layer.', 'warn'); return;
+    }
+    st.tool = tool; st.hover = null;
+    const crop = document.getElementById('cropMode'); if (tool && crop?.getAttribute('aria-pressed') === 'true') crop.click();
+    studio.claimClick(tool ? (tool === 'pick' ? 'morph' : 'paint') : null);
+    studio.canvas().parentElement.classList.toggle('is-painting', !!tool && tool !== 'pick');
+    studio.redraw();
+  }
+  // Ids stay 1 to n without gaps. The label being painted keeps its colour when it is renumbered.
+  function commit(action, pixel) {
+    const r = relabel(st.labels);
+    if (pixel != null && r.labels[pixel]) st.active = r.labels[pixel]; else st.active = Math.min(st.active, r.count + 1);
+    st.labels = r.labels; st.count = r.count; st.selected = null;
+    st.edits.push({ action, ...(action === 'fill' ? {} : { brush_px: st.brush }), at: new Date().toISOString() });
+    measure();
+  }
+  let stroke = null, frame = 0;
+  const repaint = () => { if (!frame) frame = requestAnimationFrame(() => { frame = 0; studio.redraw(); }); };
+  const canvas = studio.canvas();
+  canvas.addEventListener('pointerdown', ev => {
+    if (studio.clickOwner !== 'paint' || !st.tool || ev.button) return;
+    if (!paintable()) { setTool(null); return; }
+    ev.preventDefault();
+    const { x, y } = studio.canvasToImage(ev), s = studio.stack;
+    remember(); st.labels = Int32Array.from(st.labels);
+    if (st.tool === 'fill') {
+      const out = fillAt(st.labels, s.width, s.height, x, y, st.active);
+      if (!out.changed) { undoQuietly(); if (out.reason === 'open') studio.message('The outline is open, so the fill would run out. Close the gap with the brush.', 'warn'); return; }
+      commit('fill', y * s.width + x); return;
+    }
+    try { canvas.setPointerCapture(ev.pointerId); } catch { /* the pointer is already gone */ }
+    stroke = { x, y, changed: paintLine(st.labels, s.width, s.height, x, y, x, y, st.brush, st.tool === 'erase' ? 0 : st.active), pixel: null };
+    if (st.tool === 'paint' && st.labels[y * s.width + x] === st.active) stroke.pixel = y * s.width + x;
+    repaint();
+  });
+  function undoQuietly() { const u = st.undo.pop(); st.labels = u.labels; }
+  canvas.addEventListener('pointermove', ev => {
+    if (studio.clickOwner !== 'paint' || !st.tool) return;
+    const p = studio.canvasToImage(ev), s = studio.stack; st.hover = p;
+    if (stroke) {
+      stroke.changed += paintLine(st.labels, s.width, s.height, stroke.x, stroke.y, p.x, p.y, st.brush, st.tool === 'erase' ? 0 : st.active);
+      stroke.x = p.x; stroke.y = p.y;
+      if (st.tool === 'paint' && st.labels[p.y * s.width + p.x] === st.active) stroke.pixel = p.y * s.width + p.x;
+    }
+    repaint();
+  });
+  const end = () => {
+    if (!stroke) return;
+    const s = stroke; stroke = null;
+    if (!s.changed) { undoQuietly(); studio.redraw(); return; }
+    commit(st.tool === 'erase' ? 'erase' : 'paint', s.pixel);
+  };
+  canvas.addEventListener('pointerup', end); canvas.addEventListener('pointercancel', end);
+  canvas.addEventListener('pointerleave', () => { if (st.hover) { st.hover = null; repaint(); } });
+  // While a label tool is on, Ctrl+Z takes back the last stroke instead of the last image step.
+  document.addEventListener('keydown', ev => {
+    if (!(ev.ctrlKey || ev.metaKey) || ev.shiftKey || ev.key.toLowerCase() !== 'z' || !st.tool || /^(input|textarea|select)$/i.test(ev.target?.tagName || '') && ev.target.type !== 'range') return;
+    if (undoEdit()) { ev.preventDefault(); ev.stopImmediatePropagation(); }
+  }, true);
+  studio.labelLayer = {
+    get state() { return { exists: !!st.labels, count: st.count, source: st.source, stale: st.stale, is3d: st.is3d, visible: st.showOutlines, filled: st.filled, opacity: st.opacity, tool: st.tool, brush: st.brush, active: st.active, canUndo: st.undo.length > 0, selected: st.selected }; },
+    newLayer, setTool, undo: undoEdit,
+    set(patch) { // filled, opacity, brush, visible
+      if ('visible' in patch) { st.showOutlines = patch.visible; q('#morphShowOutlines').checked = patch.visible; }
+      for (const k of ['filled', 'opacity', 'brush']) if (k in patch) st[k] = patch[k];
+      studio.redraw();
+    },
+    newLabel() { st.active = st.count + 1; studio.redraw(); },
+  };
 
   function onClick(ev) {
     if (studio.clickOwner !== 'morph' || !st.labels || st.is3d) return;
@@ -267,13 +362,18 @@ export function mount(studio, root) {
       const img = ctx.createImageData(w, h), d = img.data;
       for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
         const i = y * w + x, l = L[i]; if (!l) continue;
-        if (x === 0 || y === 0 || x === w - 1 || y === h - 1 || L[i - 1] !== l || L[i + 1] !== l || L[i - w] !== l || L[i + w] !== l) {
+        if (st.filled || x === 0 || y === 0 || x === w - 1 || y === h - 1 || L[i - 1] !== l || L[i + 1] !== l || L[i - w] !== l || L[i + w] !== l) {
           const sel = l === st.selected, hue = (l * 137.508) % 360, k = 1 - Math.abs(((hue / 60) % 2) - 1);
           const [r, g, b] = sel ? [255, 255, 255] : hue < 60 ? [255, 255 * k, 80] : hue < 120 ? [255 * k, 255, 80] : hue < 180 ? [80, 255, 255 * k] : hue < 240 ? [80, 255 * k, 255] : hue < 300 ? [255 * k, 80, 255] : [255, 80, 255 * k];
           d[i * 4] = r; d[i * 4 + 1] = g; d[i * 4 + 2] = b; d[i * 4 + 3] = 255;
         }
       }
-      const tmp = new OffscreenCanvas(w, h); tmp.getContext('2d').putImageData(img, 0, 0); ctx.drawImage(tmp, 0, 0);
+      const tmp = new OffscreenCanvas(w, h); tmp.getContext('2d').putImageData(img, 0, 0);
+      ctx.save(); ctx.globalAlpha = st.opacity * (st.filled ? 0.6 : 1); ctx.drawImage(tmp, 0, 0); ctx.restore();
+    }
+    if (st.hover && (st.tool === 'paint' || st.tool === 'erase')) {
+      ctx.save(); ctx.strokeStyle = '#fff'; ctx.lineWidth = Math.max(1, 1.5 / (studio.scale || 1));
+      ctx.beginPath(); ctx.arc(st.hover.x + 0.5, st.hover.y + 0.5, Math.max(1, st.brush / 2), 0, 2 * Math.PI); ctx.stroke(); ctx.restore();
     }
     if (st.showIds && !st.is3d && st.rows.length <= 400) {
       ctx.save(); ctx.font = `600 ${Math.max(9, Math.round(w / 70))}px Inter, Arial, sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
@@ -313,6 +413,27 @@ export function mount(studio, root) {
     }, null, 2) + '\n', 'application/json');
   });
 
+  // ---------- for the assistant (Studio 2.0) ----------
+  // It presses the same controls a person would, so a run looks and exports the same either way.
+  studio.nucleiTool = {
+    get result() { return st.labels && !st.stale && !st.is3d ? { count: st.count, rows: st.rows, shown: st.shownRows.length, filter: st.filter, source: st.source, parameters: st.params, edits: st.edits.length, channel: st.at.channel } : null; },
+    async run({ model: m = 'classical', channel = null, minArea = null, excludeBorder = null, consent = false } = {}) {
+      q('#morphModel').value = m; if (channel != null) q('#morphChannel').value = String(channel);
+      if (minArea != null) q('#morphMinArea').value = String(minArea);
+      if (excludeBorder != null) q('#morphBorder').checked = excludeBorder;
+      q('#morph3d').checked = false;
+      await showModel();
+      if (m === 'bionuclei-unet') {
+        if (!st.server?.available) throw new StudioError(st.server?.reason || 'The server is not available.');
+        q('#morphConsent').checked = consent;
+      }
+      const before = st.labels; await run();
+      return st.labels !== before ? this.result : null;
+    },
+    filter(text) { q('#morphFilter').value = text; st.filter = text; render(); return { shown: st.shownRows.length, of: st.rows.length, error: q('#morphFilterErr').textContent }; },
+    save(shownOnly) { q(shownOnly ? '#morphCsvShown' : '#morphCsv').click(); },
+  };
+
   // ---------- wiring ----------
   q('#morphModel').addEventListener('change', showModel);
   q('#morphRun').addEventListener('click', run);
@@ -322,6 +443,7 @@ export function mount(studio, root) {
   q('#morphSelect').addEventListener('click', () => studio.claimClick(studio.clickOwner === 'morph' ? null : 'morph'));
   document.addEventListener('studio-click-owner', e => {
     const on = e.detail === 'morph';
+    if (e.detail !== 'paint' && !(on && st.tool === 'pick')) { st.tool = null; studio.canvas().parentElement.classList.remove('is-painting'); }
     q('#morphSelect').setAttribute('aria-pressed', String(on));
     q('#morphSelect').textContent = on ? 'Stop selecting' : 'Select objects by clicking';
     if (!on) { st.selected = null; st.merging = false; if (st.labels) render(); }
@@ -354,7 +476,7 @@ export function mount(studio, root) {
     if (stack !== last) { fillChannels(); if (!last) showModel(); else q('#morph3dRow').hidden = stack.sizeZ < 2; last = stack; }
     if (st.labels) {
       const moved = st.at.stack !== stack || st.at.t !== studio.t || (!st.is3d && st.at.z !== studio.z);
-      if (moved !== st.stale) { st.stale = moved; render(); }
+      if (moved !== st.stale) { st.stale = moved; if (moved && st.tool) setTool(null); render(); }
       if (st.at.stack !== stack && (stack.width !== st.at.stack.width || stack.height !== st.at.stack.height)) studio.setObjects(null);
     }
   });
