@@ -32,7 +32,8 @@ def test_model_chip_reports_only_a_real_check_and_lab_scripts_stay_off(server, b
     assert not [s for s in srcs if "bionuclei-progress" in s or "bionuclei-ui-guard" in s], srcs
     # Planned tools are marked and have no link.
     planned = page.locator("#studioSteps li.is-planned")
-    assert planned.count() == 2
+    assert planned.count() == 1, "Tracking shipped as Experimental, so only the assistant is marked, as being in 2.0"
+    assert page.get_attribute("#studioSteps li[data-step=tracking] a", "href") == "#trackCard" and page.locator("#trackCard .st-exp").count() == 1
     assert page.locator("#studioSteps li.is-planned a").count() == 0
     assert not errors, errors
 
@@ -170,3 +171,29 @@ def test_results_table_sorts_filters_and_follows_image_selection(server, browser
     visible = page.eval_on_selector("#morphTable tr.is-selected", "tr => { const w = tr.closest('.st-table-wrap').getBoundingClientRect(), r = tr.getBoundingClientRect(); return r.top >= w.top - 1 && r.bottom <= w.bottom + 1; }")
     assert visible, "the selected row scrolls into view"
     assert page.inner_text("#morphSelInfo").startswith(f"Object {oid}:")
+
+
+def test_segment_stays_usable_after_leaving_a_slow_server_check(server, browser):
+    page = browser.new_page(service_workers="block")
+    open_sample(page, server)
+    held = []
+    page.route("**/health", lambda route: held.append(route))
+    page.select_option("#morphModel", "bionuclei-unet")
+    page.wait_for_timeout(300)
+    page.select_option("#morphModel", "classical")
+    assert held, "the check was sent"
+    held[0].abort()
+    page.wait_for_function("document.getElementById('chipModel').dataset.state !== 'checking'", timeout=10000)
+    page.wait_for_timeout(200)
+    assert page.is_enabled("#morphRun")
+
+
+@pytest.mark.parametrize("width", [700, 900, 1000, 1150, 1300])
+def test_fit_needs_no_scrollbar_and_the_bar_does_not_overlap(server, browser, width):
+    page = browser.new_page(service_workers="block")
+    open_sample(page, server, width=width, height=800)
+    page.wait_for_timeout(300)
+    assert page.evaluate("(() => { const w = document.getElementById('canvasWrap'); return [w.scrollHeight - w.clientHeight, w.scrollWidth - w.clientWidth]; })()") == [0, 0]
+    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+    brand, switch = (page.locator(s).bounding_box() for s in (".ws-brand span", ".st-verswitch"))
+    assert brand["x"] + brand["width"] <= switch["x"]

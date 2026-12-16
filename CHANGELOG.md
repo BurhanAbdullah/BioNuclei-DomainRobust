@@ -4,6 +4,68 @@ Notable changes to the website, Image Studio and the Lab. Science results are re
 
 ## Unreleased
 
+### Studio: assistant without installing, tracking, layers, layout (16 December 2026)
+
+Added (all Experimental):
+
+- **Assistant that needs no installation**, in Studio 2.0. It turns plain requests into Studio steps, waits for approval, runs them in the page, and says what was measured and what can mislead. It follows fixed rules and is not a language model. The trained model is used only if you choose it, and the button then names the upload. The local runtime stays as an option for running the trained model on your own computer.
+- **Three working modes** in the assistant and in the local runtime panel: Manual (you press each step), AI-assisted (you approve each plan) and Agentic (you approve a goal once, then it picks tools, checks the nuclei result, may correct one setting once and logs every decision). Agentic used to be a label only. In the page, it never uploads.
+- **Tracking** panel: follow nuclei and possible divisions through a saved time-lapse, with lineage, charts and five exports. Checked on synthetic movies only, including hard ones where it fails (`docs/validation/nuclei_tracking_synthetic.json`).
+- **Layers** panel, painting and erasing labels with undo, a command finder (Ctrl+K), playback for Z and time, and dropping a file anywhere.
+- `scripts/run_biomcp_workflow.py` runs the whole BioMCP workflow against the real runtime and model and keeps the record in `docs/validation/biomcp_workflow_e2e.json`.
+
+Fixed:
+
+- **Spots from one image stayed drawn over the next image you opened**, and were matched to its nuclei if you segmented it. Both could mislead. They no longer happen, and a browser test covers them.
+- When per-nucleus counts use nuclei outlined on another file, the Foci panel now says which file.
+- Contrast of the version switch in the dark theme.
+
+Corrected on the website:
+
+- The analysis page offered uploads up to 64 MiB. The server accepts 25 MiB.
+- The science page described agents that do not exist as if they did. They are now marked as planned.
+- The BioMCP page listed three finished milestones as under review. One is on its main branch and two are in development branches.
+- The E5 page said E6 was blocked. E6 and E7 are complete.
+
+Changed:
+
+- One layout for every form in the tool panels. Each panel's main button stands out. The file name has more room.
+- Clearer wording: "Segmentation" is used everywhere instead of "Morphology", and counts read as words ("2 channels", not "2 channel(s)").
+
+### Website V2 preview (16 December 2026)
+
+- A new site in `docs/v2/`, marked as a preview and not linked from the current site. See `docs/WEBSITE_V2.md`.
+
+### Website, videos and the Studio 2.0 assistant (16 December 2026)
+
+Assistant (runtime 0.2.0):
+
+- Understands everyday wording. "How many nuclei are in this image?", "find all nuclei" and "segmentation" used to return only the help text.
+- "Which model made this?" and "Summarise the results" now give a summary with sources. They used to be empty or partial.
+- A ground-truth label image can be added to score the model. The panel asked for one but had no place for it.
+- Reports whether the brightest pixel is at the top of the file's range.
+- Says which Studio tool to use for work it cannot do.
+- A plan is cleared when the image or plane changes, and outlines are never drawn on another image.
+- Cancel button, example requests, and instructions shown before the runtime is connected. The panel closes on Disconnect.
+- Tells a blocked browser permission apart from a runtime that is not running.
+
+Fixed:
+
+- Default print resolutions (72, 96, 150, 300 and 600 dpi) are no longer read as a pixel size by the engine and the Lab. The public sample was reported as 352.8 µm per pixel. Image Studio already ignored them.
+- Studio: Segment stayed disabled in Classical mode if the trained-model check failed after you had switched back.
+- Studio: Fit needs no scrollbar below 1200 pixels, the top bar no longer overlaps near 1000 pixels, and the scale bar no longer covers the Z slider.
+- Lab: the heading and text of the progress box no longer overlap.
+- Lab: "Open ImageJ.JS here" was blocked by the page's security policy.
+- People page: the contributors list never loaded. It now links to GitHub's record.
+- Community page: the join request contained literal "\n" characters.
+- Sitemap: removed a missing page and added the Studio, Lab and other pages.
+
+New and updated:
+
+- Guide to the Studio 2.0 assistant, with a 64-second video.
+- New recordings of Image Studio and the Lab. The install video shows the current address.
+- Formats, Analyses, Overview, How to use and Research and software pages describe what is available now, including OME-TIFF stacks in the Studio.
+
 ### Image Studio workstation (December 2026)
 
 - Three-part workstation layout: grouped tool rail, dark viewer that stays in view, and tool panels that collapse and resize.

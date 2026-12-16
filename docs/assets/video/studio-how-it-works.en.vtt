@@ -1,0 +1,22 @@
+WEBVTT
+
+00:00:00.000 --> 00:00:04.000
+1. Open a TIFF stack, or use the sample. Nothing is uploaded.
+
+00:00:04.000 --> 00:00:09.840
+2. Outline the nuclei. This method is classical, not machine learning.
+
+00:00:09.840 --> 00:00:15.800
+3. Sort and filter the measurements of every nucleus.
+
+00:00:15.800 --> 00:00:23.640
+4. Measure chromatin inside each nucleus (Experimental).
+
+00:00:23.640 --> 00:00:34.520
+5. Two channels and Z: count foci per nucleus. Synthetic test stack.
+
+00:00:34.520 --> 00:00:43.880
+6. See the stack in 3-D and record it as video or GIF.
+
+00:00:43.880 --> 00:00:50.320
+7. Export images, tables, figures and the list of every step.

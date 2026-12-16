@@ -71,7 +71,10 @@ def test_studio2_page_stays_quiet_and_reports_a_missing_runtime(server, browser)
     page.wait_for_function("document.getElementById('rtState').dataset.state === 'down'", timeout=15000)
     assert "not reachable" in page.inner_text("#rtState")
     assert page.get_attribute("#rtInstall", "open") is not None
-    assert page.is_disabled("input[name=rtMode][value=agentic]")
+    assert page.is_enabled("input[name=rtMode][value=agentic]")
+    for mode in ("manual", "assisted", "agentic"):
+        page.check(f"input[name=rtMode][value={mode}]")
+        assert page.is_visible("#rtNeed") and not page.is_visible("#rtAssist") and not page.is_visible("#rtFlow"), f"{mode}: nothing can run without a runtime"
     assert not errors, errors
 
 
@@ -173,3 +176,62 @@ def test_studio2_assistant_plans_runs_after_approval_and_summarises(server, brow
     page.wait_for_function("document.getElementById('rtAssistPlan').textContent.includes('I can inspect')", timeout=20000)
     assert not page.is_visible("#rtAssistRun")
     assert not errors, errors
+
+
+def connect_assistant(page, server, runtime):
+    page.goto(f"{server}/bionuclei-studio2.html", wait_until="networkidle")
+    page.check("input[name=rtMode][value=assisted]")
+    assert page.is_visible("#rtNeed") and not page.is_visible("#rtAssist"), "says what to do before the runtime is connected"
+    page.click("#studioSample")
+    page.wait_for_selector("#studioWork:not([hidden])", timeout=60000)
+    page.click("#rtCheck")
+    page.wait_for_selector("#rtPairForm:not([hidden])", timeout=15000)
+    page.fill("#rtCode", runtime[-1])
+    page.click("#rtPair")
+    page.wait_for_selector("#rtAssist:not([hidden])", timeout=20000)
+    assert not page.is_visible("#rtNeed")
+
+
+def test_assistant_drops_a_plan_when_the_image_changes_and_closes_on_disconnect(server, browser, runtime, tmp_path):
+    import tifffile
+
+    page = browser.new_page(service_workers="block", viewport={"width": 1440, "height": 900})
+    errors = []
+    page.on("pageerror", lambda e: errors.append(str(e)))
+    connect_assistant(page, server, runtime)
+    page.click(".rt-example:text-is('How many nuclei are in this image?')")
+    page.click("#rtAskBtn")
+    page.wait_for_selector("#rtAssistRun:visible", timeout=20000)
+    # Same size, different pixels: the old plan must not draw on it.
+    sample = Path(__file__).resolve().parents[2] / "docs/assets/showcase/sample_bbbc039.tif"
+    tifffile.imwrite(tmp_path / "other.tif", tifffile.imread(sample)[::-1])
+    page.set_input_files("#studioFile", str(tmp_path / "other.tif"))
+    page.wait_for_function("document.getElementById('rtAssistProgress').textContent.includes('plan was cleared')", timeout=20000)
+    assert not page.is_visible("#rtAssistRun")
+    tifffile.imwrite(tmp_path / "small.tif", tifffile.imread(sample)[:50, :50])
+    page.set_input_files("#rtAskTruth", str(tmp_path / "small.tif"))
+    page.click("#rtAskBtn")
+    page.wait_for_function("document.getElementById('rtAssistProgress').textContent.includes('They must match')", timeout=20000)
+    page.click("#rtUnpair")
+    page.wait_for_selector("#rtPairForm:not([hidden])", timeout=10000)
+    assert not page.is_visible("#rtAssist") and page.is_visible("#rtNeed")
+    assert not errors, errors
+
+
+def test_agentic_mode_runs_one_request_after_start_and_stays_on_this_computer(server, browser, runtime):
+    page = browser.new_page(service_workers="block", viewport={"width": 1440, "height": 900})
+    errors, elsewhere = [], []
+    page.on("pageerror", lambda e: errors.append(str(e)))
+    page.on("request", lambda r: elsewhere.append(r.url) if not r.url.startswith((server, "http://127.0.0.1:47615", "blob:", "data:")) else None)
+    connect_assistant(page, server, runtime)
+    page.check("input[name=rtMode][value=agentic]")
+    assert page.inner_text("#rtAskBtn") == "Start" and "approves every step" in page.inner_text("#rtAgentNote")
+    page.click(".rt-example:text-is('How many nuclei are in this image?'):below(#rtAskText)")
+    page.wait_for_timeout(300)
+    assert not page.is_visible("#rtAssistSteps"), "an example only fills in the text"
+    page.fill("#rtAskText", "Count the nuclei and measure them")
+    page.click("#rtAskBtn")
+    page.wait_for_selector("#rtAssistSummary:not([hidden])", timeout=60000)
+    assert page.eval_on_selector_all("#rtAssistSteps li", "l => l.map(x => x.dataset.state)") == ["done", "done"]
+    assert "nuclei found by the trained model" in page.inner_text("#rtAssistSummary")
+    assert not errors and not elsewhere, (errors, elsewhere)
