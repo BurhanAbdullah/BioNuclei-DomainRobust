@@ -32,7 +32,8 @@ def test_model_chip_reports_only_a_real_check_and_lab_scripts_stay_off(server, b
     assert not [s for s in srcs if "bionuclei-progress" in s or "bionuclei-ui-guard" in s], srcs
     # Planned tools are marked and have no link.
     planned = page.locator("#studioSteps li.is-planned")
-    assert planned.count() == 2
+    assert planned.count() == 1, "Tracking shipped as Experimental, so only the assistant is marked, as being in 2.0"
+    assert page.get_attribute("#studioSteps li[data-step=tracking] a", "href") == "#trackCard" and page.locator("#trackCard .st-exp").count() == 1
     assert page.locator("#studioSteps li.is-planned a").count() == 0
     assert not errors, errors
 

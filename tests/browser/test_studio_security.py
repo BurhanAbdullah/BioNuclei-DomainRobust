@@ -180,7 +180,7 @@ def test_workflow_runs_under_the_content_security_policy(server, browser, tmp_pa
     vol = tmp_path / "v.tif"; spot_volume(vol)
     page.set_input_files("#studioFile", str(vol))
     wait_text("#studioMsg", "Opened v.tif")
-    page.wait_for_selector("#morphRun"); page.click("#morphRun"); wait_text("#studioMsg", "object(s) from")
+    page.wait_for_selector("#morphRun"); page.click("#morphRun"); wait_text("#studioMsg", " from classical segmentation")
     page.click("#fociRun"); wait_text("#studioMsg", "Found")
     page.select_option("#chChannel", "1"); page.click("#chRun"); wait_text("#studioMsg", "Analysed")
     page.click("#bgApply"); wait_text("#historyList", "background")  # changes the image, so before the 3-D build

@@ -5,9 +5,9 @@
 // model runs on the server, so using it uploads one plane. That never happens
 // without the user's explicit opt-in for that run.
 
-import { writeTiff } from './export.js?v=94da9264b0';
-import { readTiff } from './tiff.js?v=ac117b5aeb';
-import { makeStack, StudioError } from './stack.js?v=6bec6dc6d3';
+import { writeTiff } from './export.js?v=d660ddb481';
+import { readTiff } from './tiff.js?v=a1b268f408';
+import { makeStack, StudioError } from './stack.js?v=80ede77285';
 
 export const MODELS = [
   {
@@ -73,7 +73,7 @@ export async function runServerModel(plane, width, height, { dtype = 'uint16', n
     fd.append('research_consent', 'false');
     fd.append('algorithm_profile', 'auto');
     fd.append('analysis_modules', 'nuclei,morphology,intensity');
-    onStatus(`Uploading one ${width} x ${height} plane (${(body.byteLength / 2 ** 20).toFixed(1)} MiB).`);
+    onStatus(`Uploading one ${width} × ${height} plane (${(body.byteLength / 2 ** 20).toFixed(1)} MiB).`);
     jobId = (await req('/analyze', { method: 'POST', body: fd })).job_id;
     let job;
     for (;;) {

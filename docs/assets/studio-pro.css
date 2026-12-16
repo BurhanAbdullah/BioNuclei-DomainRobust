@@ -262,7 +262,7 @@ html[data-theme="dark"] .rt-perm[data-perm="compute"]{color:#f0c46b}
 .rt-plan li[data-state="running"]{color:var(--st-accent)}
 .rt-plan li[data-state="done"]::marker{content:"✓  "}
 .rt-plan li[data-state="failed"]{color:#b42318}
-#rtAssist textarea{width:100%;box-sizing:border-box;font:inherit;font-size:13px;padding:6px 8px;border:1px solid var(--st-line,#c9c3c6);border-radius:6px;background:transparent;color:inherit;margin:4px 0 6px}
+#rtAssist textarea,#asText{width:100%;box-sizing:border-box;font:inherit;font-size:13px;padding:6px 8px;border:1px solid var(--st-line,#c9c3c6);border-radius:6px;background:transparent;color:inherit;margin:4px 0 6px}
 #rtAssist h4{font-size:12px;margin:10px 0 4px}
 .rt-obs,.rt-flags,.rt-notes{margin:0 0 8px;padding-left:18px;font-size:13px;display:grid;gap:4px}
 .rt-obs small,.rt-flags small{color:var(--st-muted)}
@@ -272,8 +272,8 @@ html[data-theme="dark"] .rt-perm[data-perm="compute"]{color:#f0c46b}
 .rt-approve p{margin:0 0 6px;font-size:13px}
 
 /* Before an image is open, the runtime panel sits under the Open panel. */
-@media (min-width:1200px){body.studio:not(.has-image) #runtimeCard{grid-column:1 / -1;max-width:760px;width:100%;justify-self:center;margin-top:0}}
-body.studio:not(.has-image) #runtimeCard{max-width:760px;margin-left:auto;margin-right:auto}
+@media (min-width:1200px){body.studio:not(.has-image) :is(#runtimeCard,#assistantCard){grid-column:1 / -1;max-width:760px;width:100%;justify-self:center;margin-top:0}}
+body.studio:not(.has-image) :is(#runtimeCard,#assistantCard){max-width:760px;margin-left:auto;margin-right:auto}
 
 /* Version switch in the top bar: Studio 1.x and Studio 2.0, always one click apart. */
 .st-verswitch{display:inline-flex;flex:none;border:1px solid var(--st-line-2);border-radius:6px;overflow:hidden}
@@ -346,3 +346,46 @@ label.ly-row{display:grid;grid-template-columns:50px minmax(0,1fr) 44px;flex-wra
 .st-palette li.is-empty{color:var(--st-muted);cursor:default}
 .st-palette kbd{font:600 11.5px/1 var(--sans);opacity:.8}
 #viewerCard.has-dock #cropMode span{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+
+/* Tracking panel and the in-page assistant */
+.trk-charts{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px}.trk-charts .ch{margin:0}.ch figcaption{font-size:12.5px;font-weight:600;margin-bottom:2px}
+.trk-charts svg,.trk-tree svg{display:block;width:100%}.ch text,.trk-tree text{font:11px/1 var(--sans);fill:var(--st-muted)}
+.ch-grid{stroke:var(--st-line)}.ch-line{fill:none;stroke:var(--st-accent);stroke-width:2}.ch-now{stroke:var(--st-muted);stroke-dasharray:3 3}
+.trk-tree{max-height:260px;overflow:auto;border:1px solid var(--st-line);border-radius:6px;padding:4px}.trk-tree g{cursor:pointer}.ln-hit{fill:transparent}.ln-join{fill:none;stroke:var(--st-muted)}.trk-tree g:hover .ln-hit,.trk-tree g.is-sel .ln-hit{fill:var(--st-accent);fill-opacity:.14}
+
+/* ---------- one form system for every tool panel ---------- */
+/* A row with fields is a grid: the name sits above its field, so pairs never break apart. */
+body.studio #studioMain .ws-card:not(#viewerCard) .st-row:has(>label>:is(select,input[type=number],input[type=text],input[type=search],input:not([type]))){display:grid;grid-template-columns:repeat(auto-fill,minmax(128px,1fr));gap:8px 12px;align-items:end;margin:8px 0}
+body.studio #studioMain .ws-card:not(#viewerCard) .st-row>label:has(>:is(select,input[type=number],input[type=text],input[type=search],input:not([type]))){display:flex;flex-direction:column;align-items:stretch;flex-wrap:nowrap;gap:3px;min-width:0;color:var(--st-ink)}
+body.studio #studioMain .ws-card:not(#viewerCard) .st-row>label:has(>:is(#morphModel,#fociMethod,#nucSource,#chMethod,#asModel,#bgMethod,#v3Mode,#recFormat,#cmpMetric)){grid-column:1 / -1}
+body.studio #studioMain .st-row>.ws-btn{justify-self:start}
+body.studio #studioMain .st-row>label[hidden]{display:none!important}
+body.studio #studioMain .ws-card:not(#viewerCard) :is(select,input[type=number],input[type=text],input[type=search],.st-row input:not([type])){box-sizing:border-box;height:30px;padding:0 8px;border:1px solid var(--st-line-2);border-radius:6px;background-color:var(--st-panel);color:var(--st-ink);font:inherit;font-size:13px;font-weight:500;max-width:100%}
+body.studio #studioMain .ws-card:not(#viewerCard) .st-row>label>:is(select,input[type=number],input[type=text],input[type=search],input:not([type])){width:100%}
+body.studio #studioMain select{appearance:none;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' fill='none' stroke='%23858b98' stroke-width='1.6'%3E%3Cpath d='M1 1l4 4 4-4'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 9px center;padding-right:24px!important;text-overflow:ellipsis}
+body.studio #studioMain :is(select,input,textarea):focus-visible{outline:2px solid var(--st-accent);outline-offset:1px}
+body.studio #studioMain ::placeholder{color:var(--st-muted);opacity:1}
+/* The one action a panel is for. */
+body.studio :is(#asPlanBtn,#morphRun,#fociRun,#chRun,#orgRun,#trkRun,#v3Build):not(:disabled){background:var(--st-accent);border-color:var(--st-accent);color:#fff}
+html[data-theme="dark"] body.studio :is(#asPlanBtn,#morphRun,#fociRun,#chRun,#orgRun,#trkRun,#v3Build,.st-primary):not(:disabled){color:#1b1b21}
+body.studio .ws-btn.small:not(.st-primary):not(.ghost){border-color:var(--st-line-2)}
+/* Headings, status lines and boxes line up. */
+body.studio .st-status-line{display:flex;align-items:center;gap:8px;margin:4px 0 8px}
+body.studio .st-status-line .ws-badge{flex:none}.st-status-line .ws-muted{margin:0}
+body.studio .st-op>:is(h3,.st-row,p):first-child,body.studio .st-op>:first-child>:first-child{margin-top:0}
+body.studio .st-op>:last-child{margin-bottom:0}
+body.studio .st-op{padding:12px}
+body.studio .ws-sample{display:flex;flex-wrap:wrap;align-items:center;gap:8px 10px}.ws-sample .ws-muted{margin:0}
+body.studio.has-image #openCard :is(.ws-sample>span,.st-drop>.ws-muted){display:none}
+body.studio.has-image #openCard .ws-sample{display:inline-flex;margin:4px 6px 0 0}
+body.studio.has-image #openCard .st-drop{min-height:44px;margin:6px 0 4px;padding:8px}
+body.studio:not(.has-image) #openCard{margin-bottom:12px;padding:24px 28px}
+body.studio:not(.has-image) #openCard .st-drop{min-height:150px}
+body.studio:not(.has-image) :is(#assistantCard,#runtimeCard){padding:18px 28px;box-sizing:border-box}
+/* The version switch already names this page, so the link beside it leaves room for the file name. */
+@media (max-width:1599px){body.studio .ws-nav,#chipModel[data-state="unchecked"]{display:none}}
+body.studio #studioMain .ws-card:not(#viewerCard) .st-row>:is(.ws-btn,.ws-muted,label:has(>input[type=checkbox])){grid-column:1 / -1}
+body.studio #studioMain .ws-card label:has(>input[type=checkbox]){display:inline-flex;align-items:center;flex-wrap:nowrap;gap:7px}
+body.studio #studioMain .st-row>label:has(>input[type=checkbox])[hidden]{display:none!important}
+body.studio #studioMain input[type=checkbox]{flex:none}
+#asProgress:empty,.st-row:has(>#asProgress:empty):not(:has(.ws-btn:not([hidden]))){display:none}

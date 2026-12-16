@@ -1,10 +1,10 @@
 // 3-D view, animation and recording panel for Image Studio.
 
-import { VolumeRenderer, RENDER_MODES } from './viewer3d.js?v=e2170f65a5';
-import { downsampleFactors, channelTexture, boxExtent, orthoSlice, defaultCamera, cameraMatrices, lerpCamera, niceLength, VOLUME_LIMITS } from './volume.js?v=dd20543bb5';
+import { VolumeRenderer, RENDER_MODES } from './viewer3d.js?v=723e263f72';
+import { downsampleFactors, channelTexture, boxExtent, orthoSlice, defaultCamera, cameraMatrices, lerpCamera, niceLength, VOLUME_LIMITS } from './volume.js?v=7b6f2785dd';
 import { hexToRgb, mapValue } from './display.js?v=62d025bec9';
 import { encodeGif } from './gif.js?v=73ec4b2162';
-import { SOFTWARE } from './stack.js?v=6bec6dc6d3';
+import { SOFTWARE, plural } from './stack.js?v=80ede77285';
 
 const html = String.raw;
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
@@ -160,7 +160,7 @@ export function mount(studio, root) {
       st.built = { stack: s, channels: visible, factors, dims, ext, ms: performance.now() - t0, windows: visible.map(c => ({ ...studio.display[c] })) };
       st.channels = visible.map(c => ({ c, name: s.channels[c].name || `Channel ${c + 1}`, visible: true, color: studio.display[c]?.color || '#ffffff', gain: 1, opacity: 1 }));
       const down = factors.some(f => f > 1);
-      q('#v3Info').textContent = `${s.width} x ${s.height} x ${s.sizeZ} voxels, ${visible.length} channel(s)${s.sizeT > 1 ? `, time point ${st.t + 1}` : ''}. ${down ? `Shown downsampled to ${dims.join(' x ')} (factors ${factors.join(', ')}) to fit the graphics card. Slices below use the full data.` : 'Shown at full resolution.'}${ext.zAssumed ? ' The file has no Z step, so voxels are drawn as cubes.' : ''}`;
+      q('#v3Info').textContent = `${s.width} × ${s.height} × ${s.sizeZ} voxels, ${plural(visible.length, 'channel')}${s.sizeT > 1 ? `, time point ${st.t + 1}` : ''}. ${down ? `Shown downsampled to ${dims.join(' x ')} (factors ${factors.join(', ')}) to fit the graphics card. Slices below use the full data.` : 'Shown at full resolution.'}${ext.zAssumed ? ' The file has no Z step, so voxels are drawn as cubes.' : ''}`;
       q('#v3Main').hidden = false; buildChannels(); buildCrop(); syncOrthoRanges(); fitCanvas(); updateLabel(); st.dirty = true; drawOrtho();
       q('#v3TRow').hidden = s.sizeT < 2; q('#anTime').hidden = s.sizeT < 2; q('#v3T').max = s.sizeT - 1; q('#v3T').value = st.t; q('#v3TOut').textContent = `${st.t + 1} of ${s.sizeT}`;
       studio.message(`3-D view ready in ${st.built.ms.toFixed(0)} ms.`);
@@ -368,7 +368,7 @@ export function mount(studio, root) {
   q('#anTime').addEventListener('click', () => startAnim({ kind: 'time', fps: 2 }));
   q('#anKey').addEventListener('click', () => {
     st.keyframes.push(snapshot());
-    q('#anKeyInfo').textContent = `${st.keyframes.length} keyframe(s). ${st.keyframes.length < 2 ? 'Add at least two to play.' : 'Play moves smoothly between them.'}`;
+    q('#anKeyInfo').textContent = `${plural(st.keyframes.length, 'keyframe')}. ${st.keyframes.length < 2 ? 'Add at least two to play.' : 'Play moves smoothly between them.'}`;
     q('#anPlayKeys').disabled = st.keyframes.length < 2; q('#anClearKeys').disabled = false;
   });
   q('#anClearKeys').addEventListener('click', () => { st.keyframes = []; q('#anPlayKeys').disabled = true; q('#anClearKeys').disabled = true; q('#anKeyInfo').textContent = 'Keyframes cleared.'; });
@@ -507,7 +507,7 @@ export function mount(studio, root) {
   async function convert(kind) {
     const s = studio.stack; if (!s) return;
     const n = s.planes.length, C = s.sizeC, say = t => { const m = q('.v3-convmsg'); if (m) m.textContent = t; };
-    const { reinterpretPages } = await import('./ops.js?v=3511a9de80');
+    const { reinterpretPages } = await import('./ops.js?v=773b21e56b');
     let sizes;
     if (kind === 't2z') sizes = { sizeC: C, sizeZ: s.sizeT * s.sizeZ, sizeT: 1 };
     else if (kind === 'c2z') sizes = { sizeC: 1, sizeZ: C * s.sizeZ, sizeT: 1 };

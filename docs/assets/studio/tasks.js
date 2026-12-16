@@ -2,10 +2,10 @@
 // The worker (worker.js) and the inline fallback (offload.js) share this table,
 // so both paths run exactly the same code and give exactly the same pixels.
 
-import { subtractBackground } from './ops.js?v=3511a9de80';
-import { detect } from './foci.js?v=314a84fdf4';
-import { detect3d } from './foci3d.js?v=20d452474d';
-import { segmentClassical, segment3d } from './morphology.js?v=fd35a9071b';
+import { subtractBackground } from './ops.js?v=773b21e56b';
+import { detect } from './foci.js?v=f6296a4d71';
+import { detect3d } from './foci3d.js?v=b6c2f27ae1';
+import { segmentClassical, segment3d } from './morphology.js?v=ca087d5b5f';
 
 export const TASKS = {
   subtractBackground: (stack, options) => subtractBackground(stack, options),

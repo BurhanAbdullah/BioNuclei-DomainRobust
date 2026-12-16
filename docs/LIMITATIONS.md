@@ -8,6 +8,7 @@ This file lists what BioNuclei cannot do, or cannot yet claim. It is updated wit
 - Foci counting, chromatin analysis and Studio morphology are validated on synthetic images only. They are labelled Experimental.
 - The Studio's organelle modules (lysosome tracking, mitochondria and cristae, ER, Golgi, actin and microtubules) are Experimental. They are checked on synthetic images and against SciPy and scikit-image, not on annotated real images. Shape classes and Golgi states use fixed cut-offs that are conventions, not biology. Fission and fusion events are candidates from object overlap and are wrong when objects move more than their own size between frames or touch. Cristae need electron microscopy or super-resolution. Proximity between channels in light microscopy is not proof of a membrane contact site, and no chromatic shift correction is applied between channels.
 - Lysosome tracking cannot separate two identical spots that overlap completely, so identities can swap where tracks cross on top of each other.
+- Nucleus tracking in Studio and the Temporal workspace links outlines by position, on one 2-D plane. It is tested on synthetic movies only. It fails when nuclei overlap, move further than their own diameter between frames, or are very dim. It does not confirm mitosis or detect cell death, and it is not live tracking.
 - No learned 3-D model exists. The Studio's 3-D segmentation is a classical threshold method.
 - BioNuclei is for research use only. It is not a medical device and must not be used for clinical diagnosis.
 
@@ -35,14 +36,20 @@ This file lists what BioNuclei cannot do, or cannot yet claim. It is updated wit
 - Python 3.10 works, but cannot get the patched `filelock` (4.3.0 and later need Python 3.11). Use Python 3.11 or newer where you can.
 - On Windows, the local server's key file is protected by the access rules of your user folder, not by POSIX `0600` permissions.
 
+## Assistant in the page (Studio 2.0)
+
+- It follows fixed word rules, in English only. It is not a language model. Unusual wording gets a list of what it can do, and a wrong reading is possible, so read the plan before you approve it.
+- Its default nuclei method is classical, not the trained model. On the public sample it outlines 135 objects, where experts outlined 142 nuclei and the trained model finds 131.
+- Its warnings are simple rules on the results. They do not measure accuracy.
+
 ## Local runtime
 
-- The assistant picks steps with built-in word rules, or with a local language model that you install. It can inspect, segment, score, and read results. It cannot count foci, measure chromatin or organelles, work in 3-D or track. Unusual wording may not be understood.
+- The runtime's own assistant picks steps with built-in word rules, or with a local language model that you install. It can inspect, segment, score, and read results. It cannot count foci, measure chromatin or organelles, work in 3-D or track. Unusual wording may not be understood.
 - Circularity in the runtime's and command line's `measurements.csv` uses the pixel-edge outline, where a round nucleus scores about 0.6. The Studio and the Lab's reviews use a smoothed outline, where it scores about 0.9. Do not mix the two.
 - The runtime is Experimental and tested on Linux. macOS and Windows are expected to work through Python but have not been run in CI yet.
 - Encryption at rest protects copies of the workspace, not the running account: any program running as the same user can read the key file.
 - A browser may block a public website from reaching 127.0.0.1, or ask first. Safari is untested.
 - No language model is connected yet. The tool list, approvals and cancellation are in place for it.
-- The Studio 2.0 assistant understands a fixed set of requests with its built-in rules: inspect, segment and measure, score against ground truth, read results or provenance. Anything else gets a list of what it can do. A local Ollama model widens the wording it understands, not the tools it can use.
+- The runtime's assistant understands a fixed set of requests with its built-in rules: inspect, segment and measure, score against ground truth, read results or provenance. Anything else gets a list of what it can do. A local Ollama model widens the wording it understands, not the tools it can use.
 - The assistant's checks (edge nuclei, size outliers, missing pixel size) are simple rules on the outputs. They point at objects to review. They do not measure segmentation accuracy.
 - Agentic mode (running without approving each plan) is not built.

@@ -29,7 +29,7 @@
 <section class="sec"><div class="wrap"><div class="head"><h2>Three tools that work alone or together</h2></div>
 <article class="prod"><div><h3>Studio 1.x <span class="tag is-ok">Available</span></h3><p>The microscopy workstation in your browser. Open a TIFF or OME-TIFF stack, adjust channels, outline nuclei or paint them by hand, and measure. Nothing to install and nothing uploaded.</p><div class="acts"><a class="btn" href="../bionuclei-studio.html">Open Studio 1.x</a><a class="btn alt" href="studio.html">What it does</a></div></div>
 <figure class="scope"><img src="../assets/v2/studio-crop.webp" width="1520" height="940" loading="lazy" alt="The layers panel beside outlined nuclei in Image Studio"></figure></article>
-<article class="prod"><div><h3>Studio 2.0 <span class="tag is-exp">Experimental</span></h3><p>The same workstation with an assistant. Ask in words, approve the plan and read a summary. The trained model runs on your own computer, through BioMCP.</p><div class="acts"><a class="btn" href="../bionuclei-studio2.html">Open Studio 2.0</a><a class="btn alt" href="ai.html">How the assistant works</a></div></div>
+<article class="prod"><div><h3>Studio 2.0 <span class="tag is-exp">Experimental</span></h3><p>The same workstation with an assistant. Ask in words, approve the plan and read a summary. Nothing to install. To run the trained model on your own computer, add the BioMCP runtime.</p><div class="acts"><a class="btn" href="../bionuclei-studio2.html">Open Studio 2.0</a><a class="btn alt" href="ai.html">How the assistant works</a></div></div>
 <figure class="scope"><img src="../assets/v2/assistant-crop.webp" width="1480" height="916" loading="lazy" alt="Studio 2.0 after an approved run, with 131 outlined nuclei and the assistant's summary"></figure></article>
 <article class="prod"><div><h3>BioMCP <span class="tag is-exp">Experimental</span></h3><p>The connection layer. It gives scientific programs one typed interface, so an assistant or a script can find them, call them with checked inputs and keep the record. It also works without BioNuclei.</p><div class="acts"><a class="btn" href="biomcp.html">Explore BioMCP</a><a class="btn alt" href="https://github.com/BurhanAbdullah/BioMCP">Source code</a></div></div>
 <figure><pre tabindex="0"><code>$ bionuclei-runtime
@@ -49,7 +49,7 @@ read_provenance           read</code></pre><figcaption>The six BioMCP tools that
 <tr><th scope="row">Open multichannel, Z and time stacks, adjust and export</th><td>Studio</td><td><span class="tag is-ok">Available</span></td></tr>
 <tr><th scope="row">Paint, erase, merge and split outlines by hand</th><td>Studio</td><td><span class="tag is-ok">Available</span></td></tr>
 <tr><th scope="row">Foci, chromatin, organelles</th><td>Studio</td><td><span class="tag is-exp">Experimental</span> Synthetic images only</td></tr>
-<tr><th scope="row">Track nuclei and divisions in a time-lapse</th><td><a href="track.html">Temporal workspace</a></td><td><span class="tag is-exp">Experimental</span> Synthetic images only</td></tr>
+<tr><th scope="row">Track nuclei and divisions in a time-lapse</th><td>Studio, <a href="track.html">Temporal workspace</a></td><td><span class="tag is-exp">Experimental</span> Synthetic images only</td></tr>
 <tr><th scope="row">Ask in words, approve, get a sourced summary</th><td>Studio 2.0</td><td><span class="tag is-exp">Experimental</span></td></tr>
 <tr><th scope="row">Live microscope input, learned 3-D model</th><td></td><td><span class="tag is-plan">Planned</span></td></tr>
 </tbody></table></div></div></section>
@@ -60,7 +60,7 @@ read_provenance           read</code></pre><figcaption>The six BioMCP tools that
 
 <section class="sec"><div class="wrap"><div class="head"><h2>Start in a minute</h2></div><div class="cards">
 <a class="card" href="../bionuclei-studio.html"><h3>In your browser</h3><p>Open Studio, then your TIFF. Install nothing.</p></a>
-<a class="card" href="../studio2-guide.html"><h3>On your computer</h3><p>Install the runtime once, pair it, and ask the assistant.</p></a>
+<a class="card" href="../studio2-guide.html"><h3>On your computer</h3><p>Add the runtime to run the trained model without an upload.</p></a>
 <a class="card" href="../bionuclei-lab.html"><h3>On our server</h3><p>Upload one image as a guest and get a report. Then delete your data.</p></a></div></div></section>
 </main>
 <footer class="foot"><div class="wrap foot-in">
@@ -71,6 +71,6 @@ read_provenance           read</code></pre><figcaption>The six BioMCP tools that
 </div></footer>
 <script src="../assets/vendor/pako_inflate-1.0.11.min.js?v=2ca27e9a8d"></script>
 <script src="../assets/vendor/UTIF-3.1.0.js?v=e3e76115f4"></script>
-<script type="module" src="../assets/v2/try.js?v=8d3fd1c209"></script>
+<script type="module" src="../assets/v2/try.js?v=bd123c6960"></script>
 </body>
 </html>

@@ -1,12 +1,12 @@
 // Temporal workspace: offline nuclear tracking of a time-lapse, in this browser tab.
-import { readTiff } from '../studio/tiff.js?v=ac117b5aeb';
-import { getPlane, makeStack, SOFTWARE } from '../studio/stack.js?v=6bec6dc6d3';
+import { readTiff } from '../studio/tiff.js?v=a1b268f408';
+import { getPlane, makeStack, SOFTWARE } from '../studio/stack.js?v=80ede77285';
 import { autoRange } from '../studio/display.js?v=62d025bec9';
-import { writeTiff, toCsv } from '../studio/export.js?v=94da9264b0';
-import { runTask } from '../studio/offload.js?v=d4ccd32c14';
-import { frameObjects, trackNuclei, summariseTracks, ctcTable, trackedLabels, TRACK_LIMITS } from '../studio/nuclei-track.js?v=259e2939f4';
+import { writeTiff, toCsv } from '../studio/export.js?v=d660ddb481';
+import { runTask } from '../studio/offload.js?v=a07536522e';
+import { frameObjects, trackNuclei, summariseTracks, ctcTable, trackedLabels, TRACK_LIMITS } from '../studio/nuclei-track.js?v=af73c3ab70';
 import { syntheticMovie } from '../studio/synthetic-movie.js?v=2d4ec1b600';
-import { lineChart, lineageSvg, colourOf } from './charts.js?v=729974a3f9';
+import { lineChart, lineageSvg, colourOf } from '../studio/charts.js?v=ba9a846976';
 
 const $ = id => document.getElementById(id), num = (id, d) => { const v = $(id).value.trim(); return v === '' ? d : +v; };
 const st = { stack: null, synthetic: false, t: 0, range: [0, 1], labels: null, frames: null, tracks: null, sum: null, sel: null, params: null, abort: null, play: 0, owner: null };

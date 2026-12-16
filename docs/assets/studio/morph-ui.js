@@ -3,12 +3,12 @@
 // their shape, correct them by hand and export the results.
 
 import { paintLine, fillAt } from './paint.js?v=8e370e8593';
-import { MODELS, checkServer, runServerModel } from './models.js?v=e7f89e7fa6';
-import { segmentClassical, segment3d, measureObjects, measureObjects3d, deleteObject, mergeObjects, splitObject, relabel, SHAPE_DEFINITIONS } from './morphology.js?v=fd35a9071b';
+import { MODELS, checkServer, runServerModel } from './models.js?v=87a703c177';
+import { segmentClassical, segment3d, measureObjects, measureObjects3d, deleteObject, mergeObjects, splitObject, relabel, SHAPE_DEFINITIONS } from './morphology.js?v=ca087d5b5f';
 import { label } from './labels.js?v=069e3be880';
-import { readTiff } from './tiff.js?v=ac117b5aeb';
-import { getPlane, makeStack, SOFTWARE, StudioError } from './stack.js?v=6bec6dc6d3';
-import { toCsv, writeTiff } from './export.js?v=94da9264b0';
+import { readTiff } from './tiff.js?v=a1b268f408';
+import { getPlane, makeStack, SOFTWARE, StudioError, plural } from './stack.js?v=80ede77285';
+import { toCsv, writeTiff } from './export.js?v=d660ddb481';
 import { parseFilter, sortRows, toCsv as rowsToCsv } from './results-table.js?v=0e506f9d61';
 
 const html = String.raw;
@@ -27,7 +27,7 @@ export function mount(studio, root) {
         <div class="st-op">
           <h3>Segmentation</h3>
           <div class="st-row">
-            <label>Method <select id="morphModel">${opts.map(m => `<option value="${m.id}" ${m.available === false ? 'disabled' : ''}>${esc(m.name)}${m.available === false ? ' (not installed)' : ''}</option>`).join('')}</select></label>
+            <label>Method <select id="morphModel">${opts.map(m => `<option value="${m.id}" ${m.available === false ? 'disabled' : ''}>${esc(m.name)}${m.available === false ? ' (not available)' : ''}</option>`).join('')}</select></label>
             <label>Channel <select id="morphChannel"></select></label>
           </div>
           <p class="ws-muted" id="morphNote"></p>
@@ -132,7 +132,7 @@ export function mount(studio, root) {
       st.rows = measureObjects3d(st.labels, st.count, s.width, s.height, s.calibration);
     } else {
       st.rows = measureObjects(st.labels, st.count, s.width, s.height, { planes: s.channels.map((_, c) => planeOf(c)), channelNames: s.channels.map(ch => ch.name), calibration: s.calibration });
-      studio.setObjects({ labels: st.labels, count: st.count, width: s.width, height: s.height, source: st.source });
+      studio.setObjects({ labels: st.labels, count: st.count, width: s.width, height: s.height, source: st.source, image: s.source?.name || null });
     }
     render(); studio.redraw();
   }
@@ -143,7 +143,7 @@ export function mount(studio, root) {
     st.edits = []; st.selected = null; st.merging = false; st.stale = false; st.undo = []; st.active = st.count + 1;
     st.at = { stack: s, z: studio.z, t: studio.t, channel: +q('#morphChannel').value, when: new Date().toISOString() };
     measure();
-    studio.message(`${st.count} object(s) from ${source}.`);
+    studio.message(`${plural(st.count, 'object')} from ${source}.`);
   }
 
   async function run() {
@@ -189,7 +189,7 @@ export function mount(studio, root) {
     const s = studio.stack;
     try {
       const m = await readTiff(await file.arrayBuffer(), { UTIF: window.UTIF, name: file.name });
-      if (m.width !== s.width || m.height !== s.height) throw new StudioError(`The label image is ${m.width} x ${m.height} but the image is ${s.width} x ${s.height}.`, 'Use the mask made from this image, before any crop.');
+      if (m.width !== s.width || m.height !== s.height) throw new StudioError(`The label image is ${m.width} × ${m.height} but the image is ${s.width} × ${s.height}.`, 'Use the mask made from this image, before any crop.');
       const p = getPlane(m, { c: 0, z: 0, t: 0 }), vals = new Set();
       for (let i = 0; i < p.length && vals.size < 3; i++) vals.add(p[i]);
       let out;
@@ -407,6 +407,27 @@ export function mount(studio, root) {
       ].filter(Boolean),
     }, null, 2) + '\n', 'application/json');
   });
+
+  // ---------- for the assistant (Studio 2.0) ----------
+  // It presses the same controls a person would, so a run looks and exports the same either way.
+  studio.nucleiTool = {
+    get result() { return st.labels && !st.stale && !st.is3d ? { count: st.count, rows: st.rows, shown: st.shownRows.length, filter: st.filter, source: st.source, parameters: st.params, edits: st.edits.length, channel: st.at.channel } : null; },
+    async run({ model: m = 'classical', channel = null, minArea = null, excludeBorder = null, consent = false } = {}) {
+      q('#morphModel').value = m; if (channel != null) q('#morphChannel').value = String(channel);
+      if (minArea != null) q('#morphMinArea').value = String(minArea);
+      if (excludeBorder != null) q('#morphBorder').checked = excludeBorder;
+      q('#morph3d').checked = false;
+      await showModel();
+      if (m === 'bionuclei-unet') {
+        if (!st.server?.available) throw new StudioError(st.server?.reason || 'The server is not available.');
+        q('#morphConsent').checked = consent;
+      }
+      const before = st.labels; await run();
+      return st.labels !== before ? this.result : null;
+    },
+    filter(text) { q('#morphFilter').value = text; st.filter = text; render(); return { shown: st.shownRows.length, of: st.rows.length, error: q('#morphFilterErr').textContent }; },
+    save(shownOnly) { q(shownOnly ? '#morphCsvShown' : '#morphCsv').click(); },
+  };
 
   // ---------- wiring ----------
   q('#morphModel').addEventListener('change', showModel);

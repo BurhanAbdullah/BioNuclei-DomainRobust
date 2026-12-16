@@ -11,10 +11,10 @@
 //    and intensity change over time.
 // Distances use the voxel size, so a coarser Z step is handled in 3-D.
 
-import { detect } from './foci.js?v=314a84fdf4';
-import { detect3d } from './foci3d.js?v=20d452474d';
+import { detect } from './foci.js?v=f6296a4d71';
+import { detect3d } from './foci3d.js?v=b6c2f27ae1';
 import { coords, meanOf, medianOf, sdOf, slope, round, eig3 } from './organelle-core.js?v=6456c7674d';
-import { SOFTWARE } from './stack.js?v=6bec6dc6d3';
+import { SOFTWARE } from './stack.js?v=80ede77285';
 
 export const LYSOSOME_DEFINITIONS = {
   speed: 'Displacement between consecutive detections divided by the time between them. In µm/s when the pixel size and frame interval are known, otherwise pixels (voxels) per frame.',

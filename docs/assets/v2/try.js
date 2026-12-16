@@ -1,9 +1,9 @@
 // The home page viewer. It runs the same code as Image Studio on the public sample image,
 // in this tab. The count is whatever the code finds. Nothing is precomputed.
-import { readTiff } from '../studio/tiff.js?v=ac117b5aeb';
-import { getPlane } from '../studio/stack.js?v=6bec6dc6d3';
-import { runTask } from '../studio/offload.js?v=d4ccd32c14';
-import { frameObjects } from '../studio/nuclei-track.js?v=259e2939f4';
+import { readTiff } from '../studio/tiff.js?v=a1b268f408';
+import { getPlane } from '../studio/stack.js?v=80ede77285';
+import { runTask } from '../studio/offload.js?v=a07536522e';
+import { frameObjects } from '../studio/nuclei-track.js?v=af73c3ab70';
 
 const btn = document.getElementById('tryRun'), msg = document.getElementById('tryMsg'), cv = document.getElementById('tryCanvas');
 btn.addEventListener('click', async () => {

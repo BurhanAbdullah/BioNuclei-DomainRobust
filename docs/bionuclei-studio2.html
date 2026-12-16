@@ -14,7 +14,7 @@
 <link rel="stylesheet" href="assets/theme.css?v=cc4579ecf3">
 <script src="assets/theme.js?v=6fa4932db6"></script>
 <link rel="stylesheet" href="assets/studio.css?v=e96ea44f71">
-<link rel="stylesheet" href="assets/studio-pro.css?v=86823d0274">
+<link rel="stylesheet" href="assets/studio-pro.css?v=6c4190b529">
 </head>
 <body class="ws studio">
 <a class="ws-skip" href="#studioMain">Skip to workspace</a>
@@ -44,7 +44,7 @@
 <a class="ws-skip" href="#studioMain">Skip to workspace</a>
 <header class="ws-bar st-appbar">
   <a class="ws-brand" href="index.html"><img src="assets/logo-mark.svg" alt="" width="24" height="24"><span>BioNuclei <b>Studio 2.0</b></span></a>
-  <nav class="st-verswitch" aria-label="Studio version"><a href="bionuclei-studio.html" title="Studio 1.x: the manual workstation">1.x</a><a href="bionuclei-studio2.html" aria-current="page" title="Studio 2.0: BioMCP tools run on your computer (Experimental)">2.0 <small>BioMCP</small></a></nav>
+  <nav class="st-verswitch" aria-label="Studio version"><a href="bionuclei-studio.html" title="Studio 1.x: the manual workstation">1.x</a><a href="bionuclei-studio2.html" aria-current="page" title="Studio 2.0: with an assistant and BioMCP (Experimental)">2.0 <small>BioMCP</small></a></nav>
   <nav class="ws-nav" aria-label="Primary">
     <a href="bionuclei-lab.html">Lab</a>
     <a href="bionuclei-studio.html">Image Studio</a>
@@ -88,7 +88,7 @@
         <li data-step="foci"><a href="#fociCard" title="Spot detection and counts per nucleus"><svg class="st-ic"><use href="#i-foci"/></svg><span>Foci</span></a></li>
         <li data-step="chromatin"><a href="#chromatinCard" title="Domains, texture, radial profile, group comparison"><svg class="st-ic"><use href="#i-chromatin"/></svg><span>Chromatin</span></a></li>
         <li data-step="organelles"><a href="#organelleCard" title="Lysosomes, mitochondria, ER, Golgi, cytoskeleton"><svg class="st-ic"><use href="#i-organelle"/></svg><span>Organelles</span></a></li>
-        <li data-step="tracking" class="is-planned" aria-disabled="true"><span class="st-planned" title="Object tracking over time is not implemented yet"><svg class="st-ic"><use href="#i-track"/></svg><span>Tracking</span><em>Planned</em></span></li>
+        <li data-step="tracking"><a href="#trackCard" title="Follow nuclei and divisions through a time-lapse"><svg class="st-ic"><use href="#i-track"/></svg><span>Tracking</span></a></li>
       </ul>
       <p class="st-group">View</p>
       <ul>
@@ -98,10 +98,11 @@
       <p class="st-group">Output</p>
       <ul>
         <li data-step="export"><a href="#exportCard" title="Images, tables, figures, provenance"><svg class="st-ic"><use href="#i-export"/></svg><span>Export and figures</span></a></li>
-        <li data-step="runtime"><a href="#runtimeCard" title="Local runtime, BioMCP tools and approved runs"><svg class="st-ic"><use href="#i-assistant"/></svg><span>Runtime and assistant</span></a></li>
+        <li data-step="assistant"><a href="#assistantCard" title="Ask in words, approve the plan, read a summary"><svg class="st-ic"><use href="#i-assistant"/></svg><span>Assistant</span></a></li>
+        <li data-step="runtime"><a href="#runtimeCard" title="Local runtime, BioMCP tools and approved runs"><svg class="st-ic"><use href="#i-device"/></svg><span>Local runtime</span></a></li>
       </ul>
     </nav>
-    <p class="st-rail-note">Images stay in this browser. The trained model in Segmentation sends one plane to the Lab server, only after you agree.</p>
+    <p class="st-rail-note">Images stay in this browser. Only the trained model sends one plane to our server, and only after you agree.</p>
   </aside>
 
   <main class="ws-main" id="studioMain">
@@ -115,17 +116,24 @@
         <span class="ws-muted">The file is read in this tab only.</span>
       </label>
       <div class="st-versions" role="group" aria-label="Choose your workspace">
-        <a class="st-version" href="bionuclei-studio.html"><b>Studio 1.x</b><span>The manual workstation. Segmentation, measurements, processing and exports, all in this browser.</span><em>Available</em></a>
-        <a class="st-version is-current" href="bionuclei-studio2.html" aria-current="page"><b>Studio 2.0</b><span>The same workstation plus a local runtime: BioMCP tools and an assistant run on your computer. You ask in words, approve the plan and read a summary.</span><em>Experimental</em></a>
+        <a class="st-version" href="bionuclei-studio.html"><b>Studio 1.x</b><span>You run each step yourself. Everything works in this browser.</span><em>Available</em></a>
+        <a class="st-version is-current" href="bionuclei-studio2.html" aria-current="page"><b>Studio 2.0</b><span>The same workstation with an assistant. Ask in words, approve the plan and read a summary. The trained model can run on your own computer.</span><em>Experimental</em></a>
       </div>
       <p class="ws-sample"><span>No image at hand?</span> <button id="studioSample" class="ws-btn ghost small" type="button">Use a sample image</button> <span class="ws-muted">BBBC039 U2OS nuclei, public domain (CC0), 16-bit.</span></p>
         <p class="ws-sample"><span>New here?</span> <button id="tourStart" class="ws-btn ghost small" type="button">Take the one-minute tour</button></p>
     </section>
 
+    <section class="ws-card" id="assistantCard" aria-labelledby="asTitle">
+      <p class="ws-label">Studio 2.0 · Assistant</p>
+      <h2 id="asTitle">Ask in your own words</h2>
+      <p class="st-status-line"><span class="ws-badge is-plane st-exp">Experimental</span> <span class="ws-muted">Nothing to install. Nothing is computed until you approve the plan.</span></p>
+      <details class="st-meaning"><summary>How it works</summary><p>Fixed rules turn your words into Studio steps. It is not a language model, so it understands a limited set of requests and tells you when it does not. The steps press the same controls you can press yourself, in this page. Only the trained model uploads anything: one plane, after you approve it by name.</p></details>
+      <div id="assistantMount"><p class="ws-muted">Loading the assistant.</p></div>
+    </section>
     <section class="ws-card" id="runtimeCard" aria-labelledby="rtTitle">
       <p class="ws-label">Studio 2.0 · Local runtime</p>
-      <h2 id="rtTitle">Runtime and assistant</h2>
-      <p class="st-status-line"><span class="ws-badge is-plane st-exp">Experimental</span> <span class="ws-muted">BioMCP tools run on your computer, not on a server.</span></p>
+      <h2 id="rtTitle">Trained model on your computer</h2>
+      <p class="st-status-line"><span class="ws-badge is-plane st-exp">Experimental</span> <span class="ws-muted">Optional. A small program runs BioMCP and the trained model here, so nothing is uploaded.</span></p>
       <div id="runtimeMount"><p class="ws-muted">Loading the runtime panel.</p></div>
     </section>
 
@@ -263,7 +271,7 @@
       </section>
 
       <section class="ws-card" aria-labelledby="morphTitle" id="morphCard">
-        <p class="ws-label">Step 4 · Morphology</p>
+        <p class="ws-label">Step 4 · Segmentation</p>
         <h2 id="morphTitle">Segment objects and measure their shape</h2>
         <p class="st-status-line"><span class="ws-badge is-plane st-exp" title="Validated on synthetic data only">Experimental</span> <span class="ws-muted">Validated on synthetic data only.</span></p>
         <details class="st-meaning"><summary>What this result does and does not mean</summary><p>Classical thresholding and watershed splitting, not the trained BioNuclei model. The method is checked against scikit-image on synthetic images only. Counts and shapes depend on the threshold and on touching nuclei being split correctly, so check the outline overlay before you use the numbers. Not for clinical use.</p></details>
@@ -292,19 +300,27 @@
         <div id="organelleMount"><p class="ws-muted">Loading the organelle module.</p></div>
       </section>
 
+      <section class="ws-card" aria-labelledby="trackTitle" id="trackCard">
+        <p class="ws-label">Step 8 · Tracking</p>
+        <h2 id="trackTitle">Follow nuclei through time</h2>
+        <p class="st-status-line"><span class="ws-badge is-plane st-exp" title="Validated on synthetic data only">Experimental</span> <span class="ws-muted">Validated on synthetic data only.</span></p>
+        <details class="st-meaning"><summary>What this result does and does not mean</summary><p>Classical segmentation of each saved frame, then linking by position. It is offline analysis of a finished recording, not live tracking. Checked on synthetic movies only, where it fails when nuclei overlap, move further than their own diameter between frames, or are very dim. A division is a candidate from size and position, not a confirmed mitosis. Not for clinical use.</p></details>
+        <div id="trackMount"><p class="ws-muted">Loading the tracking module.</p></div>
+      </section>
+
       <section class="ws-card" aria-labelledby="v3Title" id="view3dCard">
-        <p class="ws-label">Step 8 · 3-D view</p>
+        <p class="ws-label">Step 9 · 3-D view</p>
         <h2 id="v3Title">3-D volume, animation and recording</h2>
         <div id="view3dMount"><p class="ws-muted">Loading the 3-D module.</p></div>
       </section>
 
       <section class="ws-card" aria-labelledby="expTitle" id="exportCard">
-        <p class="ws-label">Step 9 · Export</p>
+        <p class="ws-label">Step 10 · Export</p>
         <h2 id="expTitle">Export</h2>
         <p class="ws-muted">Exports are new files. The original file is never changed.</p>
         <div class="st-row">
           <button class="ws-btn small" type="button" id="expTiff">Current image as TIFF</button>
-          <button class="ws-btn ghost small" type="button" id="expChannel">Visible channel(s) as TIFF</button>
+          <button class="ws-btn ghost small" type="button" id="expChannel">Visible channels as TIFF</button>
           <button class="ws-btn ghost small" type="button" id="expSplit">Each channel as its own TIFF</button>
           <button class="ws-btn ghost small" type="button" id="expPng">Composite view as PNG</button>
           <button class="ws-btn ghost small" type="button" id="expProv">Provenance (JSON)</button>
@@ -359,7 +375,8 @@
 <script src="assets/studio/boot.js?v=f1e6a9a0a7"></script>
 <script src="assets/bionuclei-config.js"></script>
 <script src="assets/vendor/UTIF-3.1.0.js?v=e3e76115f4"></script>
-<script type="module" src="assets/studio2/runtime-ui.js?v=77a595c2c4"></script>
-<script type="module" src="assets/studio/app.js?v=f6342218d4"></script>
+<script type="module" src="assets/studio2/assistant-ui.js?v=c005109ce1"></script>
+<script type="module" src="assets/studio2/runtime-ui.js?v=3ff1cd872f"></script>
+<script type="module" src="assets/studio/app.js?v=a5059c8bfa"></script>
 </body>
 </html>

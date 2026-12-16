@@ -56,7 +56,7 @@ bionuclei-runtime</pre>
       <label><input type="radio" name="rtMode" value="assisted"> AI-assisted <small>ask in words, approve the plan, read a summary</small></label>
       <label class="is-planned"><input type="radio" name="rtMode" value="agentic" disabled> Agentic <small>Planned: runs without approving each plan</small></label>
     </fieldset>
-    <p class="rt-need" id="rtNeed" role="status" hidden>The assistant runs on your computer, so connect the runtime first: start it, press Check connection, then type its pairing code. The question box opens here. <a href="studio2-guide.html">Show me how</a></p>
+    <p class="rt-need" id="rtNeed" role="status" hidden>This mode uses the trained model on your computer, so connect the runtime first: start it, press Check connection, then type its pairing code. To ask without installing anything, use the Assistant above. <a href="studio2-guide.html">Show me how</a></p>
     <div id="rtAssist" hidden>
       <h3>Assistant <span class="rt-perm" id="rtPlanner" data-perm="read">rules</span></h3>
       <form id="rtAskForm" autocomplete="off">

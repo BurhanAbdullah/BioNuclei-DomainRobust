@@ -5,7 +5,7 @@
 <meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; font-src 'self'; connect-src 'self'; worker-src 'self' blob:; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'"><meta name="referrer" content="strict-origin-when-cross-origin">
 <meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex">
 <title>Image Analysis Studio | BioNuclei</title>
-<meta name="description" content="Two workspaces for fluorescence microscopy. Studio 1.x runs in your browser. Studio 2.0 adds an assistant and the trained model on your own computer.">
+<meta name="description" content="Two workspaces for fluorescence microscopy. Studio 1.x runs in your browser. Studio 2.0 adds an assistant, and can run the trained model on your own computer.">
 <link rel="icon" href="../assets/logo-mark.svg" type="image/svg+xml"><link rel="icon" href="../assets/favicon-32.png" type="image/png" sizes="32x32">
 <link rel="preload" href="../assets/fonts/red-hat-text-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
 <script src="../assets/v2/v2.js?v=f1faf1bd73"></script>
@@ -22,10 +22,10 @@
 <div class="acts"><a class="btn" href="../bionuclei-studio.html">Open Studio 1.x</a><a class="btn alt" href="../bionuclei-studio2.html">Open Studio 2.0</a></div></div></section>
 <section class="sec" style="padding-top:0;border:0"><div class="wrap"><figure class="scope"><img src="../assets/v2/studio.webp" width="1440" height="860" alt="Image Studio with layers on the left, the image in the middle and analysis tools on the right"></figure></div></section>
 <section class="sec"><div class="wrap"><div class="head"><h2>Which edition?</h2></div><div class="tw"><table><thead><tr><th scope="col"></th><th scope="col">Studio 1.x <span class="tag is-ok">Available</span></th><th scope="col">Studio 2.0 <span class="tag is-exp">Experimental</span></th></tr></thead><tbody>
-<tr><th scope="row">Install</th><td>Nothing</td><td>A small program on your computer</td></tr>
-<tr><th scope="row">Trained nuclei model</th><td>On our server, after you agree to send one plane</td><td>On your computer</td></tr>
-<tr><th scope="row">Assistant</th><td>No</td><td>Ask in words, approve each plan</td></tr>
-<tr><th scope="row">BioMCP tools</th><td>No</td><td>Six, with approval for the ones that compute</td></tr>
+<tr><th scope="row">Install</th><td>Nothing</td><td>Nothing. The local runtime is optional</td></tr>
+<tr><th scope="row">Trained nuclei model</th><td>On our server, after you agree to send one plane</td><td>The same, or on your computer with the runtime</td></tr>
+<tr><th scope="row">Assistant</th><td>No</td><td>Ask in words, approve each plan. Nothing to install</td></tr>
+<tr><th scope="row">BioMCP tools</th><td>No</td><td>Six, with the runtime. You approve the ones that compute</td></tr>
 <tr><th scope="row">Everything else</th><td colspan="2">The same. If the runtime is off, Studio 2.0 works like 1.x.</td></tr></tbody></table></div></div></section>
 <section class="sec"><div class="wrap"><div class="head"><h2>From image to result</h2></div><div class="cards">
 <div class="card"><h3>See it <span class="tag is-ok">Available</span></h3><p>TIFF, ImageJ and OME-TIFF stacks with channels, Z and time. Every channel is a layer with its own colour, contrast and opacity. Display settings never change pixel values.</p></div>

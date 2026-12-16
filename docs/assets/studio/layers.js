@@ -18,6 +18,7 @@ const OVERLAYS = [
   ['er', 'ER', 'show-er', 'orgResults', 'organelleCard'],
   ['golgi', 'Golgi', 'show-golgi', 'orgResults', 'organelleCard'],
   ['cyto', 'Cytoskeleton', 'show-cyto', 'orgResults', 'organelleCard'],
+  ['tracks', 'Tracks', 'trkShow', 'trkResults', 'trackCard'],
 ];
 const TOOLS = [['pick', 'Pick', 'Select a label by clicking'], ['paint', 'Paint', 'Paint the active label (P)'], ['erase', 'Erase', 'Erase any label (E)'], ['fill', 'Fill', 'Fill a closed outline (G)']];
 

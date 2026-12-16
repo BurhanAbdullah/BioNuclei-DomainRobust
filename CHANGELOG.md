@@ -4,6 +4,30 @@ Notable changes to the website, Image Studio and the Lab. Science results are re
 
 ## Unreleased
 
+### Studio: assistant without installing, tracking, layers, layout (16 December 2026)
+
+Added (all Experimental):
+
+- **Assistant that needs no installation**, in Studio 2.0. It turns plain requests into Studio steps, waits for approval, runs them in the page, and says what was measured and what can mislead. It follows fixed rules and is not a language model. The trained model is used only if you choose it, and the button then names the upload. The local runtime stays as an option for running the trained model on your own computer.
+- **Tracking** panel: follow nuclei and possible divisions through a saved time-lapse, with lineage, charts and five exports. Checked on synthetic movies only, including hard ones where it fails (`docs/validation/nuclei_tracking_synthetic.json`).
+- **Layers** panel, painting and erasing labels with undo, a command finder (Ctrl+K), playback for Z and time, and dropping a file anywhere.
+- `scripts/run_biomcp_workflow.py` runs the whole BioMCP workflow against the real runtime and model and keeps the record in `docs/validation/biomcp_workflow_e2e.json`.
+
+Fixed:
+
+- **Spots from one image stayed drawn over the next image you opened**, and were matched to its nuclei if you segmented it. Both could mislead. They no longer happen, and a browser test covers them.
+- When per-nucleus counts use nuclei outlined on another file, the Foci panel now says which file.
+- Contrast of the version switch in the dark theme.
+
+Changed:
+
+- One layout for every form in the tool panels. Each panel's main button stands out. The file name has more room.
+- Clearer wording: "Segmentation" is used everywhere instead of "Morphology", and counts read as words ("2 channels", not "2 channel(s)").
+
+### Website V2 preview (16 December 2026)
+
+- A new site in `docs/v2/`, marked as a preview and not linked from the current site. See `docs/WEBSITE_V2.md`.
+
 ### Website, videos and the Studio 2.0 assistant (16 December 2026)
 
 Assistant (runtime 0.2.0):
